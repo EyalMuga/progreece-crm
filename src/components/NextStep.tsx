@@ -5,6 +5,7 @@ import { onNextStep } from '../lib/nextStep'
 import { useApp } from '../lib/store'
 import { addDays, toLocalInput } from '../lib/util'
 import { useReasons } from './NotRelevant'
+import { useScore } from '../lib/scores'
 import { Btn, ErrorNote, Field, Modal } from './ui'
 
 type Kind = 'task' | 'followup' | 'future' | 'nr'
@@ -32,8 +33,10 @@ export function NextStepDialog({ contactId, onClose }: { contactId: string; onCl
   const q = useQuery({ queryKey: ['contacts', 'one', contactId], queryFn: () => api.getContact(contactId) })
   const c = q.data
   const { reasons } = useReasons()
+  const sc = useScore(contactId)
   const [kind, setKind] = useState<Kind>('task')
   const [subject, setSubject] = useState('')
+  const tip = sc.data?.suggest_subject && sc.data.action_code !== 'set_next' ? sc.data : null
   const [when, setWhen] = useState(toLocalInput(at10(addDays(new Date(), 1))))
   const [projectId, setProjectId] = useState('')
   const [picked, setPicked] = useState<string[]>([])
@@ -65,6 +68,12 @@ export function NextStepDialog({ contactId, onClose }: { contactId: string; onCl
       footer={<><button type="button" className="ml-auto text-xs text-slate-500 hover:underline" onClick={onClose}>לא עכשיו</button><Btn variant="confirm" className="!px-8" disabled={!valid || !c || save.isPending} onClick={() => save.mutate()}>{save.isPending ? 'שומר…' : 'שמירה'}</Btn></>}>
       <div className="space-y-3 text-[13px] text-slate-700">
         <p className="text-xs text-slate-500">למתעניין לא נשארה משימה פתוחה. כל ליד מסתיים במשימה, או בלא רלוונטי עם סיבה.</p>
+        {tip && (
+          <div className="flex flex-wrap items-center gap-2 rounded-lg bg-brand-soft px-3 py-2">
+            <span className="font-semibold text-[#1787b8]">מומלץ</span><span className="text-[#2f3a43]">{tip.action_text}</span>
+            <Btn size="sm" className="mr-auto" onClick={() => { setKind('task'); setSubject(tip.suggest_subject!); setWhen(toLocalInput(tip.suggest_days ? at10(addDays(new Date(), tip.suggest_days)) : new Date(Date.now() + 36e5))) }}>שימוש בהצעה</Btn>
+          </div>
+        )}
         <div className="grid grid-cols-2 gap-2">
           {kinds.map(([k, l, about]) => (
             <button key={k} type="button" aria-pressed={kind === k} onClick={() => choose(k)} className={`rounded-lg border px-3 py-2 text-right ${kind === k ? (k === 'nr' ? 'border-alert bg-[#fde6f0]' : 'border-brand bg-brand-soft') : 'border-line bg-white hover:border-brand'}`}>

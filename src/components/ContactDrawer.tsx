@@ -7,6 +7,8 @@ import { LeadOrigin, LeadOriginButton } from './LeadOrigin'
 import { NotRelevantDialog } from './NotRelevant'
 import { checkNextStep, nextStepRuleOn, requestNextStep } from '../lib/nextStep'
 import ContactDocs from './ContactDocs'
+import { ScoreBadge } from './Score'
+import { useScore } from '../lib/scores'
 import { api } from '../lib/api'
 import { useApp } from '../lib/store'
 import type { Activity, ActivityKind, Contact, ContactInput, Opportunity } from '../lib/types'
@@ -188,6 +190,7 @@ function FileTab({ c, onPatch }: { c: Contact; onPatch: (p: ContactInput) => voi
     onSuccess: () => { setNote(''); refresh(); void checkNextStep(c.id) },
   })
   const upd = useMutation({ mutationFn: ({ id, patch }: { id: string; patch: Partial<Activity> }) => api.updateActivity(id, patch), onSuccess: (_d, v) => { refresh(); if (v.patch.status === 'done') void checkNextStep(c.id) } })
+  const sc = useScore(c.id)
   const delAct = useMutation({ mutationFn: (id: string) => api.deleteActivity(id), onSuccess: refresh })
   const delLead = useMutation({ mutationFn: (id: string) => api.deleteLeads([id]), onSuccess: () => { refresh(); void qc.invalidateQueries({ queryKey: ['leads'] }) } })
   const updLead = useMutation({ mutationFn: ({ id, status }: { id: string; status: 'new' | 'not_relevant' }) => api.updateLead(id, { status }), onSuccess: refresh })
@@ -241,8 +244,15 @@ function FileTab({ c, onPatch }: { c: Contact; onPatch: (p: ContactInput) => voi
           <h3 className="text-[15px] font-bold text-ink">תקציר</h3>
           {st && <Badge color={st.color}>{st.name}</Badge>}
           {c.not_relevant && <span className="rounded bg-[#fde6f0] px-1.5 py-0.5 text-[12px] text-alert">לא רלוונטי{c.objections ? `: ${c.objections}` : ''}</span>}
+          {!c.not_relevant && <ScoreBadge contactId={c.id} showLabel />}
           <Btn size="sm" className="mr-auto" disabled={ai.isPending} onClick={() => ai.mutate()}><Sparkles size={13} className="text-violet" />{ai.isPending ? 'מסכם…' : c.ai_summary ? 'רענון תקציר AI' : 'תקציר AI'}</Btn>
         </div>
+        {!c.not_relevant && sc.data?.action_text && sc.data.action_code !== 'waiting' && (
+          <div className="mb-3 flex flex-wrap items-center gap-2 rounded-lg bg-brand-soft px-3 py-2 text-[13px] text-[#2f3a43]">
+            <span className="font-semibold text-[#1787b8]">הצעד המומלץ</span><span>{sc.data.action_text}</span>
+            {sc.data.suggest_subject && <Btn size="sm" variant="primary" className="mr-auto" onClick={() => openActivity({ kind: 'task', contactId: c.id, contactName: c.full_name, subject: sc.data!.suggest_subject!, start: suggestAt(sc.data!.suggest_days ?? 1) })}>פתיחת המשימה</Btn>}
+          </div>
+        )}
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-6">
           {fact('במערכת', `${daysIn} ימים`)}
           {fact('לידים', `${(leads.data ?? []).length}${sources ? ` · ${sources}` : ''}`)}
@@ -472,6 +482,8 @@ function CallsTab({ contactId }: { contactId: string }) {
 }
 
 /** הוספת סיבה להתנגדויות בלי כפילויות */
+/** מועד למשימה מוצעת: היום בעוד שעה, או בעוד N ימים ב-10:00 */
+const suggestAt = (days: number) => { const d = new Date(); if (days <= 0) { d.setMinutes(0, 0, 0); d.setHours(d.getHours() + 1); return d } d.setDate(d.getDate() + days); d.setHours(10, 0, 0, 0); return d }
 const mergeReason = (cur: string | null | undefined, r: string) => (!r ? cur ?? null : !cur ? r : cur.includes(r) ? cur : `${cur} · ${r}`)
 const oppStatus: Record<Opportunity['status'], string> = { open: 'פתוחה', won: 'נסגרה', lost: 'הפסד', cancelled: 'בוטלה' }
 /** הזדמנויות מכירה בתיק המתעניין, כמו הטבלה של Bmby: מה רכש, מתי, כמה ושולם */

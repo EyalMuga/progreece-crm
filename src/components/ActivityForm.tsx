@@ -19,7 +19,7 @@ export default function ActivityForm({ init, onClose }: { init: ActivityInit; on
   const [kind, setKind] = useState<ActivityKind>(a?.kind ?? init.kind ?? 'task')
   const [contactId, setContactId] = useState<string | null>(a?.contact_id ?? init.contactId ?? null)
   const [contactName, setContactName] = useState(a?.contact_name ?? init.contactName ?? '')
-  const [subject, setSubject] = useState(a?.subject ?? '')
+  const [subject, setSubject] = useState(a?.subject ?? init.subject ?? '')
   const [body, setBody] = useState(a?.body ?? '')
   const [start, setStart] = useState(toLocalInput(a?.start_at ? new Date(a.start_at) : defStart))
   const [end, setEnd] = useState(toLocalInput(a?.end_at ? new Date(a.end_at) : new Date(defStart.getTime() + 60 * 6e4)))

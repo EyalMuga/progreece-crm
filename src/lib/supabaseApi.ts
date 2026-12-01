@@ -1,5 +1,5 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
-import type { Api, ContactDoc, SegmentRow, LatestLead, Account, Activity, AuditEntry, Contact, ContactPerson, Invite, Lead, LeadQuery, LeadRow, Lookups, Opportunity, ReportRow, Session, Summary, User, Message, WaChat, WaStatus } from './types'
+import type { Api, ContactDoc, ContactScore, SegmentRow, LatestLead, Account, Activity, AuditEntry, Contact, ContactPerson, Invite, Lead, LeadQuery, LeadRow, Lookups, Opportunity, ReportRow, Session, Summary, User, Message, WaChat, WaStatus } from './types'
 
 function check<T>(res: { data: T | null; error: { message: string } | null }): T {
   if (res.error) throw new Error(res.error.message)
@@ -237,6 +237,7 @@ export function createSupabaseApi(url: string, anonKey: string): Api {
     async leadsByDay(from, to, projectId) {
       return check(await sb.rpc('leads_by_day', { p_from: from, p_to: to, p_project: projectId ?? null }).limit(20000)) as { day: string; media_id: string | null; leads: number }[]
     },
+    async contactScores(ids) { return ids.length ? check(await sb.rpc('contact_scores', { p_ids: ids })) as ContactScore[] : [] },
     async deleteContact(id) { check(await sb.rpc('delete_contact', { p_contact: id })) },
     async deleteLeads(ids) { return check(await sb.rpc('delete_leads', { p_ids: ids })) as number },
     async deleteActivity(id) {

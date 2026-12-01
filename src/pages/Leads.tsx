@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { ScoreBadge } from '../components/Score'
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ArrowDown, ArrowUp, Columns3, Download, FileSpreadsheet, MessageCircle, MessageSquare, MessagesSquare, Phone, Printer } from 'lucide-react'
 import { api } from '../lib/api'
@@ -20,6 +21,7 @@ const cstatus = (l: LeadRow, x: App) => x.lookups.statuses.find((s) => s.id === 
 const allCols: Col[] = [
   { key: 'owner', label: 'איש מכירות', on: true, ...t((l, x) => x.userName(l.contact_owner_id ?? l.rep_id)) },
   { key: 'name', label: 'שם המתעניין', on: true, render: (l, x) => <><ContactLink id={l.contact_id} onOpen={x.openContact} className="font-semibold text-[#33434f]">{l.contact_name || 'ללא שם'}</ContactLink>{l.is_returning && <span className="mr-1.5 text-[11px] font-normal text-violet">חוזר</span>}</>, text: (l) => l.contact_name },
+  { key: 'score', label: 'ציון', on: true, render: (l) => <ScoreBadge contactId={l.contact_id} />, text: () => '' },
   { key: 'media', label: 'מקור הגעה', on: true, ...t(media) },
   { key: 'project', label: 'מוצר', on: true, ...t((l, x) => x.lookups.projects.find((p) => p.id === l.project_id)?.name) },
   { key: 'cstatus', label: 'סטטוס', on: true, ...t((l, x) => cstatus(l, x)?.name) },
@@ -64,10 +66,10 @@ export default function Leads() {
   const [sms, setSms] = useState(false)
   const [colsOpen, setColsOpen] = useState(false); const [colsPos, setColsPos] = useState({ top: 0, left: 0 })
   const [on, setOn] = useState<Set<string>>(() => {
-    try { const s = localStorage.getItem('leads.cols.v5'); if (s) return new Set(JSON.parse(s) as string[]) } catch { /* אין אחסון */ }
+    try { const s = localStorage.getItem('leads.cols.v6'); if (s) return new Set(JSON.parse(s) as string[]) } catch { /* אין אחסון */ }
     return new Set(allCols.filter((c) => c.on).map((c) => c.key))
   })
-  useEffect(() => { try { localStorage.setItem('leads.cols.v5', JSON.stringify([...on])) } catch { /* אין אחסון */ } }, [on])
+  useEffect(() => { try { localStorage.setItem('leads.cols.v6', JSON.stringify([...on])) } catch { /* אין אחסון */ } }, [on])
   useEffect(() => { const x = setTimeout(() => setDeb(search), 200); return () => clearTimeout(x) }, [search])
   useEffect(() => { setPage(0); setSel(new Set()) }, [from, to, status, rep, mediaId, project, deb])
 

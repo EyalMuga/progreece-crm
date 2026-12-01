@@ -224,6 +224,8 @@ export interface Api {
   listActivities(q: ActivityQuery & { contactId?: string }): Promise<Activity[]>
   createActivity(input: ActivityInput): Promise<Activity>
   updateActivity(id: string, patch: Partial<ActivityInput>): Promise<void>
+  /** ציון וצעד מומלץ למתעניינים (לפי כללים, בלי AI) */
+  contactScores(ids: string[]): Promise<ContactScore[]>
   /** מחיקת מתעניין עם כל מה ששייך לו (מנהלים בלבד) */
   deleteContact(id: string): Promise<void>
   /** מחיקת לידים. המתעניין נשאר */
@@ -285,4 +287,10 @@ export interface ContactDoc {
   id: string; contact_id: string; name: string; doc_type?: string | null; file_path?: string | null
   status: 'file' | 'sent' | 'viewed' | 'signed' | 'declined' | 'expired'; provider?: string | null; external_id?: string | null
   sign_url?: string | null; signed_url?: string | null; sent_at?: string | null; signed_at?: string | null; created_at: string
+}
+
+export interface ContactScore {
+  contact_id: string; score: number; tier: 'hot' | 'warm' | 'cold' | 'none'
+  action_code: string | null; action_text: string | null; suggest_subject: string | null; suggest_days: number | null
+  reasons: { t: string; p: number }[]
 }

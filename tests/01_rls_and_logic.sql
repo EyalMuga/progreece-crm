@@ -209,3 +209,8 @@ select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-0000000000a1'
 select 'admin deletes one lead', delete_leads(array(select id from leads order by created_at limit 1));
 select 'admin deletes contact', (delete_contact((select id from contacts where first_name = 'דנה')) ->> 'leads')::int >= 0;
 select 'deleted contact is gone from lists (0,0)', (select count(*) from contacts where first_name = 'דנה' and deleted_at is null), (select count(*) from leads_view where contact_name like 'דנה%');
+
+-- דירוג לידים
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-0000000000a1',false);
+select 'scores', count(*), min(score) >= 0, max(score) <= 100, count(*) filter (where action_code is null) from contact_scores(array(select id from contacts where deleted_at is null));
+select 'score sample', score, tier, action_code, reasons from contact_scores(array(select id from contacts where deleted_at is null order by created_at limit 2));

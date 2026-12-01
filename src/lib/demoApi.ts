@@ -485,6 +485,18 @@ export const demoApi: Api = {
     emit('activities', 'INSERT')
     return wait(a)
   },
+  async contactScores(ids) {
+    return ids.map((id) => {
+      const ls = leads.filter((l) => l.contact_id === id); const fresh = ls.some((l) => l.status === 'new')
+      const meet = activities.some((a) => a.contact_id === id && a.kind === 'meeting' && a.status === 'done')
+      const next = activities.some((a) => a.contact_id === id && a.status === 'open' && (a.kind === 'task' || a.kind === 'meeting'))
+      const reasons = [{ t: 'ליד טרי', p: fresh ? 25 : 7 }, ...(ls.length > 1 ? [{ t: 'השאיר פרטים כמה פעמים', p: 8 }] : []), ...(meet ? [{ t: 'היה בפגישה', p: 15 }] : [])]
+      const score = Math.min(100, 20 + reasons.reduce((t, r) => t + r.p, 0))
+      return { contact_id: id, score, tier: score >= 65 ? 'hot' as const : score >= 40 ? 'warm' as const : 'cold' as const, reasons,
+        action_code: fresh ? 'call_now' : next ? 'waiting' : 'set_next', action_text: fresh ? 'ליד חדש שלא טופל: להתקשר עכשיו' : next ? 'ממתין למשימה שנקבעה' : 'אין צעד הבא: לקבוע משימה',
+        suggest_subject: fresh ? 'להתקשר לליד חדש' : next ? null : 'משימת המשך', suggest_days: fresh ? 0 : next ? null : 1 }
+    })
+  },
   async deleteContact(id) {
     for (const list of [leads, activities, opportunities] as { contact_id?: string | null }[][]) for (let i = list.length - 1; i >= 0; i--) if (list[i].contact_id === id) list.splice(i, 1)
     const i = contacts.findIndex((x) => x.id === id); if (i >= 0) contacts.splice(i, 1); emit('contacts', 'UPDATE')
