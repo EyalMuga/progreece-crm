@@ -1,7 +1,7 @@
 // מצב הדגמה: אותו ממשק כמו Supabase, עם נתוני דוגמה בזיכרון. שום דבר לא נשמר.
 import type {
-  Api, Account, Activity, ActivityInput, AuditEntry, Contact, ContactInput, ContactPerson, Invite, Lead, LeadQuery, LeadRow,
-  Lookups, Session, SettingsTable, User,
+  Api, Account, Activity, ActivityInput, AuditEntry, Contact, ContactInput, ContactPerson, Goal, Interface, Invite, Lead, LeadQuery, LeadRow,
+  Lookups, Opportunity, ReportDim, ReportRow, Session, SettingsTable, Summary, Unit, User,
 } from './types'
 
 let seed = 42
@@ -40,8 +40,8 @@ const stages = mk([
   { name: 'לא נסגר', color: '#94a3b8', sort_order: 70, kind: 'lost' as const },
 ])
 const media = mk([
-  { name: 'facebook', channel: 'ממומן', monthly_cost: null }, { name: 'TABOOLA', channel: 'ממומן', monthly_cost: null },
-  { name: 'OUTBRAIN', channel: 'ממומן', monthly_cost: null }, { name: 'Website', channel: 'אורגני', monthly_cost: null },
+  { name: 'facebook', channel: 'ממומן', monthly_cost: 9000 as number | null }, { name: 'TABOOLA', channel: 'ממומן', monthly_cost: 4500 },
+  { name: 'OUTBRAIN', channel: 'ממומן', monthly_cost: 3000 }, { name: 'Website', channel: 'אורגני', monthly_cost: null },
   { name: 'מלווי משקיעים', channel: 'שותפים', monthly_cost: null },
 ])
 const projects = mk([
@@ -54,11 +54,29 @@ const templates = mk([
   { name: 'נסיתי ליצור עמך קשר', body: 'שלום {שם}, ניסיתי ליצור עמך קשר ולא הצלחתי.', sort_order: 30 },
 ])
 const customFields = mk([
-  { entity: 'activity' as const, key: 'meeting_place', label: 'היכן התקיימה', field_type: 'select' as const, options: ['במשרד', 'בזום'], is_required: false, sort_order: 10 },
+  { entity: 'activity' as 'activity' | 'contact', key: 'meeting_place', label: 'היכן התקיימה', field_type: 'select' as const, options: ['במשרד', 'בזום'], is_required: false, sort_order: 10 },
+  { entity: 'contact' as 'activity' | 'contact', key: 'seriousness', label: 'רצינות מתעניין', field_type: 'select' as const, options: ['גבוהה', 'בינונית', 'נמוכה'], is_required: false, sort_order: 10 },
 ])
+const units: Unit[] = []
+for (const p of projects) for (const b of ['A', 'B']) for (let f = 1; f <= 4; f++) for (let n = 1; n <= 3; n++) {
+  const rooms = pick([1, 2, 2, 3]); const sqm = 28 + rooms * 14 + Math.floor(rnd() * 8)
+  units.push({ id: uid(), project_id: p.id, building: b, floor: f, unit_number: `${b}${f}${n}`, unit_type: rooms === 1 ? 'סטודיו' : `${rooms} חדרים`,
+    sqm, balcony_sqm: pick([0, 4, 6, 9]), rooms, list_price: Math.round((sqm * (2300 + rnd() * 900)) / 500) * 500, currency: 'EUR', status: 'available', sku: `${p.name.slice(0, 3).toUpperCase()}-${b}${f}${n}` })
+}
+const opportunities: Opportunity[] = []
+const interfaces: Interface[] = [
+  { id: uid(), name: 'טופס אתר פרו גריס', kind: 'form', default_media_id: media[3].id, default_rep_id: null, project_id: null, landing_url: 'https://example.com/contact', is_active: true, last_lead_at: iso(daysAgo(0, 9)) },
+  { id: uid(), name: 'Facebook Lead Ads', kind: 'webhook', default_media_id: media[0].id, default_rep_id: 'u2', project_id: null, landing_url: null, is_active: true, last_lead_at: iso(daysAgo(0, 11)) },
+  { id: uid(), name: '25/7', kind: 'api', default_media_id: null, default_rep_id: null, project_id: null, landing_url: null, is_active: true, last_lead_at: iso(daysAgo(1, 16)) },
+]
+const month0 = `${new Date().getFullYear()}-${String(new Date().getMonth() + 1).padStart(2, '0')}-01`
+const goals: Goal[] = [
+  { id: uid(), user_id: null, month: month0, metric: 'leads', target: 160 }, { id: uid(), user_id: null, month: month0, metric: 'meetings', target: 40 },
+  { id: uid(), user_id: null, month: month0, metric: 'won', target: 6 },
+]
 const tables: Record<SettingsTable, { id: string }[]> = {
   contact_statuses: statuses, pipeline_stages: stages, media_sources: media, sms_templates: templates,
-  custom_field_defs: customFields, projects,
+  custom_field_defs: customFields, projects, units, interfaces, goals, opportunities,
 }
 
 const firstNames = ['דנה', 'יוסי', 'מיכל', 'אבי', 'רונית', 'עומר', 'שירה', 'איתן', 'נועה', 'גיל', 'טל', 'אורי', 'הילה', 'רועי', 'ליאת', 'משה', 'יעל', 'אלון', 'קרן', 'דור']
@@ -132,7 +150,7 @@ for (let d = -6; d <= 9; d++) {
   const n = d === 0 ? 5 : 1 + Math.floor(rnd() * 3)
   for (let k = 0; k < n; k++) {
     const c = pick(contacts)
-    const meeting = rnd() < 0.5
+    const meeting = d === 0 && k < 2 ? true : rnd() < 0.5
     const start = daysAgo(-d, 9 + Math.floor(rnd() * 9), pick([0, 30]))
     if (start.getDay() === 6) continue
     const end = new Date(start.getTime() + (meeting ? 60 : 30) * 6e4)
@@ -140,9 +158,38 @@ for (let d = -6; d <= 9; d++) {
       contact_id: c.id, kind: meeting ? 'meeting' : 'task', owner_id: d === 0 && k < 4 ? 'u1' : c.owner_id ?? 'u1',
       subject: meeting ? pick(['פגישת היכרות', 'פגישת זום — הצגת פרויקט', 'פגישה במשרד']) : pick(['לחזור ללקוח', 'לשלוח הצעת מחיר', 'לשלוח תוכניות דירה', 'לבדוק מימון']),
       start_at: iso(start), end_at: iso(end), location: meeting ? pick(['משרד', 'זום']) : null, reminder_minutes: 15,
-      status: d < 0 && rnd() < 0.7 ? 'done' : 'open', created_at: iso(daysAgo(Math.max(0, -d) + 1)),
+      status: d < 0 && rnd() < 0.7 ? 'done' : 'open', created_at: iso(new Date(Math.max(daysAgo(Math.max(0, -d) + 1).getTime(), new Date(c.created_at).getTime() + 36e5))),
     }))
   }
+}
+
+// הזדמנויות מכירה לדוגמה
+{
+  const free = [...units]
+  const cands = contacts.filter((c) => !c.not_relevant && c.last_activity_at).slice(0, 34)
+  cands.forEach((c, i) => {
+    const u = free.splice(Math.floor(rnd() * free.length), 1)[0]
+    const status: Opportunity['status'] = i < 6 ? 'won' : i < 10 ? 'lost' : 'open'
+    const stage = status === 'won' ? stages[4] : status === 'lost' ? stages[5] : stages[1 + (i % 3)]
+    const created = daysAgo(2 + Math.floor(rnd() * 40))
+    u.status = status === 'won' ? 'sold' : status === 'open' ? 'reserved' : 'available'
+    opportunities.push({
+      id: uid(), contact_id: c.id, project_id: u.project_id, unit_id: u.id, stage_id: stage.id, owner_id: c.owner_id, price: u.list_price,
+      discount: pick([0, 0, 2000, 5000]), currency: 'EUR', status, expected_close: iso(daysAgo(-Math.floor(rnd() * 45))).slice(0, 10),
+      closed_at: status === 'open' ? null : iso(daysAgo(Math.floor(rnd() * 20))), lost_reason: status === 'lost' ? pick(['מחיר', 'בחר מתחרה', 'דחה החלטה']) : null,
+      created_at: iso(created), updated_at: iso(i % 5 === 0 ? daysAgo(20) : daysAgo(Math.floor(rnd() * 6))),
+    })
+  })
+}
+const oppView = (o: Opportunity): Opportunity => {
+  const c = contacts.find((x) => x.id === o.contact_id); const u = units.find((x) => x.id === o.unit_id)
+  return { ...o, contact_name: c?.full_name ?? '', contact_phone: c?.phone, project_name: projects.find((p) => p.id === o.project_id)?.name ?? null, unit_number: u?.unit_number ?? null }
+}
+const net = (o: Opportunity) => (o.price ?? 0) - (o.discount ?? 0)
+function syncUnit(o: Opportunity, prevUnit?: string | null) {
+  const u = units.find((x) => x.id === o.unit_id)
+  if (u) u.status = o.status === 'won' ? 'sold' : o.status === 'open' ? 'reserved' : 'available'
+  if (prevUnit && prevUnit !== o.unit_id) { const p = units.find((x) => x.id === prevUnit); if (p) p.status = 'available' }
 }
 
 const me = (): User => users[0]
@@ -225,10 +272,12 @@ export const demoApi: Api = {
     }
     emit('leads', 'UPDATE')
   },
+  async updateLead(id, patch) { await demoApi.updateLeads([id], patch) },
   async ingestLead(input) {
     const e164 = normPhone(input.phone)
     let c = contacts.find((x) => (e164 && x.phone_e164 === e164) || (input.email && x.email === input.email.toLowerCase()))
     const isNew = !c
+    if (c?.is_blocked) return { contact_id: c.id, lead_id: '', new_contact: false }
     if (!c) {
       const [fn, ...rest] = input.name.trim().split(' ')
       c = await demoApi.createContact({ first_name: fn, last_name: rest.join(' ') || null, phone: input.phone, email: input.email || null, city: input.city || null, owner_id: input.rep_id ?? null })
@@ -246,7 +295,7 @@ export const demoApi: Api = {
     const week = iso(new Date(Date.now() - 7 * 864e5)), stale = iso(new Date(Date.now() - 14 * 864e5))
     const all = contacts.filter((c) =>
       (!q.statusId || c.status_id === q.statusId) && (!q.ownerId || c.owner_id === q.ownerId) && matchContact(c, q.search ?? '')
-      && (!q.onlyNew || c.created_at >= week) && (!q.needsCare || (!c.not_relevant && (!c.last_activity_at || c.last_activity_at < stale))))
+      && (!q.activeOnly || !c.not_relevant) && (!q.onlyNew || c.created_at >= week) && (!q.needsCare || (!c.not_relevant && (!c.last_activity_at || c.last_activity_at < stale))))
       .sort((a, b) => (a.created_at < b.created_at ? 1 : -1))
     return wait({ rows: all.slice(q.page * q.pageSize, (q.page + 1) * q.pageSize), total: all.length })
   },
@@ -305,7 +354,7 @@ export const demoApi: Api = {
       if (q.from && a.start_at < q.from) return false
       if (q.to && a.start_at > q.to) return false
       return true
-    }).map((a) => ({ ...a, contact_name: a.contact_id ? findC(a.contact_id).full_name : null }))
+    }).map((a) => ({ ...a, contact_name: a.contact_id ? findC(a.contact_id).full_name : null, contact_phone: a.contact_id ? findC(a.contact_id).phone : null }))
     rows.sort((a, b) => q.contactId ? (a.created_at < b.created_at ? 1 : -1) : ((a.start_at ?? '') < (b.start_at ?? '') ? -1 : 1))
     return wait(rows)
   },
@@ -328,11 +377,86 @@ export const demoApi: Api = {
   async saveSetting(table, row) {
     const list = tables[table] as Record<string, unknown>[]
     const ex = list.find((x) => x.id === row.id)
-    if (ex) Object.assign(ex, row); else list.push({ is_active: true, ...row, id: uid() })
+    const prevUnit = ex?.unit_id as string | undefined
+    const now = iso(new Date())
+    if (ex) {
+      if (table === 'opportunities' && row.status && row.status !== ex.status) ex.closed_at = row.status === 'open' ? null : now
+      Object.assign(ex, row, { updated_at: now })
+    } else list.push({ is_active: true, status: table === 'units' ? 'available' : table === 'opportunities' ? 'open' : undefined, currency: 'EUR', created_at: now, updated_at: now, ...row, id: uid() })
+    if (table === 'opportunities') { syncUnit((ex ?? list[list.length - 1]) as unknown as Opportunity, prevUnit); emit('contacts', 'UPDATE') }
   },
   async deleteSetting(table, id) { const l = tables[table]; const i = l.findIndex((x) => x.id === id); if (i >= 0) l.splice(i, 1) },
   async updateUser(id, patch) { Object.assign(users.find((u) => u.id === id)!, patch) },
   async updateAccount(patch) { Object.assign(account, patch) },
+
+  async summary(from, to, repIds) {
+    const inR = (d?: string | null) => !!d && d >= from && d <= to
+    const mine = (id?: string | null) => !repIds?.length || repIds.includes(id ?? '')
+    const ls = leads.filter((l) => inR(l.created_at) && mine(l.rep_id))
+    const secs = ls.filter((l) => l.response_seconds != null).map((l) => l.response_seconds!)
+    const ops = opportunities.filter((o) => mine(o.owner_id)); const open = ops.filter((o) => o.status === 'open')
+    const stale = iso(new Date(Date.now() - 14 * 864e5))
+    const won = ops.filter((o) => o.status === 'won' && inR(o.closed_at))
+    return wait<Summary>({
+      leads: ls.length, unhandled: ls.filter((l) => l.status === 'new').length,
+      avg_response_min: secs.length ? Math.round(secs.reduce((a, b) => a + b, 0) / secs.length / 60) : null,
+      new_contacts: contacts.filter((c) => inR(c.created_at) && mine(c.owner_id)).length,
+      meetings: activities.filter((a) => a.kind === 'meeting' && a.status !== 'cancelled' && inR(a.start_at) && mine(a.owner_id)).length,
+      opps_created: ops.filter((o) => inR(o.created_at)).length, opps_open: open.length, opps_open_value: open.reduce((s, o) => s + net(o), 0),
+      opps_neglected: open.filter((o) => o.updated_at < stale).length,
+      forecast_value: open.filter((o) => o.expected_close && o.expected_close >= from.slice(0, 10) && o.expected_close <= to.slice(0, 10)).reduce((s, o) => s + net(o), 0),
+      won: won.length, won_value: won.reduce((s, o) => s + net(o), 0),
+      cancelled: ops.filter((o) => (o.status === 'lost' || o.status === 'cancelled') && inR(o.closed_at)).length,
+    })
+  },
+  async report(dim: ReportDim, from, to, repIds) {
+    const name = (l: Lead): string => {
+      const c = findC(l.contact_id); const d = new Date(l.created_at); const p2 = (n: number) => String(n).padStart(2, '0')
+      switch (dim) {
+        case 'media': return media.find((m) => m.id === l.media_id)?.name ?? 'ללא מקור'
+        case 'rep': return users.find((u) => u.id === l.rep_id)?.full_name ?? 'לא משויך'
+        case 'status': return l.status
+        case 'contact_status': return statuses.find((x) => x.id === c.status_id)?.name ?? 'ללא סטטוס'
+        case 'stage': return stages.find((x) => x.id === l.stage_id)?.name ?? 'ללא תחנה'
+        case 'city': return l.city || c.city || 'לא ידוע'
+        case 'device': return l.device || 'לא ידוע'
+        case 'project': return projects.find((x) => x.id === l.project_id)?.name ?? 'ללא פרויקט'
+        case 'campaign': return l.campaign || l.utm_campaign || 'ללא קמפיין'
+        case 'utm_source': return l.utm_source || 'ללא'
+        case 'utm_medium': return l.utm_medium || 'ללא'
+        case 'interface': return 'הזנה ידנית'
+        case 'day': return `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}`
+        case 'month': return `${d.getFullYear()}-${p2(d.getMonth() + 1)}`
+        case 'hour': return `${p2(d.getHours())}:00`
+        case 'weekday': return String(d.getDay() + 1)
+      }
+    }
+    const g = new Map<string, ReportRow & { secs: number[] }>()
+    for (const l of leads) {
+      if (l.created_at < from || l.created_at > to || (repIds?.length && !repIds.includes(l.rep_id ?? ''))) continue
+      const k = name(l)
+      const r = g.get(k) ?? { key: k, leads: 0, handled: 0, unhandled: 0, not_relevant: 0, meetings: 0, won: 0, won_value: 0, avg_response_min: null, cost: null, secs: [] }
+      r.leads++; if (l.status === 'handled') r.handled++; else if (l.status === 'new') r.unhandled++; else r.not_relevant++
+      if (activities.some((a) => a.contact_id === l.contact_id && a.kind === 'meeting' && a.status !== 'cancelled' && a.created_at >= l.created_at)) r.meetings++
+      const w = opportunities.filter((o) => o.contact_id === l.contact_id && o.status === 'won')
+      if (w.length) { r.won++; r.won_value += w.reduce((s, o) => s + net(o), 0) }
+      if (l.response_seconds != null) r.secs.push(l.response_seconds)
+      g.set(k, r)
+    }
+    const months = Math.max(1, (new Date(to).getTime() - new Date(from).getTime()) / 2629800000)
+    return wait([...g.values()].map(({ secs, ...r }) => ({
+      ...r, avg_response_min: secs.length ? Math.round(secs.reduce((a, b) => a + b, 0) / secs.length / 60) : null,
+      cost: dim === 'media' ? ((c) => (c == null ? null : Math.round(c * months)))(media.find((m) => m.name === r.key)?.monthly_cost) : null,
+    })).sort((a, b) => b.leads - a.leads))
+  },
+  async listRows<T>(table: 'units' | 'interfaces' | 'goals', eq?: Record<string, string>) {
+    const rows = (tables[table] as unknown as Record<string, unknown>[]).filter((r) => Object.entries(eq ?? {}).every(([k, v]) => r[k] === v))
+    return wait(rows) as Promise<T[]>
+  },
+  async listOpportunities(q) {
+    return wait(opportunities.filter((o) => (!q.status || o.status === q.status) && (!q.ownerIds?.length || q.ownerIds.includes(o.owner_id ?? '')) && (!q.contactId || o.contact_id === q.contactId))
+      .sort((a, b) => (a.created_at < b.created_at ? 1 : -1)).map(oppView))
+  },
 
   listInvites: () => wait(invites),
   async createInvite(i) { invites.push({ id: uid(), accepted_at: null, ...i }) },

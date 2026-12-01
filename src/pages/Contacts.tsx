@@ -3,11 +3,12 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { api } from '../lib/api'
 import { useApp } from '../lib/store'
 import type { ContactQuery } from '../lib/types'
-import { fmtDate, timeAgo } from '../lib/util'
+import { addDays, downloadCsv, fmtDate, fmtDateTime, timeAgo } from '../lib/util'
 import { Badge, Btn, Empty, ErrorNote, Pager, Spinner } from '../components/ui'
+import { Avatar, hue } from '../components/charts'
 
 type View = 'all' | 'new' | 'care'
-const views: [View, string][] = [['all', 'כל המתעניינים'], ['new', 'חדשים (7 ימים)'], ['care', 'דורשים טיפול']]
+const views: [View, string][] = [['all', 'כל המתעניינים'], ['new', 'מתעניינים חדשים'], ['care', 'דורשים טיפול']]
 
 export default function Contacts() {
   const { lookups, userName, openContact, openNewContact } = useApp()
@@ -19,18 +20,19 @@ export default function Contacts() {
   const q: ContactQuery = { page, pageSize: 50, statusId: statusId || undefined, ownerId: ownerId || undefined, search: deb, onlyNew: view === 'new', needsCare: view === 'care' }
   const list = useQuery({ queryKey: ['contacts', 'list', q], queryFn: () => api.listContacts(q), placeholderData: keepPreviousData })
   const rows = list.data?.rows ?? []
+  const lq = { page, pageSize: 50, from: addDays(new Date(), -30).toISOString(), repIds: ownerId ? [ownerId] : undefined, search: deb }
+  const fresh = useQuery({ queryKey: ['leads', 'newContacts', lq], queryFn: () => api.listLeads(lq), enabled: view === 'new', placeholderData: keepPreviousData })
+  const yn = (ok: boolean) => <span className={ok ? 'text-ok' : 'text-alert'} aria-label={ok ? 'כן' : 'לא'}>{ok ? '✓' : '✕'}</span>
 
   return (
     <div className="space-y-4 p-4 sm:p-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-2xl font-semibold text-ink">מתעניינים</h1>
+        <h1 className="page-title">מתעניינים</h1>
         <Btn variant="primary" onClick={() => openNewContact(true)}>הוספת מתעניין</Btn>
       </div>
-      <div className="card">
+      <div className="card overflow-hidden">
         <div className="flex flex-wrap items-center gap-2 border-b border-line p-3">
-          <div className="flex overflow-hidden rounded-lg border border-line">
-            {views.map(([k, l]) => <button key={k} onClick={() => setView(k)} className={`px-3 py-1.5 text-xs ${view === k ? 'bg-ink text-white' : 'bg-white text-slate-600'}`}>{l}</button>)}
-          </div>
+          <div className="seg">{views.map(([k, l]) => <button key={k} data-on={view === k} onClick={() => setView(k)}>{l}</button>)}</div>
           <select aria-label="סטטוס" className="field !w-auto !py-1.5 text-xs" value={statusId} onChange={(e) => setStatusId(e.target.value)}>
             <option value="">כל הסטטוסים</option>{lookups.statuses.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
           </select>
@@ -40,27 +42,59 @@ export default function Contacts() {
           <input className="field !w-52 !py-1.5 text-xs" placeholder="שם, טלפון או מייל" value={search} onChange={(e) => setSearch(e.target.value)} />
         </div>
         {view === 'care' && <p className="border-b border-line bg-amber-50 px-4 py-2 text-xs text-amber-900">מתעניינים רלוונטיים בלי שום פעילות ב-14 הימים האחרונים.</p>}
-        {list.error ? <div className="p-4"><ErrorNote error={list.error} /></div> : list.isLoading ? <Spinner /> : rows.length === 0 ? (
+        {view === 'new' ? (fresh.isLoading ? <Spinner /> : (
+          <>
+            <div className="flex items-center justify-between border-b border-line px-4 py-2 text-xs text-slate-500">
+              <span>{fresh.data?.total.toLocaleString()} רשומות נמצאו ב-30 הימים האחרונים, עמוד {page + 1} מתוך {Math.max(1, Math.ceil((fresh.data?.total ?? 0) / 50))}</span>
+              <button className="text-brand hover:underline" onClick={() => downloadCsv('new-contacts.csv', [['איש מכירות', 'שם המתעניין', 'מקור הגעה', 'מוצר', 'סטטוס', 'סלולרי', 'תאריך ליד', 'טופל', 'רלוונטי'],
+                ...(fresh.data?.rows ?? []).map((l) => [userName(l.contact_owner_id ?? l.rep_id), l.contact_name, lookups.media.find((m) => m.id === l.media_id)?.name, lookups.projects.find((x) => x.id === l.project_id)?.name, lookups.statuses.find((x) => x.id === l.contact_status_id)?.name, l.contact_phone, fmtDateTime(l.created_at), l.status !== 'new' ? 'כן' : 'לא', l.status !== 'not_relevant' ? 'כן' : 'לא'])])}>ייצוא ל-Excel</button>
+            </div>
+            <div className={`overflow-x-auto ${fresh.isPlaceholderData ? 'opacity-60' : ''}`}>
+              <table className="tbl">
+                <thead><tr>{['#', 'איש מכירות', 'שם המתעניין', 'מקור הגעה', 'מוצר', 'סטטוס', 'סלולרי', 'תאריך ליד', 'טופל', 'רלוונטי'].map((h) => <th key={h}>{h}</th>)}</tr></thead>
+                <tbody>
+                  {(fresh.data?.rows ?? []).map((l, i) => {
+                    const st = lookups.statuses.find((x) => x.id === l.contact_status_id)
+                    return (
+                      <tr key={l.id} className="cursor-pointer" onClick={() => openContact(l.contact_id)}>
+                        <td className="!text-slate-400">{page * 50 + i + 1}</td>
+                        <td>{userName(l.contact_owner_id ?? l.rep_id)}</td>
+                        <td><span className="flex items-center gap-2.5"><Avatar name={l.contact_name} color={hue(l.contact_name)} size={26} /><span className="font-semibold text-ink">{l.contact_name}</span></span></td>
+                        <td>{lookups.media.find((m) => m.id === l.media_id)?.name}</td>
+                        <td>{lookups.projects.find((x) => x.id === l.project_id)?.name}</td>
+                        <td>{st && <Badge color={st.color}>{st.name}</Badge>}</td>
+                        <td><span className="num">{l.contact_phone}</span></td>
+                        <td>{fmtDateTime(l.created_at)}</td>
+                        <td>{yn(l.status !== 'new')}</td><td>{yn(l.status !== 'not_relevant')}</td>
+                      </tr>
+                    )
+                  })}
+                </tbody>
+              </table>
+            </div>
+            {fresh.data && <Pager page={page} pageSize={50} total={fresh.data.total} onPage={setPage} />}
+          </>
+        )) : list.error ? <div className="p-4"><ErrorNote error={list.error} /></div> : list.isLoading ? <Spinner /> : rows.length === 0 ? (
           <Empty title="לא נמצאו מתעניינים" action={<Btn size="sm" onClick={() => openNewContact(true)}>הוספת מתעניין</Btn>} />
         ) : (
           <div className={`overflow-x-auto ${list.isPlaceholderData ? 'opacity-60' : ''}`}>
-            <table className="w-full min-w-max text-right text-sm">
-              <thead className="bg-slate-50 text-xs text-slate-500"><tr>
-                {['שם', 'טלפון', 'מייל', 'סטטוס', 'בטיפול של', 'ישוב', 'תאריך רישום', 'פעילות אחרונה'].map((h) => <th key={h} className="whitespace-nowrap px-3 py-2 font-medium">{h}</th>)}
-              </tr></thead>
-              <tbody className="divide-y divide-line">
+            <table className="tbl">
+              <thead><tr>{['שם', 'טלפון', 'מייל', 'סטטוס', 'בטיפול של', 'ישוב', 'קונה/מוכר', 'תאריך רישום', 'פעילות אחרונה', 'הערות'].map((h) => <th key={h}>{h}</th>)}</tr></thead>
+              <tbody>
                 {rows.map((c) => {
                   const st = lookups.statuses.find((s) => s.id === c.status_id)
                   return (
-                    <tr key={c.id} className="cursor-pointer hover:bg-slate-50" onClick={() => openContact(c.id)}>
-                      <td className="px-3 py-2 font-medium text-ink">{c.full_name || 'ללא שם'}</td>
-                      <td className="num whitespace-nowrap px-3 py-2 text-right text-slate-700">{c.phone}</td>
-                      <td className="px-3 py-2 text-slate-700">{c.email}</td>
-                      <td className="px-3 py-2">{st && <Badge color={st.color}>{st.name}</Badge>}</td>
-                      <td className="px-3 py-2 text-slate-700">{userName(c.owner_id) || <span className="text-slate-400">לא משויך</span>}</td>
-                      <td className="px-3 py-2 text-slate-700">{c.city}</td>
-                      <td className="whitespace-nowrap px-3 py-2 text-slate-700">{fmtDate(c.registered_at)}</td>
-                      <td className="whitespace-nowrap px-3 py-2 text-slate-500">{c.last_activity_at ? timeAgo(c.last_activity_at) : 'אין'}</td>
+                    <tr key={c.id} className="cursor-pointer" onClick={() => openContact(c.id)}>
+                      <td><span className="flex items-center gap-2.5"><Avatar name={c.full_name} color={hue(c.full_name)} size={28} /><span className="font-semibold text-ink">{c.full_name || 'ללא שם'}</span></span></td>
+                      <td><span className="num">{c.phone}</span></td>
+                      <td>{c.email}</td>
+                      <td>{st && <Badge color={st.color}>{st.name}</Badge>}</td>
+                      <td>{userName(c.owner_id) || <span className="text-slate-400">לא משויך</span>}</td>
+                      <td>{c.city}</td>
+                      <td>{c.party_type === 'buyer' ? 'קונה' : c.party_type === 'seller' ? 'מוכר' : ''}</td>
+                      <td>{fmtDate(c.registered_at)}</td>
+                      <td className="!text-slate-500">{c.last_activity_at ? timeAgo(c.last_activity_at) : 'אין'}</td>
+                      <td><span className="block max-w-48 truncate">{c.notes}</span></td>
                     </tr>
                   )
                 })}
@@ -68,7 +102,7 @@ export default function Contacts() {
             </table>
           </div>
         )}
-        {list.data && <Pager page={page} pageSize={50} total={list.data.total} onPage={setPage} />}
+        {view !== 'new' && list.data && <Pager page={page} pageSize={50} total={list.data.total} onPage={setPage} />}
       </div>
     </div>
   )

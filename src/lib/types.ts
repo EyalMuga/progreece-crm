@@ -21,14 +21,15 @@ export interface CustomFieldDef {
 
 export interface Contact {
   id: string; first_name: string | null; last_name: string | null; full_name: string; company?: string | null
-  phone: string | null; phone_e164?: string | null; phone2?: string | null; email: string | null
-  address?: string | null; country?: string | null; region?: string | null; city?: string | null
+  phone: string | null; phone_e164?: string | null; phone2?: string | null; phone_work?: string | null; email: string | null
+  address?: string | null; mailing_address?: string | null; country?: string | null; region?: string | null; city?: string | null
   neighborhood?: string | null; zip?: string | null
   party_type?: 'buyer' | 'seller' | null
   status_id: string | null; owner_id: string | null; is_public: boolean
   registered_at: string; not_relevant: boolean
   notes?: string | null; objections?: string | null; property_need?: string | null; influencer?: string | null
   consent_whatsapp: boolean; consent_sms: boolean; consent_email: boolean
+  waiting_for_project_id?: string | null; is_blocked?: boolean
   custom: Record<string, unknown>
   last_activity_at?: string | null; updated_by?: string | null
   created_at: string; updated_at: string
@@ -42,7 +43,7 @@ export interface Lead {
   campaign?: string | null; ad_group?: string | null; ad?: string | null
   utm_source?: string | null; utm_medium?: string | null; utm_campaign?: string | null
   utm_content?: string | null; utm_term?: string | null
-  gclid?: string | null; fbclid?: string | null; campaign_id?: string | null; adgroup_id?: string | null; ad_id?: string | null
+  gclid?: string | null; fbclid?: string | null; fbc?: string | null; unit_id?: string | null; campaign_id?: string | null; adgroup_id?: string | null; ad_id?: string | null
   device?: string | null; city?: string | null; content?: string | null
   status: LeadStatus; stage_id: string | null; rep_id: string | null
   handled_at: string | null; response_seconds: number | null; is_returning: boolean
@@ -50,7 +51,7 @@ export interface Lead {
 }
 export interface LeadRow extends Lead {
   contact_name: string; contact_phone: string | null; contact_email: string | null
-  contact_status_id: string | null; contact_owner_id: string | null; contact_objections?: string | null
+  contact_status_id: string | null; contact_owner_id: string | null; contact_objections?: string | null; media_name?: string | null
 }
 
 export interface Activity {
@@ -58,12 +59,13 @@ export interface Activity {
   subject: string | null; body: string | null
   start_at: string | null; end_at: string | null; all_day: boolean; location?: string | null
   owner_id: string | null; participants: string[]; reminder_minutes: number | null
-  auto_sms: boolean; is_private: boolean; status: ActivityStatus; priority: 'low' | 'normal' | 'high'
+  auto_sms: boolean; is_private: boolean; is_pinned?: boolean; status: ActivityStatus; priority: 'low' | 'normal' | 'high'
+  media_id?: string | null; unit_id?: string | null; file_url?: string | null
   custom: Record<string, unknown>
   completed_at?: string | null; created_by?: string | null; created_at: string
-  contact_name?: string | null
+  contact_name?: string | null; contact_phone?: string | null
 }
-export type ActivityInput = Partial<Omit<Activity, 'id' | 'created_at' | 'contact_name'>> & { kind: ActivityKind }
+export type ActivityInput = Partial<Omit<Activity, 'id' | 'created_at' | 'contact_name' | 'contact_phone'>> & { kind: ActivityKind }
 
 export interface AuditEntry {
   id: number; entity: string; action: string; user_id: string | null
@@ -84,7 +86,7 @@ export interface LeadQuery {
 }
 export interface ContactQuery {
   page: number; pageSize: number
-  statusId?: string; ownerId?: string; search?: string; onlyNew?: boolean; needsCare?: boolean
+  statusId?: string; ownerId?: string; search?: string; onlyNew?: boolean; needsCare?: boolean; activeOnly?: boolean
 }
 export interface ActivityQuery {
   from?: string; to?: string; ownerIds?: string[]; kinds?: ActivityKind[]; status?: ActivityStatus | 'all'
@@ -94,6 +96,36 @@ export interface Paged<T> { rows: T[]; total: number }
 export interface LeadStats { total: number; handled: number; unhandled: number; meetings: number; avgResponseMin: number | null }
 
 export type SettingsTable = 'contact_statuses' | 'pipeline_stages' | 'media_sources' | 'sms_templates' | 'custom_field_defs' | 'projects'
+  | 'units' | 'interfaces' | 'goals' | 'opportunities'
+
+export interface Unit {
+  id: string; project_id: string; building: string | null; floor: number | null; unit_number: string; unit_type: string | null
+  sqm: number | null; balcony_sqm: number | null; rooms: number | null; list_price: number | null; currency: string
+  status: 'available' | 'reserved' | 'sold'; sku: string | null; plan_url?: string | null
+}
+export interface Opportunity {
+  id: string; contact_id: string; project_id: string | null; unit_id: string | null; stage_id: string | null; owner_id: string | null
+  price: number | null; discount: number | null; currency: string; status: 'open' | 'won' | 'lost' | 'cancelled'
+  expected_close: string | null; closed_at: string | null; lost_reason: string | null; created_at: string; updated_at: string
+  contact_name?: string; contact_phone?: string | null; project_name?: string | null; unit_number?: string | null
+}
+export type OpportunityInput = Partial<Omit<Opportunity, 'id' | 'created_at' | 'updated_at' | 'contact_name' | 'contact_phone' | 'project_name' | 'unit_number'>>
+export interface Interface {
+  id: string; name: string; kind: 'form' | 'api' | 'webhook'; default_media_id: string | null; default_rep_id: string | null
+  project_id: string | null; landing_url: string | null; is_active: boolean; last_lead_at: string | null
+}
+export interface Goal { id: string; user_id: string | null; month: string; metric: string; target: number }
+export interface Summary {
+  leads: number; unhandled: number; avg_response_min: number | null; new_contacts: number; meetings: number
+  opps_created: number; opps_open: number; opps_open_value: number; opps_neglected: number; forecast_value: number
+  won: number; won_value: number; cancelled: number
+}
+export type ReportDim = 'media' | 'rep' | 'status' | 'contact_status' | 'stage' | 'city' | 'device' | 'project' | 'campaign'
+  | 'utm_source' | 'utm_medium' | 'interface' | 'day' | 'month' | 'hour' | 'weekday'
+export interface ReportRow {
+  key: string; leads: number; handled: number; unhandled: number; not_relevant: number; meetings: number
+  won: number; won_value: number; avg_response_min: number | null; cost: number | null
+}
 
 export type Session =
   | { state: 'signed_out' }
@@ -102,6 +134,7 @@ export type Session =
 
 export interface NewLeadInput {
   name: string; phone: string; email?: string; media?: string; project?: string; content?: string; city?: string; rep_id?: string
+  direction?: 'inbound' | 'outbound'
 }
 
 export interface Api {
@@ -117,7 +150,8 @@ export interface Api {
 
   listLeads(q: LeadQuery): Promise<Paged<LeadRow>>
   leadStats(q: LeadQuery): Promise<LeadStats>
-  updateLeads(ids: string[], patch: Partial<Pick<Lead, 'status' | 'rep_id' | 'stage_id'>>): Promise<void>
+  updateLeads(ids: string[], patch: Partial<Pick<Lead, 'status' | 'rep_id' | 'stage_id' | 'project_id' | 'media_id'>>): Promise<void>
+  updateLead(id: string, patch: Partial<Pick<Lead, 'status' | 'rep_id' | 'stage_id' | 'project_id' | 'media_id'>>): Promise<void>
   ingestLead(input: NewLeadInput): Promise<{ contact_id: string; lead_id: string; new_contact: boolean }>
 
   listContacts(q: ContactQuery): Promise<Paged<Contact>>
@@ -143,6 +177,11 @@ export interface Api {
   listInvites(): Promise<Invite[]>
   createInvite(i: Pick<Invite, 'email' | 'full_name' | 'role'>): Promise<void>
   deleteInvite(id: string): Promise<void>
+
+  summary(from: string, to: string, repIds?: string[]): Promise<Summary>
+  report(dim: ReportDim, from: string, to: string, repIds?: string[]): Promise<ReportRow[]>
+  listRows<T>(table: 'units' | 'interfaces' | 'goals', eq?: Record<string, string>): Promise<T[]>
+  listOpportunities(q: { status?: Opportunity['status']; ownerIds?: string[]; contactId?: string }): Promise<Opportunity[]>
 
   /** עדכוני זמן אמת: נקרא כשיש שינוי בטבלה */
   subscribe(cb: (table: 'leads' | 'activities' | 'contacts', event: 'INSERT' | 'UPDATE') => void): () => void

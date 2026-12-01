@@ -39,6 +39,24 @@ select 'handled after first action', status, response_seconds is not null from l
 update contacts set notes='לקוחה רצינית', city='חיפה' where first_name='דנה';
 select 'audit rows for contact', count(*), bool_or(after ? 'notes') from audit_log where entity='contacts' and action='update';
 
+-- מלאי, הזדמנות, דוחות ומרכז שליטה
+insert into projects(name, city) values ('Porfira 5','סלוניקי');
+insert into units(project_id, building, floor, unit_number, rooms, sqm, list_price) select id,'A',2,'A-21',2,48,120000 from projects where name='Porfira 5';
+insert into activities(contact_id, kind, subject, owner_id, start_at) select id,'meeting','פגישה', auth.uid(), now() from contacts where first_name='דנה';
+insert into opportunities(contact_id, project_id, unit_id, price, discount, owner_id, stage_id)
+  select c.id, u.project_id, u.id, 120000, 5000, auth.uid(), (select id from pipeline_stages where name='הצעת מחיר') from contacts c, units u where c.first_name='דנה';
+select 'unit reserved on open opp', status from units;
+update opportunities set status='won';
+select 'unit sold + closed_at set', (select status from units), closed_at is not null from opportunities;
+select 'report by media', key, leads, handled, unhandled, meetings, won, won_value from leads_report('media', now()-interval '1 day', now()+interval '1 day') order by key;
+select 'report by rep rows', count(*) from leads_report('rep', now()-interval '1 day', now()+interval '1 day');
+select 'dashboard', dashboard_summary(now()-interval '1 day', now()+interval '1 day');
+select 'opps view', contact_name, project_name, unit_number from opportunities_view;
+
+update contacts set is_blocked=true where first_name='יוסי';
+select 'blocked number not ingested', ingest_lead(current_account_id(), '{"name":"יוסי","phone":"0541112222"}') ->> 'blocked', (select count(*) from leads);
+update contacts set is_blocked=false where first_name='יוסי';
+
 -- נציג 1: רואה רק את שלו
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-0000000000a2',false);
 select 'rep1 sees contacts (1)', count(*) from contacts;

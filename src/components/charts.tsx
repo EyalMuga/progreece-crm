@@ -1,0 +1,80 @@
+// גרפים קלים ב-SVG, בלי ספרייה
+export function Donut({ parts, size = 132, label, sub }: { parts: { value: number; color: string; name: string }[]; size?: number; label: string; sub?: string }) {
+  const total = parts.reduce((s, p) => s + p.value, 0) || 1
+  const r = 46, c = 2 * Math.PI * r
+  let off = 0
+  return (
+    <svg width={size} height={size} viewBox="0 0 120 120" role="img" aria-label={parts.map((p) => `${p.name} ${p.value}`).join(', ')}>
+      <circle cx="60" cy="60" r={r} fill="none" stroke="#eef2f6" strokeWidth="13" />
+      {parts.map((p) => {
+        const len = (p.value / total) * c
+        const el = <circle key={p.name} cx="60" cy="60" r={r} fill="none" stroke={p.color} strokeWidth="13" strokeDasharray={`${Math.max(0, len - 1.5)} ${c}`} strokeDashoffset={-off} transform="rotate(-90 60 60)" />
+        off += len
+        return el
+      })}
+      <text x="60" y="60" textAnchor="middle" fontSize="24" fontWeight="700" fill="#0a2540">{label}</text>
+      {sub && <text x="60" y="77" textAnchor="middle" fontSize="10" fill="#64748b">{sub}</text>}
+    </svg>
+  )
+}
+
+/** לידומטר: כמה לידים מחכים לטיפול, על מד חצי-עיגול */
+export function Gauge({ value, max, size = 170 }: { value: number; max: number; size?: number }) {
+  const pct = Math.min(1, max ? value / max : 0)
+  const a = Math.PI * (1 - pct)
+  const x = 80 + 62 * Math.cos(a), y = 84 - 62 * Math.sin(a)
+  const color = pct < 0.15 ? '#1f8a5b' : pct < 0.35 ? '#b7791f' : '#d9482f'
+  return (
+    <svg width={size} height={size * 0.62} viewBox="0 0 160 100" role="img" aria-label={`${value} לידים לא טופלו מתוך ${max}`}>
+      <path d="M18 84 A62 62 0 0 1 142 84" fill="none" stroke="#eef2f6" strokeWidth="12" strokeLinecap="round" />
+      {pct > 0 && <path d={`M18 84 A62 62 0 0 1 ${x.toFixed(1)} ${y.toFixed(1)}`} fill="none" stroke={color} strokeWidth="12" strokeLinecap="round" />}
+      <text x="80" y="78" textAnchor="middle" fontSize="30" fontWeight="700" fill={color}>{value}</text>
+      <text x="80" y="96" textAnchor="middle" fontSize="10" fill="#64748b">לא טופלו</text>
+    </svg>
+  )
+}
+
+export function Bars({ data, height = 150, color = '#0d5eaf' }: { data: { label: string; value: number; title?: string }[]; height?: number; color?: string }) {
+  const max = Math.max(1, ...data.map((d) => d.value))
+  const every = Math.ceil(data.length / 8)
+  return (
+    <div className="flex items-end gap-[3px]" style={{ height }} dir="ltr">
+      {data.map((d, i) => (
+        <div key={d.label} className="group flex h-full min-w-0 flex-1 flex-col justify-end" title={`${d.title ?? d.label}: ${d.value}`}>
+          <div className="rounded-t-[3px] transition-opacity group-hover:opacity-70" style={{ height: `${(d.value / max) * 100}%`, minHeight: d.value ? 3 : 0, background: color }} />
+          <div className="mt-1 h-3 truncate text-center text-[9px] text-slate-400">{i % every === 0 ? d.label : ''}</div>
+        </div>
+      ))}
+    </div>
+  )
+}
+
+export function HBars({ rows, color = '#0d5eaf', fmt = (n: number) => n.toLocaleString() }: { rows: { label: string; value: number; hint?: string }[]; color?: string; fmt?: (n: number) => string }) {
+  const max = Math.max(1, ...rows.map((r) => r.value))
+  return (
+    <ul className="space-y-2.5">
+      {rows.map((r) => (
+        <li key={r.label}>
+          <div className="mb-1 flex items-baseline justify-between gap-3 text-sm">
+            <span className="truncate text-slate-700">{r.label}</span>
+            <span className="flex shrink-0 items-baseline gap-3">{r.hint && <span className="text-xs text-slate-400">{r.hint}</span>}<b className="min-w-7 text-left font-semibold text-ink">{fmt(r.value)}</b></span>
+          </div>
+          <div className="h-1.5 overflow-hidden rounded-full bg-slate-100"><div className="h-full rounded-full" style={{ width: `${(r.value / max) * 100}%`, background: color }} /></div>
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+export function Avatar({ name, color = '#0d5eaf', size = 36 }: { name: string; color?: string; size?: number }) {
+  const initials = name.trim().split(/\s+/).slice(0, 2).map((w) => w[0]).join('')
+  return <span className="inline-flex shrink-0 items-center justify-center rounded-full font-semibold" style={{ width: size, height: size, fontSize: size * 0.38, background: color + '1f', color }}>{initials || '?'}</span>
+}
+/** צבע עקבי לפי שם */
+export function hue(name: string) {
+  const palette = ['#0d5eaf', '#0f766e', '#7c3aed', '#b45309', '#be185d', '#0369a1', '#4d7c0f']
+  let h = 0
+  for (const ch of name) h = (h * 31 + ch.charCodeAt(0)) >>> 0
+  return palette[h % palette.length]
+}
+export const eur = (n: number | null | undefined) => (n == null ? '' : '€' + Math.round(n).toLocaleString('en-US'))

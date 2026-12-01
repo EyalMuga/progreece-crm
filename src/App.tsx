@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { Navigate, Route, Routes } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import { api } from './lib/api'
-import { AppProvider, useLookups, useSession, type ActivityInit } from './lib/store'
+import { AppProvider, useLookups, useSession, type ActivityInit, type OppInit } from './lib/store'
 import { Spinner, ErrorNote } from './components/ui'
 import Layout from './components/Layout'
 import ContactDrawer from './components/ContactDrawer'
@@ -15,6 +15,11 @@ import Contacts from './pages/Contacts'
 import Calendar from './pages/Calendar'
 import Settings from './pages/Settings'
 import ComingSoon from './pages/ComingSoon'
+import Dashboard from './pages/Dashboard'
+import Pipeline from './pages/Pipeline'
+import Inventory from './pages/Inventory'
+import Reports from './pages/Reports'
+import OpportunityForm from './components/OpportunityForm'
 
 export default function App() {
   const session = useSession()
@@ -30,10 +35,11 @@ function Shell({ user, account }: { user: import('./lib/types').User; account: i
   const lookups = useLookups()
   const [contactId, openContact] = useState<string | null>(null)
   const [activity, openActivity] = useState<ActivityInit | null>(null)
-  const [newContact, openNewContact] = useState(false)
+  const [newContact, openNewContact] = useState<boolean | 'caller'>(false)
+  const [opp, openOpportunity] = useState<OppInit | null>(null)
 
   // זמן אמת: כל שינוי בשרת מרענן את השאילתות הרלוונטיות, בלי רענון דף
-  useEffect(() => api.subscribe((table) => { void qc.invalidateQueries({ queryKey: [table] }) }), [qc])
+  useEffect(() => api.subscribe((table) => { void qc.invalidateQueries({ queryKey: [table] }); void qc.invalidateQueries({ queryKey: ['summary'] }) }), [qc])
 
   const ctx = useMemo(() => {
     if (!lookups.data) return null
@@ -42,7 +48,7 @@ function Shell({ user, account }: { user: import('./lib/types').User; account: i
       user, account, lookups: lookups.data,
       userName: (id?: string | null) => (id ? names.get(id) ?? '' : ''),
       isManager: user.role === 'admin' || user.role === 'manager',
-      openContact, openActivity, openNewContact,
+      openContact, openActivity, openNewContact, openOpportunity,
     }
   }, [user, account, lookups.data])
 
@@ -55,7 +61,11 @@ function Shell({ user, account }: { user: import('./lib/types').User; account: i
         <Routes>
           <Route path="/" element={<Agenda />} />
           <Route path="/calendar" element={<Calendar />} />
+          <Route path="/dashboard" element={<Dashboard />} />
           <Route path="/leads" element={<Leads />} />
+          <Route path="/pipeline" element={<Pipeline />} />
+          <Route path="/inventory" element={<Inventory />} />
+          <Route path="/reports" element={<Reports />} />
           <Route path="/contacts" element={<Contacts />} />
           <Route path="/settings/*" element={<Settings />} />
           <Route path="/soon/:what" element={<ComingSoon />} />
@@ -64,7 +74,8 @@ function Shell({ user, account }: { user: import('./lib/types').User; account: i
       </Layout>
       {contactId && <ContactDrawer id={contactId} onClose={() => openContact(null)} />}
       {activity && <ActivityForm init={activity} onClose={() => openActivity(null)} />}
-      {newContact && <ContactForm onClose={() => openNewContact(false)} />}
+      {newContact && <ContactForm caller={newContact === 'caller'} onClose={() => openNewContact(false)} />}
+      {opp && <OpportunityForm init={opp} onClose={() => openOpportunity(null)} />}
     </AppProvider>
   )
 }

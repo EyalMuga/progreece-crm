@@ -7,8 +7,8 @@ import type { Role, SettingsTable, User } from '../lib/types'
 import { roleLabel } from '../lib/util'
 import { Badge, Btn, ErrorNote, Field, Modal } from '../components/ui'
 
-type FieldDef = { key: string; label: string; type?: 'text' | 'color' | 'number' | 'select' | 'textarea' | 'list' | 'checkbox'; options?: [string, string][]; def?: unknown; required?: boolean }
-interface Section { id: string; title: string; hint: string; table?: SettingsTable; lookup?: 'statuses' | 'stages' | 'media' | 'templates' | 'customFields' | 'projects'; fields?: FieldDef[] }
+type FieldDef = { key: string; label: string; type?: 'text' | 'color' | 'number' | 'select' | 'textarea' | 'list' | 'checkbox' | 'month'; options?: [string, string][]; from?: 'media' | 'users' | 'projects'; none?: string; def?: unknown; required?: boolean }
+interface Section { id: string; title: string; hint: string; table?: SettingsTable; lookup?: 'statuses' | 'stages' | 'media' | 'templates' | 'customFields' | 'projects'; rows?: 'interfaces' | 'goals'; fields?: FieldDef[] }
 
 const name: FieldDef = { key: 'name', label: 'שם', required: true }
 const color: FieldDef = { key: 'color', label: 'צבע', type: 'color', def: '#2563eb' }
@@ -34,13 +34,27 @@ const sections: Section[] = [
       { key: 'options', label: 'אפשרויות (שורה לכל אפשרות)', type: 'list', def: [] }, order, active] },
 ]
 
+sections.push(
+  { id: 'goals', title: 'הגדרת יעדים', hint: 'יעד חודשי לחברה או לנציג. ההתקדמות מוצגת במרכז השליטה.', table: 'goals', rows: 'goals',
+    fields: [{ key: 'month', label: 'חודש', type: 'month', required: true, def: new Date().toISOString().slice(0, 7) + '-01' },
+      { key: 'metric', label: 'מדד', type: 'select', options: [['leads', 'לידים'], ['meetings', 'פגישות'], ['won', 'מכירות'], ['won_value', 'היקף מכירות (€)']], def: 'leads' },
+      { key: 'target', label: 'יעד', type: 'number', required: true, def: '' },
+      { key: 'user_id', label: 'נציג', type: 'select', from: 'users', none: 'כל החברה', def: null }] },
+  { id: 'interfaces', title: 'מרכז ממשקים', hint: 'מקורות קליטת לידים: טפסים, API ו-webhooks. מפתחות API וקליטה חיצונית יופעלו עם חיבור בסיס הנתונים והאינטגרציות.', table: 'interfaces', rows: 'interfaces',
+    fields: [name, { key: 'kind', label: 'סוג', type: 'select', options: [['form', 'טופס'], ['api', 'API'], ['webhook', 'Webhook']], def: 'api' },
+      { key: 'default_media_id', label: 'מקור ברירת מחדל', type: 'select', from: 'media', none: 'ללא', def: null },
+      { key: 'default_rep_id', label: 'נציג ברירת מחדל', type: 'select', from: 'users', none: 'לפי כללי חלוקה', def: null },
+      { key: 'project_id', label: 'פרויקט', type: 'select', from: 'projects', none: 'ללא', def: null },
+      { key: 'landing_url', label: 'כתובת דף נחיתה' }, active] },
+)
+
 export default function Settings() {
   const { isManager } = useApp()
   const [cur, setCur] = useState('statuses')
   const s = sections.find((x) => x.id === cur)!
   return (
     <div className="mx-auto max-w-5xl p-4 sm:p-6">
-      <h1 className="mb-4 text-2xl font-semibold text-ink">הגדרות</h1>
+      <h1 className="page-title mb-4">הגדרות</h1>
       <div className="grid gap-4 md:grid-cols-[200px_1fr]">
         <nav className="flex gap-1 overflow-x-auto md:flex-col">
           {sections.map((x) => (
@@ -59,20 +73,23 @@ export default function Settings() {
 function ListEditor({ s }: { s: Section }) {
   const { lookups, isManager, user } = useApp()
   const qc = useQueryClient()
-  const rows = lookups[s.lookup!] as unknown as (Record<string, unknown> & { id: string })[]
+  const extra = useQuery({ queryKey: ['rows', s.rows], queryFn: () => api.listRows<Record<string, unknown> & { id: string }>(s.rows!), enabled: !!s.rows })
+  const rows = s.rows ? extra.data ?? [] : lookups[s.lookup!] as unknown as (Record<string, unknown> & { id: string })[]
+  const opts = (f: FieldDef): [string, string][] => f.from === 'media' ? lookups.media.map((m) => [m.id, m.name]) : f.from === 'users' ? lookups.users.map((u) => [u.id, u.full_name]) : f.from === 'projects' ? lookups.projects.map((x) => [x.id, x.name]) : f.options ?? []
   const [edit, setEdit] = useState<Record<string, unknown> | null>(null)
   const [confirm, setConfirm] = useState<string | null>(null)
-  const done = () => { setEdit(null); void qc.invalidateQueries({ queryKey: ['lookups'] }) }
+  const done = () => { setEdit(null); for (const k of ['lookups', 'rows', 'goals']) void qc.invalidateQueries({ queryKey: [k] }) }
   const save = useMutation({
     mutationFn: () => {
       const row: Record<string, unknown> = { id: edit!.id }
-      for (const f of s.fields!) row[f.key] = f.type === 'number' ? (edit![f.key] === '' || edit![f.key] == null ? null : Number(edit![f.key])) : edit![f.key]
+      for (const f of s.fields!) row[f.key] = f.type === 'number' ? (edit![f.key] === '' || edit![f.key] == null ? null : Number(edit![f.key])) : f.from ? edit![f.key] || null : edit![f.key]
       return api.saveSetting(s.table!, row)
     }, onSuccess: done,
   })
   const del = useMutation({ mutationFn: (id: string) => api.deleteSetting(s.table!, id), onSuccess: done })
   const blank = () => Object.fromEntries(s.fields!.map((f) => [f.key, f.def ?? '']))
-  const title = (r: Record<string, unknown>) => String(r.name ?? r.label ?? '')
+  const metricName: Record<string, string> = { leads: 'לידים', meetings: 'פגישות', won: 'מכירות', won_value: 'היקף מכירות' }
+  const title = (r: Record<string, unknown>) => String(r.name ?? r.label ?? (r.metric ? `${metricName[String(r.metric)] ?? r.metric}: ${Number(r.target).toLocaleString()}` : ''))
   const valid = edit && s.fields!.every((f) => !f.required || String(edit[f.key] ?? '').trim())
 
   return (
@@ -82,7 +99,7 @@ function ListEditor({ s }: { s: Section }) {
           <div key={r.id} className={`flex items-center gap-3 px-4 py-2.5 text-sm ${r.is_active === false ? 'opacity-50' : ''}`}>
             {typeof r.color === 'string' ? <Badge color={r.color}>{title(r)}</Badge> : <span className="font-medium text-ink">{title(r)}</span>}
             <span className="min-w-0 flex-1 truncate text-xs text-slate-500">
-              {[r.is_default && 'ברירת מחדל', r.channel, r.city, r.body, r.kind === 'won' ? 'זכייה' : r.kind === 'lost' ? 'הפסד' : null, r.entity && `${r.entity} · ${r.field_type}`, r.is_active === false && 'לא פעיל'].filter(Boolean).join(' · ')}
+              {[r.is_default && 'ברירת מחדל', r.channel, r.city, r.body, r.kind === 'won' ? 'זכייה' : r.kind === 'lost' ? 'הפסד' : null, r.entity && `${r.entity} · ${r.field_type}`, r.month && `${String(r.month).slice(5, 7)}/${String(r.month).slice(0, 4)}`, s.rows === 'goals' && (lookups.users.find((u) => u.id === r.user_id)?.full_name ?? 'כל החברה'), r.kind === 'form' ? 'טופס' : r.kind === 'api' ? 'API' : r.kind === 'webhook' ? 'Webhook' : null, r.landing_url, r.is_active === false && 'לא פעיל'].filter(Boolean).join(' · ')}
             </span>
             {isManager && <>
               <button aria-label="עריכה" onClick={() => setEdit({ ...r })} className="rounded p-1.5 text-slate-400 hover:bg-slate-100 hover:text-brand"><Pencil size={15} /></button>
@@ -105,7 +122,8 @@ function ListEditor({ s }: { s: Section }) {
               if (f.type === 'checkbox') return <label key={f.key} className="flex items-center gap-2 text-sm"><input type="checkbox" checked={!!v} onChange={(e) => set(e.target.checked)} />{f.label}</label>
               return (
                 <Field key={f.key} label={f.label}>
-                  {f.type === 'select' ? <select className="field" value={String(v ?? '')} onChange={(e) => set(e.target.value)}>{f.options!.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
+                  {f.type === 'select' ? <select className="field" value={String(v ?? '')} onChange={(e) => set(e.target.value)}>{f.none && <option value="">{f.none}</option>}{opts(f).map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
+                    : f.type === 'month' ? <input type="month" className="field" value={String(v ?? '').slice(0, 7)} onChange={(e) => set(e.target.value ? e.target.value + '-01' : '')} />
                     : f.type === 'textarea' ? <textarea className="field min-h-24" value={String(v ?? '')} onChange={(e) => set(e.target.value)} />
                     : f.type === 'list' ? <textarea className="field min-h-20" value={(Array.isArray(v) ? v : []).join('\n')} onChange={(e) => set(e.target.value.split('\n').map((x) => x.trim()).filter(Boolean))} />
                     : f.type === 'color' ? <input type="color" className="h-9 w-16 rounded border border-line" value={String(v || '#2563eb')} onChange={(e) => set(e.target.value)} />

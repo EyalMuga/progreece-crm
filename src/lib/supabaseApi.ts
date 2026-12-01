@@ -1,6 +1,6 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 import type {
-  Api, Account, Activity, AuditEntry, Contact, ContactPerson, Invite, Lead, LeadQuery, LeadRow, Lookups, Session, User,
+  Api, Account, Activity, AuditEntry, Contact, ContactPerson, Invite, Lead, LeadQuery, LeadRow, Lookups, Opportunity, ReportRow, Session, Summary, User,
 } from './types'
 
 function check<T>(res: { data: T | null; error: { message: string } | null }): T {
@@ -115,6 +115,7 @@ export function createSupabaseApi(url: string, anonKey: string): Api {
       if (patch.status === 'handled') p.handled_at = new Date().toISOString()
       check(await sb.from('leads').update(p).in('id', ids).select('id'))
     },
+    async updateLead(id, patch) { await api.updateLeads([id], patch) },
     async ingestLead(input) {
       const s = await api.getSession()
       if (s.state !== 'ready') throw new Error('not signed in')
@@ -126,6 +127,7 @@ export function createSupabaseApi(url: string, anonKey: string): Api {
       let qb = sb.from('contacts').select('*', { count: 'exact' }).is('deleted_at', null)
       if (q.statusId) qb = qb.eq('status_id', q.statusId)
       if (q.ownerId) qb = qb.eq('owner_id', q.ownerId)
+      if (q.activeOnly) qb = qb.eq('not_relevant', false)
       if (q.onlyNew) qb = qb.gte('created_at', new Date(Date.now() - 7 * 864e5).toISOString())
       if (q.needsCare) qb = qb.eq('not_relevant', false).or(`last_activity_at.is.null,last_activity_at.lt.${new Date(Date.now() - 14 * 864e5).toISOString()}`)
       if (q.search?.trim()) {
@@ -168,7 +170,7 @@ export function createSupabaseApi(url: string, anonKey: string): Api {
     },
 
     async listActivities(q) {
-      let qb = sb.from('activities').select('*, contacts(full_name)').is('deleted_at', null)
+      let qb = sb.from('activities').select('*, contacts(full_name, phone)').is('deleted_at', null)
       if (q.contactId) qb = qb.eq('contact_id', q.contactId)
       if (q.ownerIds?.length) qb = qb.in('owner_id', q.ownerIds)
       if (q.kinds?.length) qb = qb.in('kind', q.kinds)
@@ -179,8 +181,8 @@ export function createSupabaseApi(url: string, anonKey: string): Api {
         if (q.to) qb = qb.lte('start_at', q.to)
       }
       const order = q.contactId ? 'created_at' : 'start_at'
-      const rows = check(await qb.order(order, { ascending: !q.contactId }).limit(500)) as (Activity & { contacts?: { full_name: string } | null })[]
-      return rows.map(({ contacts, ...a }) => ({ ...a, contact_name: contacts?.full_name ?? null }))
+      const rows = check(await qb.order(order, { ascending: !q.contactId }).limit(500)) as (Activity & { contacts?: { full_name: string; phone: string | null } | null })[]
+      return rows.map(({ contacts, ...a }) => ({ ...a, contact_name: contacts?.full_name ?? null, contact_phone: contacts?.phone ?? null }))
     },
     async createActivity(input) { return check(await sb.from('activities').insert(input).select().single()) as Activity },
     async updateActivity(id, patch) { check(await sb.from('activities').update(patch).eq('id', id).select('id')) },
@@ -205,6 +207,25 @@ export function createSupabaseApi(url: string, anonKey: string): Api {
     },
     async createInvite(i) { check(await sb.from('invites').insert({ ...i, email: i.email.trim().toLowerCase() }).select('id')) },
     async deleteInvite(id) { check(await sb.from('invites').update({ deleted_at: new Date().toISOString() }).eq('id', id).select('id')) },
+
+    async summary(from, to, repIds) {
+      return check(await sb.rpc('dashboard_summary', { p_from: from, p_to: to, p_reps: repIds?.length ? repIds : null })) as Summary
+    },
+    async report(dim, from, to, repIds) {
+      return check(await sb.rpc('leads_report', { p_dim: dim, p_from: from, p_to: to, p_reps: repIds?.length ? repIds : null })) as ReportRow[]
+    },
+    async listRows<T>(table: string, eq?: Record<string, string>) {
+      let qb = sb.from(table).select('*').is('deleted_at', null)
+      for (const [k, v] of Object.entries(eq ?? {})) qb = qb.eq(k, v)
+      return check(await qb.order('created_at').limit(2000)) as T[]
+    },
+    async listOpportunities(q) {
+      let qb = sb.from('opportunities_view').select('*')
+      if (q.status) qb = qb.eq('status', q.status)
+      if (q.ownerIds?.length) qb = qb.in('owner_id', q.ownerIds)
+      if (q.contactId) qb = qb.eq('contact_id', q.contactId)
+      return check(await qb.order('created_at', { ascending: false }).limit(1000)) as Opportunity[]
+    },
 
     subscribe(cb) {
       const ch = sb.channel('crm-live')

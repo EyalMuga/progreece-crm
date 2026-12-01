@@ -195,6 +195,7 @@ create table contacts (
   phone text,
   phone_e164 text,
   phone2 text,
+  phone_work text,
   email text,
   address text,
   mailing_address text,
@@ -328,6 +329,7 @@ create table activities (
   reminder_minutes int,
   auto_sms boolean not null default false,
   is_private boolean not null default false,
+  is_pinned boolean not null default false,
   status text not null default 'open' check (status in ('open','done','cancelled')),
   priority text not null default 'normal' check (priority in ('low','normal','high')),
   file_url text,
@@ -703,6 +705,106 @@ select l.*,
   left join media_sources m on m.id = l.media_id
  where l.deleted_at is null and c.deleted_at is null;
 
+-- הזדמנויות מכירה + פרטי מתעניין/יחידה, ללוח הפייפליין ולדוחות
+create view opportunities_view with (security_invoker = true) as
+select o.*, c.full_name as contact_name, c.phone as contact_phone,
+       p.name as project_name, u.unit_number, u.building, u.floor, u.list_price
+  from opportunities o join contacts c on c.id = o.contact_id
+  left join projects p on p.id = o.project_id
+  left join units u on u.id = o.unit_id
+ where o.deleted_at is null and c.deleted_at is null;
+
+-- דוח לידים גנרי: קיבוץ לפי ממד אחד. משרת את סיכום שיווקי, פרסום, נציגים, גאוגרפי, פרמטרים, הרשמות ויחסי המרה.
+-- רץ בהרשאות הקורא (RLS חל), כך שנציג רואה רק את הלידים שלו.
+create or replace function leads_report(p_dim text, p_from timestamptz, p_to timestamptz, p_reps uuid[] default null)
+returns table(key text, leads bigint, handled bigint, unhandled bigint, not_relevant bigint, meetings bigint, won bigint, won_value numeric, avg_response_min numeric, cost numeric)
+language sql stable set search_path = public as $$
+  with base as (
+    select l.*, c.status_id as c_status, c.city as c_city,
+      case p_dim
+        when 'media' then coalesce(m.name, 'ללא מקור')
+        when 'rep' then coalesce(u.full_name, 'לא משויך')
+        when 'status' then l.status
+        when 'contact_status' then coalesce(cs.name, 'ללא סטטוס')
+        when 'stage' then coalesce(ps.name, 'ללא תחנה')
+        when 'city' then coalesce(nullif(l.city, ''), nullif(c.city, ''), 'לא ידוע')
+        when 'device' then coalesce(nullif(l.device, ''), 'לא ידוע')
+        when 'project' then coalesce(pr.name, 'ללא פרויקט')
+        when 'campaign' then coalesce(nullif(l.campaign, ''), nullif(l.utm_campaign, ''), 'ללא קמפיין')
+        when 'utm_source' then coalesce(nullif(l.utm_source, ''), 'ללא')
+        when 'utm_medium' then coalesce(nullif(l.utm_medium, ''), 'ללא')
+        when 'interface' then coalesce(i.name, 'הזנה ידנית')
+        when 'day' then to_char(l.created_at at time zone 'Asia/Jerusalem', 'YYYY-MM-DD')
+        when 'month' then to_char(l.created_at at time zone 'Asia/Jerusalem', 'YYYY-MM')
+        when 'hour' then to_char(l.created_at at time zone 'Asia/Jerusalem', 'HH24') || ':00'
+        when 'weekday' then to_char(l.created_at at time zone 'Asia/Jerusalem', 'D')
+        else 'הכול'
+      end as k,
+      m.monthly_cost as m_cost, m.id as m_id,
+      exists (select 1 from activities a where a.contact_id = l.contact_id and a.kind = 'meeting'
+                 and a.deleted_at is null and a.status <> 'cancelled' and a.created_at >= l.created_at) as has_meeting,
+      (select sum(coalesce(o.price, 0) - coalesce(o.discount, 0)) from opportunities o
+        where o.contact_id = l.contact_id and o.status = 'won' and o.deleted_at is null) as won_sum
+    from leads l
+    join contacts c on c.id = l.contact_id and c.deleted_at is null
+    left join media_sources m on m.id = l.media_id
+    left join users u on u.id = l.rep_id
+    left join contact_statuses cs on cs.id = c.status_id
+    left join pipeline_stages ps on ps.id = l.stage_id
+    left join projects pr on pr.id = l.project_id
+    left join interfaces i on i.id = l.interface_id
+    where l.deleted_at is null and l.created_at >= p_from and l.created_at <= p_to
+      and (p_reps is null or l.rep_id = any(p_reps))
+  )
+  select k, count(*), count(*) filter (where status = 'handled'), count(*) filter (where status = 'new'),
+         count(*) filter (where status = 'not_relevant'),
+         count(*) filter (where has_meeting), count(*) filter (where won_sum is not null), coalesce(sum(won_sum), 0),
+         round(avg(response_seconds) / 60.0, 1),
+         -- עלות: רלוונטית רק בקיבוץ לפי מדיה (עלות חודשית יחסית לאורך התקופה)
+         case when p_dim = 'media' then round(max(m_cost) * greatest(1, extract(epoch from (p_to - p_from)) / 2629800.0)::numeric, 0) end
+    from base group by k order by 2 desc limit 500
+$$;
+
+-- מרכז שליטה: מדדי החודש
+create or replace function dashboard_summary(p_from timestamptz, p_to timestamptz, p_reps uuid[] default null)
+returns jsonb language sql stable set search_path = public as $$
+  select jsonb_build_object(
+    'leads', (select count(*) from leads l where l.deleted_at is null and l.created_at between p_from and p_to and (p_reps is null or l.rep_id = any(p_reps))),
+    'unhandled', (select count(*) from leads l where l.deleted_at is null and l.status = 'new' and l.created_at between p_from and p_to and (p_reps is null or l.rep_id = any(p_reps))),
+    'avg_response_min', (select round(avg(response_seconds) / 60.0, 1) from leads l where l.deleted_at is null and l.created_at between p_from and p_to and (p_reps is null or l.rep_id = any(p_reps))),
+    'new_contacts', (select count(*) from contacts c where c.deleted_at is null and c.created_at between p_from and p_to and (p_reps is null or c.owner_id = any(p_reps))),
+    'meetings', (select count(*) from activities a where a.deleted_at is null and a.kind = 'meeting' and a.status <> 'cancelled' and a.start_at between p_from and p_to and (p_reps is null or a.owner_id = any(p_reps))),
+    'opps_created', (select count(*) from opportunities o where o.deleted_at is null and o.created_at between p_from and p_to and (p_reps is null or o.owner_id = any(p_reps))),
+    'opps_open', (select count(*) from opportunities o where o.deleted_at is null and o.status = 'open' and (p_reps is null or o.owner_id = any(p_reps))),
+    'opps_open_value', (select coalesce(sum(coalesce(price,0) - coalesce(discount,0)), 0) from opportunities o where o.deleted_at is null and o.status = 'open' and (p_reps is null or o.owner_id = any(p_reps))),
+    'opps_neglected', (select count(*) from opportunities o where o.deleted_at is null and o.status = 'open' and o.updated_at < now() - interval '14 days' and (p_reps is null or o.owner_id = any(p_reps))),
+    'forecast_value', (select coalesce(sum(coalesce(price,0) - coalesce(discount,0)), 0) from opportunities o where o.deleted_at is null and o.status = 'open' and o.expected_close between p_from::date and p_to::date and (p_reps is null or o.owner_id = any(p_reps))),
+    'won', (select count(*) from opportunities o where o.deleted_at is null and o.status = 'won' and o.closed_at between p_from and p_to and (p_reps is null or o.owner_id = any(p_reps))),
+    'won_value', (select coalesce(sum(coalesce(price,0) - coalesce(discount,0)), 0) from opportunities o where o.deleted_at is null and o.status = 'won' and o.closed_at between p_from and p_to and (p_reps is null or o.owner_id = any(p_reps))),
+    'cancelled', (select count(*) from opportunities o where o.deleted_at is null and o.status in ('lost','cancelled') and o.closed_at between p_from and p_to and (p_reps is null or o.owner_id = any(p_reps)))
+  )
+$$;
+
+-- סגירת הזדמנות: תאריך סגירה + סטטוס היחידה (שמורה / נמכרה / חזרה למלאי)
+create or replace function tg_opportunity_sync() returns trigger
+language plpgsql security definer set search_path = public as $$
+begin
+  if tg_op = 'UPDATE' and new.status is distinct from old.status then
+    new.closed_at := case when new.status = 'open' then null else now() end;
+  end if;
+  if tg_op = 'INSERT' and new.status <> 'open' and new.closed_at is null then new.closed_at := now(); end if;
+  if new.unit_id is not null then
+    update units set status = case new.status when 'won' then 'sold' when 'open' then 'reserved' else 'available' end
+     where id = new.unit_id and account_id = new.account_id
+       and status is distinct from case new.status when 'won' then 'sold' when 'open' then 'reserved' else 'available' end;
+  end if;
+  if tg_op = 'UPDATE' and old.unit_id is not null and old.unit_id is distinct from new.unit_id then
+    update units set status = 'available' where id = old.unit_id and account_id = new.account_id;
+  end if;
+  return new;
+end $$;
+create trigger opportunities_sync before insert or update on opportunities for each row execute function tg_opportunity_sync();
+
 -- חיפוש גלובלי: שם / טלפון / מייל / חברה
 create or replace function search_contacts(q text, lim int default 10)
 returns setof contacts language sql stable set search_path = public as $$
@@ -760,6 +862,11 @@ begin
      and ((v_phone is not null and phone_e164 = v_phone) or (v_email is not null and email = v_email))
    order by created_at limit 1;
 
+  -- מספר שנחסם בכרטיס המתעניין לא נפתח כליד חדש
+  if v_contact.is_blocked then
+    return jsonb_build_object('contact_id', v_contact.id, 'blocked', true);
+  end if;
+
   if payload ? 'media' then
     select id into v_media from media_sources
      where account_id = p_account and lower(name) = lower(payload->>'media') and deleted_at is null limit 1;
@@ -786,14 +893,15 @@ begin
 
   insert into leads(account_id, contact_id, project_id, media_id, interface_id, campaign, ad_group, ad,
                     utm_source, utm_medium, utm_campaign, utm_content, utm_term, gclid, fbclid, fbc,
-                    campaign_id, adgroup_id, ad_id, device, city, content, rep_id, is_returning, idempotency_key, custom)
+                    campaign_id, adgroup_id, ad_id, device, city, content, rep_id, is_returning, idempotency_key, custom, direction)
   values (p_account, v_contact.id, v_project, v_media, nullif(payload->>'interface_id','')::uuid,
           payload->>'campaign', payload->>'ad_group', payload->>'ad',
           payload->>'utm_source', payload->>'utm_medium', payload->>'utm_campaign', payload->>'utm_content', payload->>'utm_term',
           payload->>'gclid', payload->>'fbclid', payload->>'fbc',
           payload->>'campaign_id', payload->>'adgroup_id', payload->>'ad_id',
           payload->>'device', payload->>'city', payload->>'content',
-          coalesce(v_rep, v_contact.owner_id), not v_new, v_idem, coalesce(payload->'lead_custom','{}'::jsonb))
+          coalesce(v_rep, v_contact.owner_id), not v_new, v_idem, coalesce(payload->'lead_custom','{}'::jsonb),
+          case when payload->>'direction' = 'outbound' then 'outbound' else 'inbound' end)
   returning id into v_lead;
 
   insert into activities(account_id, contact_id, lead_id, kind, subject, body, status)
@@ -835,7 +943,8 @@ begin
     (p_account,'נסיתי ליצור עמך קשר','שלום {שם}, ניסיתי ליצור עמך קשר ולא הצלחתי. אשמח שתחזור אליי.',30),
     (p_account,'להגיע בעזרת waze','שלום {שם}, מצורף קישור ניווט למשרדנו: {waze}',40);
   insert into custom_field_defs(account_id, entity, key, label, field_type, options, sort_order) values
-    (p_account,'activity','meeting_place','היכן התקיימה','select','["במשרד","בזום"]',10);
+    (p_account,'activity','meeting_place','היכן התקיימה','select','["במשרד","בזום"]',10),
+    (p_account,'contact','seriousness','רצינות מתעניין','select','["גבוהה","בינונית","נמוכה"]',10);
 end $$;
 
 -- משתמש ראשון: פותח חשבון, הופך לאדמין וזורע ברירות מחדל

@@ -48,14 +48,13 @@ export default function Calendar() {
   return (
     <div className="flex h-full flex-col p-4 sm:p-6">
       <div className="mb-3 flex flex-wrap items-center gap-2">
-        <h1 className="ml-2 text-2xl font-semibold text-ink">יומן</h1>
+        <h1 className="page-title ml-2">יומן</h1>
         <Btn size="sm" onClick={() => setCursor(startOfDay(new Date()))}>היום</Btn>
         <div className="flex"><button aria-label="הקודם" className="rounded-lg p-1.5 hover:bg-white" onClick={() => step(-1)}><ChevronRight size={18} /></button>
           <button aria-label="הבא" className="rounded-lg p-1.5 hover:bg-white" onClick={() => step(1)}><ChevronLeft size={18} /></button></div>
         <span className="text-sm font-medium text-slate-700">{title}</span>
-        <div className="mr-auto flex overflow-hidden rounded-lg border border-line">
-          {([['day', 'יום'], ['week', 'שבוע'], ['month', 'חודש'], ['agenda', 'אג׳נדה']] as [View, string][]).map(([k, l]) =>
-            <button key={k} onClick={() => setView(k)} className={`px-3 py-1.5 text-xs ${view === k ? 'bg-ink text-white' : 'bg-white text-slate-600'}`}>{l}</button>)}
+        <div className="seg mr-auto">
+          {([['day', 'יום'], ['week', 'שבוע'], ['month', 'חודש'], ['agenda', 'אג׳נדה']] as [View, string][]).map(([k, l]) => <button key={k} data-on={view === k} onClick={() => setView(k)}>{l}</button>)}
         </div>
         <Btn size="sm" variant="primary" onClick={() => openActivity({ kind: 'meeting', start: new Date(cursor.getFullYear(), cursor.getMonth(), cursor.getDate(), 10) })}>הוספת פגישה</Btn>
       </div>

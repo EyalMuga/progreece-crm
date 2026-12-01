@@ -1,7 +1,7 @@
 import { createContext, useContext, useEffect, type ReactNode } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from './api'
-import type { Account, Activity, Lookups, Session, User } from './types'
+import type { Account, Activity, Lookups, Opportunity, Session, User } from './types'
 
 /* ── סשן ── */
 export function useSession() {
@@ -18,8 +18,10 @@ interface Ctx {
   isManager: boolean
   openContact: (id: string | null) => void
   openActivity: (init: ActivityInit | null) => void
-  openNewContact: (v: boolean) => void
+  openNewContact: (v: boolean | 'caller') => void
+  openOpportunity: (init: OppInit | null) => void
 }
+export interface OppInit { opp?: Opportunity; contactId?: string; contactName?: string }
 export interface ActivityInit { activity?: Activity; kind?: 'task' | 'meeting' | 'note'; contactId?: string | null; contactName?: string | null; start?: Date }
 const AppCtx = createContext<Ctx | null>(null)
 export const AppProvider = ({ value, children }: { value: Ctx; children: ReactNode }) => <AppCtx.Provider value={value}>{children}</AppCtx.Provider>
