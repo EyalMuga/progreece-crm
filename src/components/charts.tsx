@@ -84,6 +84,9 @@ export function hue(name: string) {
   return palette[h % palette.length]
 }
 export const eur = (n: number | null | undefined) => (n == null ? '' : '€' + Math.round(n).toLocaleString('en-US'))
+const curSign: Record<string, string> = { EUR: '€', ILS: '₪', USD: '$', GBP: '£' }
+/** סכום במטבע של העסקה */
+export const money = (n: number | null | undefined, cur = 'EUR') => (n == null ? '' : (curSign[cur] ?? cur + ' ') + Math.round(n).toLocaleString('en-US'))
 
 /** גרף קווים: כמה סדרות על אותו ציר */
 export function Lines({ labels, series, height = 190 }: { labels: string[]; series: { name: string; color: string; values: number[] }[]; height?: number }) {

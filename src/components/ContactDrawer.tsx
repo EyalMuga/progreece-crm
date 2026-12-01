@@ -6,10 +6,10 @@ import WhatsAppChat from './WhatsAppChat'
 import { LeadOrigin, LeadOriginButton } from './LeadOrigin'
 import { api } from '../lib/api'
 import { useApp } from '../lib/store'
-import type { Activity, ActivityKind, Contact, ContactInput } from '../lib/types'
+import type { Activity, ActivityKind, Contact, ContactInput, Opportunity } from '../lib/types'
 import { fmtDate, fmtDateTime, kindLabel, leadStatusLabel, timeAgo, waLink } from '../lib/util'
 import { Badge, Btn, Empty, ErrorNote, Field, Spinner } from './ui'
-import { eur } from './charts'
+import { money } from './charts'
 
 type Tab = 'file' | 'calls' | 'persons' | 'docs' | 'details' | 'opps' | 'leads' | 'mailing' | 'log' | 'whatsapp'
 // סדר הלשוניות כמו בכרטיס המתעניין של Bmby
@@ -224,6 +224,8 @@ function FileTab({ c, onPatch }: { c: Contact; onPatch: (p: ContactInput) => voi
         <div className="mt-3 flex justify-end"><Btn variant="primary" size="sm" onClick={() => openOpportunity({ contactId: c.id, contactName: c.full_name })}><HandCoins size={14} />צור הזדמנות מכירה</Btn></div>
       </div>
 
+      <DealsTable contactId={c.id} />
+
       <div className="card p-3">
         <textarea className="field min-h-14 !border-0 !p-1 focus:!ring-0" placeholder="הערה מהירה…" value={note} onChange={(e) => setNote(e.target.value)}
           onKeyDown={(e) => { if ((e.ctrlKey || e.metaKey) && e.key === 'Enter' && note.trim()) add.mutate({ kind: 'note', body: note.trim() }) }} />
@@ -400,6 +402,48 @@ function CallsTab({ contactId }: { contactId: string }) {
   )
 }
 
+const oppStatus: Record<Opportunity['status'], string> = { open: 'פתוחה', won: 'נסגרה', lost: 'הפסד', cancelled: 'בוטלה' }
+/** הזדמנויות מכירה בתיק המתעניין, כמו הטבלה של Bmby: מה רכש, מתי, כמה ושולם */
+function DealsTable({ contactId }: { contactId: string }) {
+  const { userName, openOpportunity } = useApp()
+  const q = useQuery({ queryKey: ['opportunities', 'contact', contactId], queryFn: () => api.listOpportunities({ contactId }) })
+  const rows = q.data ?? []
+  if (!rows.length) return null
+  const won = rows.filter((o) => o.status === 'won')
+  const byCur = won.reduce<Record<string, number>>((a, o) => { a[o.currency] = (a[o.currency] ?? 0) + (o.price ?? 0) - (o.discount ?? 0); return a }, {})
+  return (
+    <div className="card overflow-hidden">
+      <header className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-line px-4 py-2.5">
+        <HandCoins size={16} className="text-brand" /><h3 className="text-sm font-bold text-ink">הזדמנויות מכירה</h3>
+        {won.length > 0 && <span className="text-xs text-slate-500">{won.length} רכישות · {Object.entries(byCur).map(([cur, n]) => money(n, cur)).join(' + ')}</span>}
+      </header>
+      <div className="overflow-x-auto">
+        <table className="tbl w-full text-[13px]">
+          <thead><tr><th>תאריך הצעה</th><th>משתמש</th><th>סטאטוס</th><th>מוצרים</th><th>סכום הצעה</th><th>שולם</th><th>תאריך סטאטוס</th></tr></thead>
+          <tbody>
+            {rows.map((o) => {
+              const cu = o.custom ?? {}
+              const items = (cu.items ?? []).map((i) => i.product).filter(Boolean)
+              const products = items.length ? items.join(', ') : cu.products ?? [o.project_name, o.unit_number].filter(Boolean).join(' ')
+              return (
+                <tr key={o.id} className={`cursor-pointer ${cu.relevant === false ? 'text-slate-400' : ''}`} onClick={() => openOpportunity({ opp: o })}>
+                  <td className="num whitespace-nowrap">{fmtDate(o.created_at)}</td>
+                  <td className="whitespace-nowrap">{userName(o.owner_id)}</td>
+                  <td className="whitespace-nowrap">{cu.status_label ?? oppStatus[o.status]}</td>
+                  <td className="min-w-40">{products || '—'}</td>
+                  <td className="num whitespace-nowrap font-semibold text-ink">{money((o.price ?? 0) - (o.discount ?? 0), o.currency)}</td>
+                  <td className="num whitespace-nowrap">{cu.paid != null ? money(cu.paid, cu.paid_currency ?? o.currency) : ''}</td>
+                  <td className="num whitespace-nowrap">{o.closed_at ? fmtDate(o.closed_at) : cu.status_date ? fmtDate(cu.status_date) : ''}</td>
+                </tr>
+              )
+            })}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  )
+}
+
 function OppsTab({ contactId, name }: { contactId: string; name: string }) {
   const { lookups, openOpportunity } = useApp()
   const q = useQuery({ queryKey: ['opportunities', 'contact', contactId], queryFn: () => api.listOpportunities({ contactId }) })
@@ -411,7 +455,7 @@ function OppsTab({ contactId, name }: { contactId: string; name: string }) {
         return (
           <button key={o.id} onClick={() => openOpportunity({ opp: o })} className="card block w-full p-3 text-right text-sm hover:border-brand">
             <div className="flex items-center justify-between gap-2"><span className="font-semibold text-ink">{[o.project_name, o.unit_number && `דירה ${o.unit_number}`].filter(Boolean).join(' · ') || 'ללא יחידה'}</span>{st && <Badge color={st.color}>{st.name}</Badge>}</div>
-            <div className="mt-1 text-xs text-slate-500">{eur((o.price ?? 0) - (o.discount ?? 0))}{o.expected_close ? ` · צפי ${fmtDate(o.expected_close)}` : ''}{o.status === 'lost' && o.lost_reason ? ` · ${o.lost_reason}` : ''}</div>
+            <div className="mt-1 text-xs text-slate-500">{o.custom?.status_label ? `${o.custom.status_label} · ` : ''}{money((o.price ?? 0) - (o.discount ?? 0), o.currency)}{o.custom?.paid ? ` · שולם ${money(o.custom.paid, o.custom.paid_currency ?? o.currency)}` : ''}{o.closed_at && o.status === 'won' ? ` · ${fmtDate(o.closed_at)}` : ''}{o.expected_close ? ` · צפי ${fmtDate(o.expected_close)}` : ''}{o.status === 'lost' && o.lost_reason ? ` · ${o.lost_reason}` : ''}</div>
           </button>
         )
       })}

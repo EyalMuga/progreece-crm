@@ -6,7 +6,7 @@ import { useApp, type OppInit } from '../lib/store'
 import type { Opportunity, Unit } from '../lib/types'
 import { fmtDate } from '../lib/util'
 import { Btn, ErrorNote, Field, Modal } from './ui'
-import { eur } from './charts'
+import { eur, money } from './charts'
 
 const statusLabel: Record<Opportunity['status'], string> = { open: 'פתוחה', won: 'נסגרה (מכירה)', lost: 'הפסד', cancelled: 'בוטלה' }
 
@@ -96,7 +96,27 @@ export default function OpportunityForm({ init, onClose }: { init: OppInit; onCl
         <Field label="איש מכירות"><select className="field" value={f.owner_id ?? ''} onChange={(e) => setF({ ...f, owner_id: e.target.value })}>{lookups.users.filter((u) => u.is_active).map((u) => <option key={u.id} value={u.id}>{u.full_name}</option>)}</select></Field>
         <Field label="סטטוס"><select className="field" value={f.status} onChange={(e) => setF({ ...f, status: e.target.value as Opportunity['status'] })}>{(Object.keys(statusLabel) as Opportunity['status'][]).map((k) => <option key={k} value={k}>{statusLabel[k]}</option>)}</select></Field>
         {f.status === 'lost' && <Field label="סיבת הפסד" className="col-span-2"><input className="field" value={f.lost_reason} onChange={(e) => setF({ ...f, lost_reason: e.target.value })} /></Field>}
-        <div className="col-span-2 flex items-center justify-between rounded-xl bg-sand px-4 py-3"><span className="text-sm text-slate-600">מחיר סופי</span><span className="text-xl font-bold text-ink">{eur(net) || '€0'}</span></div>
+        {o?.custom?.items && o.custom.items.length > 0 && (
+          <div className="col-span-2 overflow-x-auto rounded-lg border border-line">
+            <table className="tbl w-full text-[13px]">
+              <thead><tr><th>מוצר</th><th>כמות</th><th>יחידת מידה</th><th>מחיר ליחידה</th><th>הנחה</th><th>סטאטוס</th><th>תאריך מסירה</th><th>הערות</th><th>סה"כ</th></tr></thead>
+              <tbody>{o.custom.items.map((i, k) => (
+                <tr key={k}><td>{i.product}</td><td className="num">{i.quantity}</td><td>{i.unit_type}</td><td className="num">{money(i.price, o.currency)}</td>
+                  <td className="num">{i.discount ? `${i.discount}%` : ''}</td><td>{i.status}</td><td className="num">{i.delivery_date}</td><td>{i.comment}</td><td className="num font-semibold">{money(i.total, o.currency)}</td></tr>
+              ))}</tbody>
+            </table>
+          </div>
+        )}
+        {o?.custom && (o.custom.status_label || o.custom.paid != null || o.custom.contract_end || o.custom.notes) && (
+          <div className="col-span-2 grid gap-x-6 gap-y-1 rounded-lg bg-[#f6f7fb] px-4 py-3 text-[13px] sm:grid-cols-2">
+            {o.custom.status_label && <div><span className="text-slate-500">סטאטוס ב-Bmby: </span><b>{o.custom.status_label}</b>{o.custom.status_date ? ` (${fmtDate(o.custom.status_date)})` : ''}</div>}
+            {o.custom.paid != null && <div><span className="text-slate-500">שולם: </span><b>{money(o.custom.paid, o.custom.paid_currency ?? o.currency)}</b>{(o.custom.paid_currency ?? o.currency) === o.currency && <span className="text-slate-500"> · נותר {money(net - (o.custom.paid ?? 0), o.currency)}</span>}</div>}
+            {o.custom.contract_end && <div><span className="text-slate-500">סיום חוזה: </span>{fmtDate(o.custom.contract_end)}</div>}
+            {o.custom.relevant === false && <div className="text-slate-500">סומנה כלא רלוונטית</div>}
+            {o.custom.notes && <div className="sm:col-span-2"><span className="text-slate-500">הערות להצעה: </span>{o.custom.notes}</div>}
+          </div>
+        )}
+        <div className="col-span-2 flex items-center justify-between rounded-xl bg-sand px-4 py-3"><span className="text-sm text-slate-600">מחיר סופי</span><span className="text-xl font-bold text-ink">{money(net, o?.currency ?? 'EUR') || '€0'}</span></div>
         {save.error != null && <div className="col-span-2"><ErrorNote error={save.error} /></div>}
       </div>
     </Modal>

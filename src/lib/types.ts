@@ -128,7 +128,11 @@ export interface Opportunity {
   price: number | null; discount: number | null; currency: string; status: 'open' | 'won' | 'lost' | 'cancelled'
   expected_close: string | null; closed_at: string | null; lost_reason: string | null; created_at: string; updated_at: string
   contact_name?: string; contact_phone?: string | null; project_name?: string | null; unit_number?: string | null
+  custom?: OppCustom
 }
+/** פרטים שנשמרים בהזדמנות: שורות ההצעה, תשלומים ופרטים מ-Bmby */
+export interface OppItem { product?: string; quantity?: number; unit_type?: string; price?: number; discount?: number; total?: number; status?: string; delivery_date?: string; comment?: string }
+export interface OppCustom { items?: OppItem[]; paid?: number; paid_currency?: string; status_label?: string; status_date?: string; contract_end?: string; relevant?: boolean; products?: string; amount_text?: string; notes?: string; bmby_offer_id?: string; [k: string]: unknown }
 export type OpportunityInput = Partial<Omit<Opportunity, 'id' | 'created_at' | 'updated_at' | 'contact_name' | 'contact_phone' | 'project_name' | 'unit_number'>>
 export interface Interface {
   id: string; name: string; kind: 'form' | 'api' | 'webhook'; default_media_id: string | null; default_rep_id: string | null
