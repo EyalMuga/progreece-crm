@@ -10,7 +10,7 @@ import { api } from '../lib/api'
 import { useApp } from '../lib/store'
 import type { Activity, ActivityKind, Contact, ContactInput, Opportunity } from '../lib/types'
 import { contactHref, fmtDate, fmtDateTime, kindLabel, timeAgo, waLink } from '../lib/util'
-import { Badge, Btn, Empty, ErrorNote, Field, Spinner } from './ui'
+import { Badge, Btn, DeleteBtn, Empty, ErrorNote, Field, Spinner } from './ui'
 import { money } from './charts'
 
 type Tab = 'file' | 'calls' | 'persons' | 'docs' | 'details' | 'opps' | 'leads' | 'mailing' | 'log' | 'whatsapp'
@@ -174,6 +174,7 @@ function FileTab({ c, onPatch }: { c: Contact; onPatch: (p: ContactInput) => voi
     onSuccess: () => { setNote(''); refresh() },
   })
   const upd = useMutation({ mutationFn: ({ id, patch }: { id: string; patch: Partial<Activity> }) => api.updateActivity(id, patch), onSuccess: refresh })
+  const delAct = useMutation({ mutationFn: (id: string) => api.deleteActivity(id), onSuccess: refresh })
   const updLead = useMutation({ mutationFn: ({ id, status }: { id: string; status: 'new' | 'not_relevant' }) => api.updateLead(id, { status }), onSuccess: refresh })
   const [askLead, setAskLead] = useState<string | null>(null)
   const [askContact, setAskContact] = useState(false)
@@ -306,12 +307,12 @@ function FileTab({ c, onPatch }: { c: Contact; onPatch: (p: ContactInput) => voi
             onKeyDown={(e) => { if (e.key === 'Enter' && note.trim()) add.mutate({ kind: 'note', body: note.trim() }) }} />
           <Btn size="sm" disabled={!note.trim() || add.isPending} onClick={() => add.mutate({ kind: 'note', body: note.trim() })}>הוספת הערה</Btn>
         </div>
-        {add.error != null && <div className="px-4 pt-2"><ErrorNote error={add.error} /></div>}
+        {(add.error ?? delAct.error) != null && <div className="px-4 pt-2"><ErrorNote error={add.error ?? delAct.error} /></div>}
         {acts.isLoading ? <Spinner /> : timeline.length === 0 ? <Empty title="אין פעילות עדיין" hint="הערה, משימה או פגישה ראשונה יסמנו את הליד כמטופל." /> : (
           <div className="overflow-x-auto">
             <table className="w-full border-collapse text-[14px]">
               <thead><tr className="border-b border-[#c9d0d8] bg-[#f7f8fa] text-[13px] text-[#3b4a55] [&>th]:px-3 [&>th]:py-2.5 [&>th]:text-right [&>th]:font-semibold">
-                <th className="w-9">#</th><th className="w-9" /><th className="w-24">תאריך</th><th className="w-12">סוג</th><th className="w-36">נציג</th><th>תוכן</th><th className="w-32">תאריך יעד</th><th className="w-8" /></tr></thead>
+                <th className="w-9">#</th><th className="w-9" /><th className="w-24">תאריך</th><th className="w-12">סוג</th><th className="w-36">נציג</th><th>תוכן</th><th className="w-32">תאריך יעד</th><th className="w-8" /><th className="w-9" /></tr></thead>
               <tbody className="[&>tr>td]:px-3 [&>tr>td]:py-3 [&>tr>td]:align-top">
                 {timeline.map((it, i) => {
                   if (it.lead) { const l = it.lead; const fresh = l.status === 'new'
@@ -325,7 +326,7 @@ function FileTab({ c, onPatch }: { c: Contact; onPatch: (p: ContactInput) => voi
                         <td><b className="font-semibold">{l.is_returning ? 'ליד חוזר' : 'ליד'}</b> · {lookups.media.find((m) => m.id === l.media_id)?.name ?? 'ללא מדיה'}{l.campaign || l.utm_campaign ? ` · ${l.campaign ?? l.utm_campaign}` : ''}{l.ad ? ` · ${l.ad}` : ''}{l.content ? ` · ${l.content}` : ''} <LeadOriginButton lead={l} label="מודעה ותשובות" className={`text-xs ${fresh ? '!text-white underline' : ''}`} />
                           <label className="mr-3 inline-flex items-center gap-1 whitespace-nowrap text-[13px]"><input type="checkbox" aria-label="לא רלוונטי" checked={l.status === 'not_relevant'} onChange={(e) => e.target.checked ? setAskLead(l.id) : updLead.mutate({ id: l.id, status: 'new' })} />לא רלוונטי{l.status === 'not_relevant' && l.custom?.not_relevant_reason ? `: ${l.custom.not_relevant_reason}` : ''}</label></td>
                         <td className="num whitespace-nowrap">{fresh ? <span className="font-semibold" dir="ltr">To Contact</span> : fmtDateTime(l.handled_at ?? l.created_at)}</td>
-                        <td />
+                        <td /><td />
                       </tr>
                     ) }
                   const a = it.act!
@@ -347,6 +348,7 @@ function FileTab({ c, onPatch }: { c: Contact; onPatch: (p: ContactInput) => voi
                       <td className={`num whitespace-nowrap ${overdue ? 'font-semibold text-alert' : 'text-[#2f3a43]'}`}>{actionable ? fmtDateTime(a.start_at) : ''}</td>
                       <td><button aria-label={a.is_pinned ? 'ביטול נעיצה' : 'נעיצה'} title={a.is_pinned ? 'ביטול נעיצה' : 'נעיצה לראש הרשימה'} onClick={() => upd.mutate({ id: a.id, patch: { is_pinned: !a.is_pinned } })}
                         className={a.is_pinned ? 'text-brand' : 'text-slate-300 hover:text-slate-500'}><Pin size={14} /></button></td>
+                      <td><DeleteBtn label={`מחיקת ${kindLabel[a.kind]}`} icon={<Trash2 size={14} />} busy={delAct.isPending} onDelete={() => delAct.mutate(a.id)} /></td>
                     </tr>
                   )
                 })}

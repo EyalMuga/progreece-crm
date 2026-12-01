@@ -1,4 +1,4 @@
-import { useEffect, type ButtonHTMLAttributes, type ReactNode } from 'react'
+import { useEffect, useState, type ButtonHTMLAttributes, type ReactNode } from 'react'
 import { X } from 'lucide-react'
 import { api } from '../lib/api'
 import { contactHref } from '../lib/util'
@@ -84,4 +84,19 @@ export const ErrorNote = ({ error }: { error: unknown }) => (
 export function ContactLink({ id, children, className = '', onOpen }: { id: string; children: ReactNode; className?: string; onOpen: (id: string) => void }) {
   if (api.mode === 'demo') return <button type="button" className={`text-right hover:text-brand hover:underline ${className}`} onClick={(e) => { e.stopPropagation(); onOpen(id) }}>{children}</button>
   return <a href={contactHref(id)} target="_blank" rel="noreferrer" title="פתיחת כרטיס המתעניין בכרטיסייה חדשה" className={`hover:text-brand hover:underline ${className}`} onClick={(e) => e.stopPropagation()}>{children}</a>
+}
+
+/** כפתור מחיקה בשני שלבים: לחיצה ראשונה שואלת, שנייה מוחקת */
+export function DeleteBtn({ onDelete, busy, label = 'מחיקה', icon, className = '' }: { onDelete: () => void; busy?: boolean; label?: string; icon?: ReactNode; className?: string }) {
+  const [ask, setAsk] = useState(false)
+  if (!ask) return icon
+    ? <button type="button" aria-label={label} title={label} onClick={() => setAsk(true)} className={`rounded p-1 text-slate-300 hover:bg-red-50 hover:text-red-600 ${className}`}>{icon}</button>
+    : <Btn variant="danger" className={className} onClick={() => setAsk(true)}>{label}</Btn>
+  return (
+    <span className={`inline-flex items-center gap-1.5 whitespace-nowrap text-xs ${className}`}>
+      <span className="text-slate-600">למחוק?</span>
+      <button type="button" disabled={busy} onClick={onDelete} className="rounded bg-alert px-2 py-1 font-semibold text-white hover:opacity-90 disabled:opacity-50">{busy ? 'מוחק…' : 'כן, למחוק'}</button>
+      <button type="button" onClick={() => setAsk(false)} className="rounded px-1.5 py-1 text-slate-600 hover:bg-slate-100">ביטול</button>
+    </span>
+  )
 }

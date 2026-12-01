@@ -5,7 +5,7 @@ import { api } from '../lib/api'
 import { useApp, type OppInit } from '../lib/store'
 import type { Opportunity, Unit } from '../lib/types'
 import { fmtDate } from '../lib/util'
-import { Btn, ErrorNote, Field, Modal } from './ui'
+import { Btn, DeleteBtn, ErrorNote, Field, Modal } from './ui'
 import { defaultCurrency, eur, money } from './charts'
 
 const statusLabel: Record<Opportunity['status'], string> = { open: 'פתוחה', won: 'נסגרה (מכירה)', lost: 'הפסד', cancelled: 'בוטלה' }
@@ -30,6 +30,10 @@ export default function OpportunityForm({ init, onClose }: { init: OppInit; onCl
   const net = (Number(f.price) || 0) - (Number(f.discount) || 0)
   const sign = ({ EUR: '€', ILS: '₪', USD: '$' } as Record<string, string>)[f.currency] ?? f.currency
 
+  const del = useMutation({
+    mutationFn: () => api.deleteOpportunity(o!.id),
+    onSuccess: () => { for (const k of ['opportunities', 'units', 'summary', 'contacts']) void qc.invalidateQueries({ queryKey: [k] }); onClose() },
+  })
   const save = useMutation({
     mutationFn: () => {
       const stage = lookups.stages.find((s) => s.id === f.stage_id)
@@ -70,7 +74,7 @@ export default function OpportunityForm({ init, onClose }: { init: OppInit; onCl
 
   return (
     <Modal title={o ? 'הזדמנות מכירה' : 'הזדמנות מכירה חדשה'} onClose={onClose} wide
-      footer={<>{contactId && f.price && <Btn className="ml-auto" onClick={() => setQuote(true)}>הצעת מחיר</Btn>}<Btn onClick={onClose}>ביטול</Btn><Btn variant="confirm" disabled={!contactId || save.isPending} onClick={() => save.mutate()}>אישור</Btn></>}>
+      footer={<>{o && <DeleteBtn className="ml-auto" busy={del.isPending} onDelete={() => del.mutate()} />}{contactId && f.price && <Btn className={o ? '' : 'ml-auto'} onClick={() => setQuote(true)}>הצעת מחיר</Btn>}<Btn onClick={onClose}>ביטול</Btn><Btn variant="confirm" disabled={!contactId || save.isPending} onClick={() => save.mutate()}>אישור</Btn></>}>
       <div className="grid grid-cols-2 gap-3">
         {contactId ? (
           <Field label="מתעניין" className="col-span-2"><div className="field flex justify-between !bg-sand"><span className="font-medium text-ink">{contactName}</span>
@@ -119,7 +123,7 @@ export default function OpportunityForm({ init, onClose }: { init: OppInit; onCl
           </div>
         )}
         <div className="col-span-2 flex items-center justify-between rounded-xl bg-sand px-4 py-3"><span className="text-sm text-slate-600">מחיר סופי</span><span className="text-xl font-bold text-ink">{money(net, f.currency) || '0'}</span></div>
-        {save.error != null && <div className="col-span-2"><ErrorNote error={save.error} /></div>}
+        {(save.error ?? del.error) != null && <div className="col-span-2"><ErrorNote error={save.error ?? del.error} /></div>}
       </div>
     </Modal>
   )

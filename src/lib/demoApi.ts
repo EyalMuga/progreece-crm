@@ -485,6 +485,8 @@ export const demoApi: Api = {
     emit('activities', 'INSERT')
     return wait(a)
   },
+  async deleteActivity(id) { const i = activities.findIndex((x) => x.id === id); if (i >= 0) activities.splice(i, 1); emit('activities', 'UPDATE') },
+  async deleteOpportunity(id) { const i = opportunities.findIndex((x) => x.id === id); if (i >= 0) opportunities.splice(i, 1) },
   async updateActivity(id, patch) {
     const a = activities.find((x) => x.id === id)
     if (!a) return

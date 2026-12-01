@@ -5,7 +5,7 @@ import { useApp, type ActivityInit } from '../lib/store'
 import type { ActivityInput, ActivityKind } from '../lib/types'
 import { contactHref, kindLabel, toLocalInput } from '../lib/util'
 import { UserRound } from 'lucide-react'
-import { Btn, ErrorNote, Modal } from './ui'
+import { Btn, DeleteBtn, ErrorNote, Modal } from './ui'
 
 const kinds: ActivityKind[] = ['task', 'meeting', 'note', 'call', 'email', 'service', 'lead']
 const reminders: [string, string][] = [['', 'ללא תזכורת'], ['0', 'בזמן'], ['15', '15 דקות לפני'], ['30', '30 דקות לפני'], ['45', '45 דקות לפני'], ['60', 'שעה לפני']]
@@ -55,6 +55,10 @@ export default function ActivityForm({ init, onClose }: { init: ActivityInit; on
   })
   const clashes = (busy.data ?? []).filter((x) => x.id !== a?.id && x.start_at && x.start_at < new Date(end).toISOString() && (x.end_at ?? x.start_at) > new Date(start).toISOString())
 
+  const del = useMutation({
+    mutationFn: () => api.deleteActivity(a!.id),
+    onSuccess: () => { for (const k of ['activities', 'leads', 'contacts', 'summary']) void qc.invalidateQueries({ queryKey: [k] }); onClose() },
+  })
   const save = useMutation({
     mutationFn: async (_more: boolean) => {
       const payload: ActivityInput = {
@@ -98,7 +102,7 @@ export default function ActivityForm({ init, onClose }: { init: ActivityInit; on
 
   return (
     <Modal title={a ? `עריכת ${kindLabel[kind]}` : `הוספת ${kindLabel[kind]}`} onClose={onClose}
-      footer={<>{added > 0 && <span className="ml-auto text-xs text-[#5f9a17]">נשמרו {added}</span>}<Btn onClick={onClose}>ביטול</Btn>{!a && <Btn variant="primary" className="!px-6" disabled={save.isPending} onClick={() => save.mutate(true)}>שמור והוסף</Btn>}<Btn variant="confirm" className="!px-10" disabled={save.isPending} onClick={() => save.mutate(false)}>{save.isPending ? 'שומר…' : 'אישור'}</Btn></>}>
+      footer={<>{a && <DeleteBtn className="ml-auto" busy={del.isPending} onDelete={() => del.mutate()} />}{added > 0 && <span className="ml-auto text-xs text-[#5f9a17]">נשמרו {added}</span>}<Btn onClick={onClose}>ביטול</Btn>{!a && <Btn variant="primary" className="!px-6" disabled={save.isPending} onClick={() => save.mutate(true)}>שמור והוסף</Btn>}<Btn variant="confirm" className="!px-10" disabled={save.isPending} onClick={() => save.mutate(false)}>{save.isPending ? 'שומר…' : 'אישור'}</Btn></>}>
       <form onSubmit={submit} className="space-y-3">
         <Row label="יעוד">
           <select className="field" value={target} onChange={(e) => { setTarget(e.target.value as 'contact' | 'general'); if (e.target.value === 'general') { setContactId(null); setContactName('') } }}>
@@ -165,7 +169,7 @@ export default function ActivityForm({ init, onClose }: { init: ActivityInit; on
           </Row>
         ))}
         {kind === 'meeting' && <label className="flex items-center gap-2 text-sm text-slate-700"><input type="checkbox" checked={!autoSms} onChange={(e) => setAutoSms(!e.target.checked)} />ללא SMS אוטומטי (יופעל עם חיבור ספק ה-SMS)</label>}
-        {save.error != null && <ErrorNote error={save.error} />}
+        {(save.error ?? del.error) != null && <ErrorNote error={save.error ?? del.error} />}
         <button type="submit" hidden />
       </form>
     </Modal>

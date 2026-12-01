@@ -171,3 +171,11 @@ select 'signature webhook', r->>'ok', r->>'status' from (select ingest_signature
 select 'signature doc updated', status, external_id, signed_url is not null, (select count(*) from documents) from documents where external_id = 'd1';
 select 'signature repeat is idempotent', (ingest_signature_by_key(current_setting('test.key'), '{"status":"signed","external_id":"d1"}')->>'ok'), (select count(*) from documents), (select count(*) from activities where body like '%נחתם דיגיטלית%');
 select 'signature unknown signer', ingest_signature_by_key(current_setting('test.key'), '{"status":"signed","signer_phone":"0500000000"}')->>'reason';
+
+-- מחיקת הזדמנות: היחידה חוזרת למלאי רק כשאין עליה הזדמנות חיה אחרת
+insert into opportunities(contact_id, unit_id, status, price) select (select id from contacts limit 1), id, 'won', 100 from units where unit_number = 'A-21';
+insert into opportunities(contact_id, unit_id, status, price) select (select id from contacts limit 1), id, 'open', 90 from units where unit_number = 'A-21';
+update opportunities set deleted_at = now(), status = 'cancelled' where price = 90;
+select 'delete offer keeps sold unit', status from units where unit_number = 'A-21';
+update opportunities set deleted_at = now(), status = 'cancelled' where price = 100;
+select 'older won deal still holds unit', status from units where unit_number = 'A-21';

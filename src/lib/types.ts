@@ -219,6 +219,10 @@ export interface Api {
   listActivities(q: ActivityQuery & { contactId?: string }): Promise<Activity[]>
   createActivity(input: ActivityInput): Promise<Activity>
   updateActivity(id: string, patch: Partial<ActivityInput>): Promise<void>
+  /** מחיקת הערה, משימה או פגישה (נשמרת בלוג, לא מוצגת יותר) */
+  deleteActivity(id: string): Promise<void>
+  /** מחיקת הזדמנות מכירה / הצעת מחיר. יחידה ששויכה אליה חוזרת למלאי */
+  deleteOpportunity(id: string): Promise<void>
 
   saveSetting(table: SettingsTable, row: Record<string, unknown> & { id?: string }): Promise<void>
   deleteSetting(table: SettingsTable, id: string): Promise<void>
