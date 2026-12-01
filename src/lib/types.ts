@@ -32,6 +32,7 @@ export interface Contact {
   waiting_for_project_id?: string | null; is_blocked?: boolean
   custom: Record<string, unknown>
   last_activity_at?: string | null; updated_by?: string | null
+  ai_summary?: string | null; ai_next_step?: string | null; ai_summary_at?: string | null
   created_at: string; updated_at: string
 }
 export type ContactInput = Partial<Omit<Contact, 'id' | 'full_name' | 'created_at' | 'updated_at'>>
@@ -182,6 +183,8 @@ export interface Api {
   summary(from: string, to: string, repIds?: string[]): Promise<Summary>
   report(dim: ReportDim, from: string, to: string, repIds?: string[]): Promise<ReportRow[]>
   listRows<T>(table: 'units' | 'interfaces' | 'goals' | 'saved_views', eq?: Record<string, string>): Promise<T[]>
+  /** תקציר AI למתעניין + הצעד הבא; נשמר על הכרטיס */
+  aiSummary(contactId: string): Promise<{ summary: string; next_step: string; at: string }>
   /** יוצר מפתח חדש לממשק ומחזיר את קישור הקליטה המלא. המפתח מוצג פעם אחת בלבד. */
   createInterfaceKey(interfaceId: string): Promise<{ key: string; url: string }>
   auditLog(from: string, to: string): Promise<(AuditEntry & { contact_id: string | null })[]>

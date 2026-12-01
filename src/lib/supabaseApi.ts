@@ -220,6 +220,15 @@ export function createSupabaseApi(url: string, anonKey: string): Api {
       for (const [k, v] of Object.entries(eq ?? {})) qb = qb.eq(k, v)
       return check(await qb.order('created_at').limit(2000)) as T[]
     },
+    async aiSummary(contactId) {
+      const { data, error } = await sb.functions.invoke('ai-summary', { body: { contact_id: contactId } })
+      if (error) {
+        // הודעת השגיאה מהפונקציה נמצאת בגוף התשובה
+        const body = await (error as { context?: Response }).context?.json?.().catch(() => null)
+        throw new Error(body?.error ?? error.message)
+      }
+      return data as { summary: string; next_step: string; at: string }
+    },
     async createInterfaceKey(interfaceId) {
       const key = check(await sb.rpc('create_interface_key', { p_interface: interfaceId })) as string
       return { key, url: `${url}/functions/v1/leads?key=${key}` }

@@ -459,6 +459,22 @@ export const demoApi: Api = {
       cost: dim === 'media' ? ((c) => (c == null ? null : Math.round(c * months)))(media.find((m) => m.name === r.key)?.monthly_cost) : null,
     })).sort((a, b) => b.leads - a.leads))
   },
+  async aiSummary(contactId) {
+    // בהדגמה אין מודל: סיכום שמורכב מהנתונים עצמם, כדי להראות איך זה נראה
+    const c = findC(contactId); const ls = leads.filter((l) => l.contact_id === contactId)
+    const as = activities.filter((a) => a.contact_id === contactId).sort((a, b) => (a.created_at < b.created_at ? 1 : -1))
+    const os = opportunities.filter((o) => o.contact_id === contactId); const open = as.find((a) => a.status === 'open' && (a.kind === 'task' || a.kind === 'meeting'))
+    const src = [...new Set(ls.map((l) => media.find((m) => m.id === l.media_id)?.name).filter(Boolean))].join(', ')
+    const st = statuses.find((s) => s.id === c.status_id)?.name
+    const summary = [`${c.full_name} הגיע דרך ${src || 'מקור לא ידוע'}${ls.length > 1 ? ` (${ls.length} פניות)` : ''} ונמצא בסטטוס "${st}".`,
+      ls[0]?.content ? `בפנייה האחרונה: ${ls[0].content}.` : '', c.notes ? `מההערות: ${c.notes}` : '', c.objections ? `התנגדות: ${c.objections}.` : '',
+      os.length ? `יש ${os.length} הזדמנויות מכירה, ${os.filter((o) => o.status === 'open').length} פתוחות.` : 'עוד לא נפתחה הזדמנות מכירה.',
+      as.length ? `פעילות אחרונה: ${as[0].subject ?? as[0].body ?? ''}.` : 'עוד לא בוצעה שום פעילות.'].filter(Boolean).join(' ')
+    const next_step = ls.some((l) => l.status === 'new') ? 'ליצור קשר ראשון עוד היום, הליד עדיין לא טופל.' : open ? `להשלים: ${open.subject}.` : os.some((o) => o.status === 'open') ? 'לקדם את ההזדמנות הפתוחה ולתאם פגישת סגירה.' : 'לקבוע פגישת היכרות ולברר תקציב ולוח זמנים.'
+    Object.assign(c, { ai_summary: summary, ai_next_step: next_step, ai_summary_at: iso(new Date()) })
+    await new Promise((r) => setTimeout(r, 700))
+    return { summary, next_step, at: c.ai_summary_at! }
+  },
   async createInterfaceKey(interfaceId) {
     const key = 'lk_' + Array.from({ length: 32 }, () => Math.floor(Math.random() * 16).toString(16)).join('')
     const i = interfaces.find((x) => x.id === interfaceId); if (i) i.key_prefix = key.slice(0, 9)

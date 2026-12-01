@@ -1,10 +1,10 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Ban, CalendarPlus, Check, HandCoins, ListPlus, Mail, MessageCircle, MessageSquare, Phone, Pin, StickyNote, Trash2, X } from 'lucide-react'
+import { Ban, CalendarPlus, Check, HandCoins, ListPlus, Mail, MessageCircle, MessageSquare, Phone, Pin, Sparkles, StickyNote, Trash2, X } from 'lucide-react'
 import { api } from '../lib/api'
 import { useApp } from '../lib/store'
 import type { Activity, ActivityKind, Contact, ContactInput } from '../lib/types'
-import { fmtDate, fmtDateTime, fmtDuration, kindLabel, leadStatusLabel, waLink } from '../lib/util'
+import { fmtDate, fmtDateTime, fmtDuration, kindLabel, leadStatusLabel, timeAgo, waLink } from '../lib/util'
 import { Badge, Btn, Empty, ErrorNote, Field, Spinner } from './ui'
 import { eur } from './charts'
 
@@ -156,8 +156,25 @@ function FileTab({ c, onPatch }: { c: Contact; onPatch: (p: ContactInput) => voi
   const serious = lookups.customFields.find((d) => d.entity === 'contact' && d.key === 'seriousness' && d.is_active)
   const row = (label: string, value: ReactNode) => <div className="flex gap-2 border-b border-[#eef0f4] py-2 text-[13.5px]"><span className="shrink-0 text-slate-500">{label}:</span><span className="min-w-0 flex-1 text-ink">{value}</span></div>
 
+  const ai = useMutation({ mutationFn: () => api.aiSummary(c.id), onSuccess: () => qc.invalidateQueries({ queryKey: ['contacts', 'one', c.id] }) })
+
   return (
     <div className="space-y-4">
+      <section className="card overflow-hidden border-violet/30">
+        <header className="flex items-center gap-2 bg-[linear-gradient(90deg,rgb(167_99_201/0.10),rgb(41_171_226/0.08))] px-4 py-2.5">
+          <Sparkles size={16} className="text-violet" /><h3 className="text-sm font-semibold text-ink">תקציר AI</h3>
+          {c.ai_summary_at && <span className="text-xs text-slate-500">עודכן {timeAgo(c.ai_summary_at)}</span>}
+          <Btn size="sm" className="mr-auto" disabled={ai.isPending} onClick={() => ai.mutate()}>{ai.isPending ? 'מסכם…' : c.ai_summary ? 'רענון' : 'יצירת תקציר'}</Btn>
+        </header>
+        <div className="px-4 py-3 text-[13.5px] leading-relaxed text-slate-700">
+          {c.ai_summary ? <>
+            <p>{c.ai_summary}</p>
+            {c.ai_next_step && <p className="mt-2 rounded-lg bg-[#eff8e2] px-3 py-2 text-[#4f8212]"><b>הצעד הבא:</b> {c.ai_next_step}</p>}
+          </> : <p className="text-slate-500">סיכום קצר של המתעניין מתוך הלידים, השיחות, הפגישות וההזדמנויות שלו, עם הצעה לצעד הבא.</p>}
+          {api.mode === 'demo' && c.ai_summary && <p className="mt-2 text-[11px] text-slate-400">בהדגמה התקציר מורכב אוטומטית מהנתונים, בלי מודל AI.</p>}
+          {ai.error != null && <div className="mt-2"><ErrorNote error={ai.error} /></div>}
+        </div>
+      </section>
       <div className="card p-4">
         <div className="grid gap-x-8 sm:grid-cols-2">
           <div>

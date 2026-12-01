@@ -224,6 +224,9 @@ create table contacts (
   custom jsonb not null default '{}',
   legacy_id text,
   last_activity_at timestamptz,
+  ai_summary text,
+  ai_next_step text,
+  ai_summary_at timestamptz,
   updated_by uuid,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
@@ -530,7 +533,7 @@ begin
   end if;
   o := to_jsonb(old); n := to_jsonb(new);
   for k in select jsonb_object_keys(n) loop
-    if k in ('updated_at','updated_by','last_activity_at','full_name','phone_e164','response_seconds') then continue; end if;
+    if k in ('updated_at','updated_by','last_activity_at','full_name','phone_e164','response_seconds','ai_summary','ai_next_step','ai_summary_at') then continue; end if;
     if o->k is distinct from n->k then
       b := b || jsonb_build_object(k, o->k);
       a := a || jsonb_build_object(k, n->k);
