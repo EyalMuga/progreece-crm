@@ -62,7 +62,7 @@ export default function Leads() {
   const [page, setPage] = useState(0); const [sort, setSort] = useState<LeadQuery['sort']>({ col: 'created_at', dir: 'desc' })
   const [sel, setSel] = useState<Set<string>>(new Set())
   const [sms, setSms] = useState(false)
-  const [colsOpen, setColsOpen] = useState(false)
+  const [colsOpen, setColsOpen] = useState(false); const [colsPos, setColsPos] = useState({ top: 0, left: 0 })
   const [on, setOn] = useState<Set<string>>(() => {
     try { const s = localStorage.getItem('leads.cols.v5'); if (s) return new Set(JSON.parse(s) as string[]) } catch { /* אין אחסון */ }
     return new Set(allCols.filter((c) => c.on).map((c) => c.key))
@@ -181,10 +181,11 @@ export default function Leads() {
               </form>
             )}
           </div>
-          <div className="relative">
-            <Btn size="sm" onClick={() => setColsOpen(!colsOpen)}><Columns3 size={14} />בחירת עמודות ({cols.length})</Btn>
+          <div>
+            <Btn size="sm" onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); setColsPos({ top: r.bottom + 4, left: Math.max(8, Math.min(r.left, window.innerWidth - 272)) }); setColsOpen(!colsOpen) }}><Columns3 size={14} />בחירת עמודות ({cols.length})</Btn>
+            {colsOpen && <div className="fixed inset-0 z-40" onClick={() => setColsOpen(false)} />}
             {colsOpen && (
-              <div className="anim-pop absolute left-0 top-full z-20 mt-1 max-h-80 w-64 overflow-y-auto rounded-2xl border border-line bg-white p-2 shadow-pop" onMouseLeave={() => setColsOpen(false)}>
+              <div className="anim-pop fixed z-50 w-64 overflow-y-auto rounded-lg border border-line bg-white p-2 text-right shadow-pop" style={{ top: colsPos.top, left: colsPos.left, maxHeight: `calc(100vh - ${colsPos.top + 12}px)` }}>
                 <div className="mb-1 flex justify-between px-2 text-xs"><button className="text-brand hover:underline" onClick={() => setOn(new Set(allCols.map((c) => c.key)))}>הכול</button><button className="text-brand hover:underline" onClick={() => setOn(new Set(allCols.filter((c) => c.on).map((c) => c.key)))}>ברירת מחדל</button></div>
                 {allCols.map((c) => (
                   <label key={c.key} className="flex items-center gap-2 rounded px-2 py-1 text-sm hover:bg-slate-50">
