@@ -7,7 +7,7 @@
 //   Facebook Lead Ads (Webhooks, אובייקט Page, שדה leadgen):
 //     Callback URL  = אותה כתובת בדיוק, כולל ?key=
 //     Verify token  = המפתח עצמו (lk_...)
-//     דורש סוד FB_PAGE_ACCESS_TOKEN (טוקן עמוד עם leads_retrieval) כדי למשוך את פרטי הליד.
+//     טוקן העמוד נשמר בחיבור פייסבוק שבהגדרות (טבלת fb_pages, פונקציית facebook). הסוד FB_PAGE_ACCESS_TOKEN הוא גיבוי ישן.
 //     מומלץ גם FB_APP_SECRET: אז נבדקת חתימת X-Hub-Signature-256 של פייסבוק.
 //     לכל ליד נשמרים נוסח שאלות הסינון והתשובות, והמודעה (כותרת, טקסט, תמונה, קישור תצוגה).
 //     למשיכת המודעה צריך הרשאת ads_read: סוד FB_ADS_ACCESS_TOKEN (טוקן System User), אחרת מנסים עם טוקן העמוד.
@@ -165,13 +165,16 @@ Deno.serve(async (req) => {
   // אירוע leadgen מפייסבוק: מושכים את פרטי הליד מה-Graph API
   if (body.object === 'page' && Array.isArray(body.entry)) {
     if (!(await verifySignature(req, raw))) return json({ error: 'bad signature' }, 401)
-    const token = Deno.env.get('FB_PAGE_ACCESS_TOKEN')
-    if (!token) return json({ error: 'FB_PAGE_ACCESS_TOKEN is not set' }, 500)
     const results: unknown[] = []
-    for (const entry of body.entry as { changes?: { field: string; value: Record<string, string> }[] }[]) {
+    for (const entry of body.entry as { id?: string; changes?: { field: string; value: Record<string, string> }[] }[]) {
       for (const ch of entry.changes ?? []) {
         if (ch.field !== 'leadgen') continue
         const v = ch.value
+        // טוקן העמוד: מהחיבור בהגדרות (fb_pages), אחרת מהסוד הישן
+        const pageId = String(v.page_id ?? entry.id ?? '')
+        const { data: pg } = pageId ? await supabase.from('fb_pages').select('access_token').eq('page_id', pageId).maybeSingle() : { data: null }
+        const token = pg?.access_token ?? Deno.env.get('FB_PAGE_ACCESS_TOKEN')
+        if (!token) { results.push({ leadgen_id: v.leadgen_id, error: 'page is not connected' }); continue }
         const r = await fetch(`https://graph.facebook.com/v21.0/${v.leadgen_id}?fields=field_data,form_id,campaign_name,adset_name,ad_name,campaign_id,adset_id,ad_id,platform,is_organic&access_token=${token}`)
         const lead = await r.json()
         if (!r.ok) { results.push({ leadgen_id: v.leadgen_id, error: lead?.error?.message ?? 'graph error' }); continue }

@@ -1,3 +1,4 @@
+import FacebookConnect from '../components/FacebookConnect'
 import { useState } from 'react'
 import { useLocation } from 'react-router-dom'
 import WhatsAppConnect from '../components/WhatsAppConnect'
@@ -70,7 +71,7 @@ sections.push(
 export default function Settings() {
   const { isManager } = useApp()
   const loc = useLocation()
-  const [cur, setCur] = useState<string>((loc.state as { section?: string } | null)?.section ?? 'statuses')
+  const [cur, setCur] = useState<string>((loc.state as { section?: string } | null)?.section ?? (new URLSearchParams(window.location.search).has('fb') ? 'interfaces' : 'statuses'))
   const s = sections.find((x) => x.id === cur)!
   return (
     <div className="mx-auto max-w-5xl p-4 sm:p-6">
@@ -299,16 +300,10 @@ function InterfaceLinks() {
       {(make.error ?? send.error) != null && <ErrorNote error={make.error ?? send.error} />}
       <ConnectGuide url={link?.url} project={lookups.projects.find((p) => p.id === rows.find((r) => r.id === link?.id)?.project_id)?.name} />
 
+      <FacebookConnect />
+
       <div className="card p-4 text-[13px] leading-relaxed text-slate-700">
-        <h3 className="mb-2 text-sm font-semibold text-ink">חיבור Facebook Lead Ads</h3>
-        <ol className="list-decimal space-y-1 pr-5">
-          <li>יוצרים כאן ממשק מסוג Webhook בשם "Facebook Lead Ads" ולוחצים "יצירת קישור".</li>
-          <li>ב-Meta for Developers: אפליקציה ← Webhooks ← אובייקט Page ← שדה <span dir="ltr">leadgen</span>.</li>
-          <li>ב-Callback URL מדביקים את הקישור, וב-Verify token את המפתח (מה שאחרי <span dir="ltr">key=</span>).</li>
-          <li>מחברים את עמוד הפייסבוק לאפליקציה עם הרשאת <span dir="ltr">leads_retrieval</span>, ושומרים את טוקן העמוד כסוד <span dir="ltr">FB_PAGE_ACCESS_TOKEN</span>.</li>
-          <li>שולחים ליד בדיקה מכלי הבדיקה של פייסבוק ורואים אותו נכנס לטבלת הלידים.</li>
-        </ol>
-        <p className="mt-2 text-xs text-slate-500">בלי אפליקציית Meta אפשר לחבר דרך Zapier או Make: טריגר "New Lead" ופעולת Webhook (POST) לאותו קישור.</p>
+        <p className="text-xs text-slate-500">חלופה לחיבור הישיר: Zapier או Make, טריגר "New Lead" ופעולת Webhook (POST) לקישור של הממשק.</p>
         <h3 className="mb-1 mt-4 text-sm font-semibold text-ink">שדות שהקישור מקבל</h3>
         <p dir="ltr" className="rounded-lg bg-sand px-3 py-2 text-left font-mono text-[11.5px] text-slate-700">name, phone, email, city, content, media, project, campaign, ad_group, ad, utm_source, utm_medium, utm_campaign, utm_content, utm_term, gclid, fbclid, fbc, campaign_id, adgroup_id, ad_id, device, rep_id, idempotency_key</p>
         <p className="mt-2 text-xs text-slate-500">חובה טלפון או מייל. מתעניין קיים מזוהה לפי טלפון או מייל ונפתח לו ליד חוזר. שדות אחרים מהטופס נשמרים על הליד. איש מכירות: מהפנייה, אחרת ברירת המחדל של הממשק, אחרת איש המכירות של המתעניין, אחרת סבב.</p>

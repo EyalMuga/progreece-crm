@@ -225,6 +225,8 @@ export interface Api {
   adminUsers(action: 'create' | 'set_password' | 'set_active', body: Record<string, unknown>): Promise<{ ok: boolean; id?: string }>
   updateUser(id: string, patch: Partial<Pick<User, 'full_name' | 'phone' | 'role' | 'team' | 'color' | 'is_active'>>): Promise<void>
   updateAccount(patch: Partial<Pick<Account, 'name' | 'timezone' | 'auto_assign' | 'settings'>>): Promise<void>
+  /** חיבור עמוד פייסבוק לקבלת לידים (פונקציית הקצה facebook) */
+  facebook(action: 'status' | 'start' | 'subscribe' | 'disconnect', pageId?: string): Promise<FbStatus>
   /** קישור המנוי האישי ליומן (ICS). rotate מחליף את הקישור ומבטל את הקודם */
   calendarFeed(rotate?: boolean): Promise<string>
   /** מה מסתנכרן ליומן: בלי פרמטר מחזיר את הבחירה, עם פרמטר שומר אותה */
@@ -254,3 +256,6 @@ export interface Api {
   /** משייך שיחה ממספר לא מוכר לכרטיס מתעניין */
   linkChat(chatId: string, contactId: string): Promise<void>
 }
+
+export interface FbPage { page_id: string; name: string; subscribed: boolean; connected_at: string }
+export interface FbStatus { ready?: boolean; redirect?: string; url?: string; pages?: FbPage[] }
