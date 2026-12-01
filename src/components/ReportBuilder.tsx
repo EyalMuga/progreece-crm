@@ -7,9 +7,56 @@ import type { ReportDim, ReportRow } from '../lib/types'
 import { downloadCsv, leadStatusLabel } from '../lib/util'
 import { Btn, Empty, ErrorNote, Spinner } from './ui'
 import { HBars } from './charts'
-import { DealsDialog, MeetingsDialog, moneyAll, sumByCur } from './DealsDialog'
+import { DealsDialog, LeadsDialog, MeetingsDialog, moneyAll, sumByCur } from './DealsDialog'
+import type { LeadRow } from '../lib/types'
 
 const pct = (a: number, b: number) => (b ? `${Math.round((a / b) * 100)}%` : '—')
+export type DrillMetric = 'leads' | 'new' | 'returning' | 'handled' | 'unhandled' | 'not_relevant' | 'meetings' | 'won'
+const drillLabel: Record<DrillMetric, string> = { leads: 'לידים', new: 'לידים חדשים', returning: 'לידים חוזרים', handled: 'לידים שטופלו', unhandled: 'לידים שלא טופלו', not_relevant: 'לא רלוונטי', meetings: 'פגישות', won: 'עסקאות' }
+export const isDrill = (k: string): k is DrillMetric => k in drillLabel
+const tzFmt = (o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jerusalem', hour12: false, ...o })
+const fDay = tzFmt({ year: 'numeric', month: '2-digit', day: '2-digit' }), fHour = tzFmt({ hour: '2-digit' }), fWd = tzFmt({ weekday: 'short' })
+
+/** "מי אלה?": הרשומות שמאחורי מספר בדוח. null בשדה key = כל השורות (שורת הסיכום) */
+export function Drill({ dim, k, metric, from, to, reps, label, onClose }: { dim: ReportDim; k: string | null; metric: DrillMetric; from: string; to: string; reps?: string[]; label?: string; onClose: () => void }) {
+  const { lookups, userName } = useApp()
+  const leads = useQuery({ queryKey: ['leads', 'drill', from, to, reps], queryFn: () => api.listLeads({ page: 0, pageSize: 1000, from, to, repIds: reps?.length ? reps : undefined }) })
+  const opps = useQuery({ queryKey: ['opportunities', 'report', []], queryFn: () => api.listOpportunities({}), enabled: metric === 'won' })
+  const meets = useQuery({ queryKey: ['activities', 'drill-meet', from], queryFn: () => api.listActivities({ from, to: new Date(Date.now() + 90 * 864e5).toISOString(), kinds: ['meeting'], status: 'all' }), enabled: metric === 'meetings' })
+  if (leads.isLoading || opps.isLoading || meets.isLoading) return <div className="fixed inset-0 z-40 flex items-center justify-center bg-ink/30"><Spinner /></div>
+  const keyOf = (l: LeadRow): string => {
+    const d = new Date(l.created_at)
+    switch (dim) {
+      case 'media': return lookups.media.find((x) => x.id === l.media_id)?.name ?? 'ללא מקור'
+      case 'rep': return userName(l.rep_id) || 'לא משויך'
+      case 'status': return l.status
+      case 'contact_status': return lookups.statuses.find((x) => x.id === l.contact_status_id)?.name ?? 'ללא סטטוס'
+      case 'stage': return lookups.stages.find((x) => x.id === l.stage_id)?.name ?? 'ללא תחנה'
+      case 'project': return lookups.projects.find((x) => x.id === l.project_id)?.name ?? 'ללא פרויקט'
+      case 'campaign': return l.campaign || l.utm_campaign || 'ללא קמפיין'
+      case 'device': return l.device || 'לא ידוע'
+      case 'utm_source': return l.utm_source || 'ללא'
+      case 'utm_medium': return l.utm_medium || 'ללא'
+      case 'day': return fDay.format(d)
+      case 'month': return fDay.format(d).slice(0, 7)
+      case 'hour': return `${fHour.format(d).slice(0, 2).replace('24', '00')}:00`
+      case 'weekday': return String(['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].indexOf(fWd.format(d)) + 1)
+      default: return ''
+    }
+  }
+  const exact = dim !== 'city' && dim !== 'interface'   // בממדים האלה אין לנו את הנתון ברשימה, מציגים את כל התקופה
+  const base = (leads.data?.rows ?? []).filter((l) => k == null || !exact || keyOf(l) === k)
+  const list = base.filter((l) => metric === 'new' ? !l.is_returning : metric === 'returning' ? l.is_returning : metric === 'handled' ? l.status === 'handled' : metric === 'unhandled' ? l.status === 'new' : metric === 'not_relevant' ? l.status === 'not_relevant' : true)
+  const title = `${drillLabel[metric]}${k != null ? `: ${label ?? k}` : ''}`
+  const sub = !exact && k != null ? 'בממד הזה מוצגות כל הרשומות של התקופה' : undefined
+  const first = new Map<string, string>(); for (const l of base) if (!first.has(l.contact_id) || l.created_at < first.get(l.contact_id)!) first.set(l.contact_id, l.created_at)
+  if (metric === 'won') return <DealsDialog title={title} sub={sub ?? 'עסקאות של מתעניינים שהשאירו ליד בתקופה'} opps={(opps.data ?? []).filter((o) => o.status === 'won' && first.has(o.contact_id))} onClose={onClose} />
+  if (metric === 'meetings') return <MeetingsDialog title={title} sub={sub} meetings={(meets.data ?? []).filter((a) => a.status !== 'cancelled' && a.contact_id && first.has(a.contact_id) && a.created_at >= first.get(a.contact_id)!)} onClose={onClose} />
+  return <LeadsDialog title={title} sub={sub} leads={list} onClose={onClose} />
+}
+/** מספר בדוח שאפשר ללחוץ עליו */
+export const Num = ({ v, onClick }: { v: number | string; onClick: () => void }) => (v && v !== '0' ? <button title="מי אלה? לחיצה מציגה את הרשימה" className="rounded px-1.5 text-brand underline decoration-dotted underline-offset-4 hover:bg-brand-soft" onClick={onClick}>{v}</button> : <>{v}</>)
+
 const dims: [ReportDim, string][] = [['month', 'חודש'], ['day', 'יום'], ['weekday', 'יום בשבוע'], ['hour', 'שעה'], ['media', 'מקור הגעה'], ['campaign', 'קמפיין'], ['rep', 'נציג'], ['project', 'פרויקט'],
   ['contact_status', 'סטטוס מתעניין'], ['status', 'סטטוס ליד'], ['stage', 'תחנת פייפליין'], ['city', 'עיר'], ['device', 'מכשיר'], ['interface', 'ממשק'], ['utm_source', 'utm_source'], ['utm_medium', 'utm_medium']]
 type Metric = { key: string; label: string; get: (r: ReportRow) => number | string; sum?: (rows: ReportRow[]) => number | string }
@@ -49,9 +96,11 @@ export function ReportBuilder({ from, to, reps }: { from: string; to: string; re
   const ms = metrics.filter((m) => cols.includes(m.key))
   const dimName = dims.find((d) => d[0] === dim)![1]
   const persist = (p: Preset[]) => { setPresets(p); try { localStorage.setItem(KEY, JSON.stringify(p)) } catch { /* אין אחסון */ } }
+  const [drill, setDrill] = useState<{ k: string | null; label?: string; metric: DrillMetric } | null>(null)
   const table = [[dimName, ...ms.map((m) => m.label)], ...rows.map((r) => [label(r), ...ms.map((m) => m.get(r))]), ['סה"כ', ...ms.map((m) => m.sum?.(rows) ?? '')]]
   return (
     <div className="space-y-4">
+      {drill && <Drill dim={dim} k={drill.k} label={drill.label} metric={drill.metric} from={from} to={to} reps={reps} onClose={() => setDrill(null)} />}
       <section className="card space-y-3 p-4">
         <div className="flex flex-wrap items-center gap-2 text-sm">
           <span className="text-slate-600">לקבץ לפי</span>
@@ -72,7 +121,10 @@ export function ReportBuilder({ from, to, reps }: { from: string; to: string; re
         <div id="print-area" className="space-y-4">
           {!time && <div className="card p-5"><HBars rows={rows.slice(0, 10).map((r) => ({ label: label(r), value: r.leads, hint: `${r.meetings} פגישות · ${r.won} עסקאות` }))} /></div>}
           <div className="card overflow-x-auto"><table className="tbl tbl-center"><thead><tr>{table[0].map((h) => <th key={String(h)}>{h}</th>)}</tr></thead>
-            <tbody>{table.slice(1).map((r, i) => <tr key={i} className={i === table.length - 2 ? '[&>td]:!bg-[#f1f3f8] [&>td]:!font-semibold' : ''}>{r.map((v, k) => <td key={k} className={k === 0 ? '!text-right font-medium !text-ink' : 'num'}>{v}</td>)}</tr>)}</tbody></table></div>
+            <tbody>{table.slice(1).map((r, i) => { const last = i === table.length - 2; const row = rows[i]
+              return <tr key={i} className={last ? '[&>td]:!bg-[#f1f3f8] [&>td]:!font-semibold' : ''}>{r.map((v, k) => <td key={k} className={k === 0 ? '!text-right font-medium !text-ink' : 'num'}>
+                {k > 0 && isDrill(ms[k - 1].key) ? <Num v={v} onClick={() => setDrill({ k: last ? null : row.key, label: last ? undefined : label(row), metric: ms[k - 1].key as DrillMetric })} /> : v}</td>)}</tr> })}</tbody></table></div>
+          <p className="text-[11px] text-slate-400">לחיצה על מספר מציגה את הרשימה שמאחוריו: שמות, טלפונים וסטטוסים.</p>
         </div>
       )}
     </div>
@@ -84,8 +136,7 @@ export function MonthlyReport() {
   const now = new Date()
   const [month, setMonth] = useState(`${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`)
   const [list, setList] = useState<'won' | 'meetings' | null>(null)
-  const { lookups, userName } = useApp()
-  const [drill, setDrill] = useState<{ by: 'media' | 'rep'; key: string } | null>(null)
+  const [drill, setDrill] = useState<{ by: 'media' | 'rep'; key: string | null; metric: DrillMetric } | null>(null)
   const [y, m] = month.split('-').map(Number)
   const range = (off: number): [string, string] => [new Date(y, m - 1 + off, 1).toISOString(), new Date(y, m + off, 0, 23, 59, 59).toISOString()]
   const [from, to] = range(0); const [pf, pt] = range(-1)
@@ -94,8 +145,6 @@ export function MonthlyReport() {
   const prev = useQuery({ queryKey: ['leads', 'report', 'media', pf, pt], queryFn: () => api.report('media', pf, pt) })
   const meets = useQuery({ queryKey: ['activities', 'monthly', pf, to], queryFn: () => api.listActivities({ from: pf, to, kinds: ['meeting'], status: 'all' }) })
   const opps = useQuery({ queryKey: ['opportunities', 'report', []], queryFn: () => api.listOpportunities({}) })
-  // לחיצה על "עסקאות" בשורה: הלידים של החודש מאותו מקור / נציג, והעסקאות שנסגרו למתעניינים האלה
-  const monthLeads = useQuery({ queryKey: ['leads', 'monthly-drill', from, to], queryFn: () => api.listLeads({ page: 0, pageSize: 1000, from, to }), enabled: !!drill })
   if (media.isLoading || reps.isLoading || prev.isLoading || meets.isLoading || opps.isLoading) return <Spinner />
   const err = media.error ?? reps.error ?? prev.error ?? meets.error ?? opps.error
   if (err != null) return <ErrorNote error={err} />
@@ -107,8 +156,8 @@ export function MonthlyReport() {
   const leads = sum(media.data, (r) => r.leads), leadsPrev = sum(prev.data, (r) => r.leads), ret = sum(media.data, (r) => r.returning_leads), nr = sum(media.data, (r) => r.not_relevant)
   const delta = (a: number, b: number) => (b ? `${a >= b ? '+' : ''}${Math.round(((a - b) / b) * 100)}% מול החודש הקודם (${b})` : 'אין נתוני חודש קודם')
   const cards: [string, string, string, string, (() => void)?][] = [
-    ['לידים שנכנסו', leads.toLocaleString(), delta(leads, leadsPrev), '#29abe2'],
-    ['לידים חדשים / חוזרים', `${leads - ret} / ${ret}`, `${nr} לא רלוונטי (${pct(nr, leads)})`, '#1a8fe3'],
+    ['לידים שנכנסו', leads.toLocaleString(), delta(leads, leadsPrev), '#29abe2', () => setDrill({ by: 'media', key: null, metric: 'leads' })],
+    ['לידים חדשים / חוזרים', `${leads - ret} / ${ret}`, `${nr} לא רלוונטי (${pct(nr, leads)})`, '#1a8fe3', () => setDrill({ by: 'media', key: null, metric: 'returning' })],
     ['פגישות שנקבעו', String(mNow.length), delta(mNow.length, mPrev.length), '#f5a623', () => setList('meetings')],
     ['פגישות שהתקיימו', String(mNow.filter((a) => a.status === 'done').length), `${pct(mNow.length, leads)} מהלידים הגיעו לפגישה`, '#7aa800', () => setList('meetings')],
     ['עסקאות שנסגרו', String(won.length), delta(won.length, wonPrev.length), '#8cc63f', () => setList('won')],
@@ -119,9 +168,10 @@ export function MonthlyReport() {
     return (
       <section className="card overflow-x-auto"><h2 className="px-4 pt-3 text-sm font-bold text-ink">{title}</h2>
         <table className="tbl tbl-center mt-2"><thead><tr>{[title.replace('לפי ', ''), 'לידים', 'חדשים', 'חוזרים', 'לא רלוונטי', 'פגישות', 'ליד ← פגישה', 'עסקאות'].map((h) => <th key={h}>{h}</th>)}</tr></thead>
-          <tbody>{r.map((x) => <tr key={x.key}><td className="!text-right font-medium !text-ink">{x.key || 'לא צוין'}</td><td>{x.leads}</td><td>{x.leads - x.returning_leads}</td><td>{x.returning_leads}</td><td>{x.not_relevant}</td><td>{x.meetings}</td><td>{pct(x.meetings, x.leads)}</td>
-            <td>{x.won > 0 ? <button title="מי אלה? לחיצה מציגה את העסקאות" className="rounded px-2 font-semibold text-brand underline decoration-dotted underline-offset-4 hover:bg-brand-soft" onClick={() => setDrill({ by, key: x.key })}>{x.won}</button> : 0}</td></tr>)}
-            <tr className="[&>td]:!bg-[#f1f3f8] [&>td]:!font-semibold"><td className="!text-right">סה"כ</td><td>{sum(r, (x) => x.leads)}</td><td>{sum(r, (x) => x.leads - x.returning_leads)}</td><td>{sum(r, (x) => x.returning_leads)}</td><td>{sum(r, (x) => x.not_relevant)}</td><td>{sum(r, (x) => x.meetings)}</td><td>{pct(sum(r, (x) => x.meetings), sum(r, (x) => x.leads))}</td><td>{sum(r, (x) => x.won)}</td></tr></tbody></table></section>
+          <tbody>{r.map((x) => { const c = (metric: DrillMetric, v: number) => <td><Num v={v} onClick={() => setDrill({ by, key: x.key, metric })} /></td>
+            return <tr key={x.key}><td className="!text-right font-medium !text-ink">{x.key || 'לא צוין'}</td>{c('leads', x.leads)}{c('new', x.leads - x.returning_leads)}{c('returning', x.returning_leads)}{c('not_relevant', x.not_relevant)}{c('meetings', x.meetings)}<td>{pct(x.meetings, x.leads)}</td>{c('won', x.won)}</tr> })}
+            {(() => { const c = (metric: DrillMetric, v: number) => <td><Num v={v} onClick={() => setDrill({ by, key: null, metric })} /></td>
+              return <tr className="[&>td]:!bg-[#f1f3f8] [&>td]:!font-semibold"><td className="!text-right">סה"כ</td>{c('leads', sum(r, (x) => x.leads))}{c('new', sum(r, (x) => x.leads - x.returning_leads))}{c('returning', sum(r, (x) => x.returning_leads))}{c('not_relevant', sum(r, (x) => x.not_relevant))}{c('meetings', sum(r, (x) => x.meetings))}<td>{pct(sum(r, (x) => x.meetings), sum(r, (x) => x.leads))}</td>{c('won', sum(r, (x) => x.won))}</tr> })()}</tbody></table></section>
     )
   }
   const csv = () => downloadCsv(`דוח-חודשי-${month}.csv`, [['דוח חודשי', month], ...cards.map((c) => [c[0], c[1], c[2]]), [], ['מקור הגעה', 'לידים', 'חדשים', 'חוזרים', 'לא רלוונטי', 'פגישות', 'עסקאות'],
@@ -129,11 +179,7 @@ export function MonthlyReport() {
     ...(reps.data ?? []).map((x) => [x.key, x.leads, x.leads - x.returning_leads, x.returning_leads, x.not_relevant, x.meetings, x.won])])
   return (
     <div className="space-y-4">
-      {drill && (monthLeads.isLoading ? <div className="fixed inset-0 z-40 flex items-center justify-center bg-ink/30"><Spinner /></div> : (() => {
-        const name = (l: { media_id: string | null; rep_id: string | null }) => drill.by === 'media' ? lookups.media.find((x) => x.id === l.media_id)?.name ?? 'ללא מקור' : userName(l.rep_id) || 'לא משויך'
-        const ids = new Set((monthLeads.data?.rows ?? []).filter((l) => name(l) === drill.key).map((l) => l.contact_id))
-        return <DealsDialog title={`עסקאות של לידים מ-${m}/${y}: ${drill.key}`} sub="מתעניינים שהשאירו ליד בחודש הזה וסגרו עסקה" opps={(opps.data ?? []).filter((o) => o.status === 'won' && ids.has(o.contact_id))} onClose={() => setDrill(null)} />
-      })())}
+      {drill && <Drill dim={drill.by} k={drill.key} metric={drill.metric} from={from} to={to} onClose={() => setDrill(null)} />}
       {list === 'won' && <DealsDialog title={`עסקאות שנסגרו ב-${m}/${y}`} opps={won} onClose={() => setList(null)} />}
       {list === 'meetings' && <MeetingsDialog title={`פגישות ב-${m}/${y}`} meetings={mNow} onClose={() => setList(null)} />}
       <div className="flex flex-wrap items-center gap-2">

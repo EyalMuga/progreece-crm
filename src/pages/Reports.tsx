@@ -11,7 +11,7 @@ import { fmtDateTime } from '../lib/util'
 import { Btn, Empty, ErrorNote, Spinner } from '../components/ui'
 import { DealsDialog, MeetingsDialog, moneyAll, sumByCur } from '../components/DealsDialog'
 import { useNavigate } from 'react-router-dom'
-import { MonthlyReport, ReportBuilder } from '../components/ReportBuilder'
+import { Drill, MonthlyReport, Num, ReportBuilder, type DrillMetric } from '../components/ReportBuilder'
 import type { Activity } from '../lib/types'
 
 // כל דוח = קיבוץ של הלידים לפי ממד אחד. שמות הדוחות כמו ב-Bmby.
@@ -268,10 +268,13 @@ export default function Reports() {
     ...(rep.cost ? [['עלות', (r: ReportRow) => (r.cost == null ? '—' : '₪' + r.cost.toLocaleString())], ['עלות לליד', (r: ReportRow) => (r.cost == null || !r.leads ? '—' : '₪' + Math.round(r.cost / r.leads).toLocaleString())],
       ['עלות לפגישה', (r: ReportRow) => (r.cost == null || !r.meetings ? '—' : '₪' + Math.round(r.cost / r.meetings).toLocaleString())]] as [string, (r: ReportRow) => string | number][] : []),
   ]
+  const dm: Record<string, DrillMetric> = { 'לידים': 'leads', 'טופלו': 'handled', 'לא טופלו': 'unhandled', 'פגישות': 'meetings', 'מכירות': 'won' }
+  const [drill, setDrill] = useState<{ k: string; label: string; metric: DrillMetric } | null>(null)
   const funnel = [['לידים', tot.leads], ['טופלו', tot.handled], ['פגישות', tot.meetings], ['מכירות', tot.won]] as [string, number][]
 
   return (
     <div className="space-y-4 p-4 sm:p-6">
+      {drill && !ex && <Drill dim={rep.dim} k={drill.k} label={drill.label} metric={drill.metric} from={from} to={to} reps={range.reps} onClose={() => setDrill(null)} />}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="page-title">דוחות</h1>
         {!ex && <Btn onClick={() => downloadCsv(`${rep.name}-${range.from}_${range.to}.csv`, [[rep.name, ...cols.map((c) => c[0])], ...rows.map((r) => [label(r), ...cols.map((c) => c[1](r))])])}><Download size={15} />ייצוא ל-Excel</Btn>}
@@ -302,7 +305,7 @@ export default function Reports() {
               <table className="tbl">
                 <thead><tr><th>{rep.name}</th>{cols.map((c) => <th key={c[0]}>{c[0]}</th>)}</tr></thead>
                 <tbody>
-                  {rows.map((r) => <tr key={r.key}><td className="font-medium !text-ink">{label(r)}</td>{cols.map((c) => <td key={c[0]}>{c[1](r)}</td>)}</tr>)}
+                  {rows.map((r) => <tr key={r.key}><td className="font-medium !text-ink">{label(r)}</td>{cols.map((c) => <td key={c[0]}>{dm[c[0]] ? <Num v={c[1](r)} onClick={() => setDrill({ k: r.key, label: label(r), metric: dm[c[0]] })} /> : c[1](r)}</td>)}</tr>)}
                   <tr className="font-semibold"><td className="!text-ink">סה"כ</td><td>{tot.leads}</td><td>{tot.handled}</td><td>{tot.unhandled}</td><td>{pct(tot.leads - tot.unhandled, tot.leads)}</td>
                     <td>{tot.meetings}</td><td>{pct(tot.meetings, tot.leads)}</td><td>{tot.won}</td><td>{pct(tot.won, tot.meetings)}</td><td>{eur(tot.won_value) || '—'}</td><td />
                     {rep.cost && <><td>₪{tot.cost.toLocaleString()}</td><td>{tot.leads ? '₪' + Math.round(tot.cost / tot.leads).toLocaleString() : '—'}</td><td>{tot.meetings ? '₪' + Math.round(tot.cost / tot.meetings).toLocaleString() : '—'}</td></>}

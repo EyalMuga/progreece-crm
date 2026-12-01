@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Download, Search, X } from 'lucide-react'
 import { useApp } from '../lib/store'
-import type { Activity, Opportunity } from '../lib/types'
-import { downloadCsv, fmtDate, fmtDateTime } from '../lib/util'
+import type { Activity, LeadRow, Opportunity } from '../lib/types'
+import { downloadCsv, fmtDate, fmtDateTime, leadStatusLabel } from '../lib/util'
 import { money } from './charts'
 import { Btn, ContactLink, Empty } from './ui'
 
@@ -115,6 +115,35 @@ export function MeetingsDialog({ title, sub, meetings, onClose }: { title: strin
                 <td>{m.contact_id ? <ContactLink id={m.contact_id} onOpen={openContact} className="font-semibold text-ink">{m.contact_name || 'ללא שם'}</ContactLink> : m.contact_name}</td>
                 <td className="num">{m.contact_phone}</td><td className="num">{fmtDateTime(m.start_at)}</td><td>{userName(m.owner_id)}</td><td>{st[m.status] ?? m.status}</td>
                 <td className="!whitespace-normal !text-right">{m.subject ?? m.body}</td></tr>
+            ))}</tbody>
+          </table>
+        )}
+      </div>
+    </Shell>
+  )
+}
+
+/** חלון פנימי עם רשימת לידים: מי הם, מאיפה הגיעו, מי מטפל ומה הסטטוס */
+export function LeadsDialog({ title, sub, leads, onClose }: { title: string; sub?: string; leads: LeadRow[]; onClose: () => void }) {
+  const { userName, openContact, lookups } = useApp()
+  const [q, setQ] = useState('')
+  const s = q.trim().toLowerCase()
+  const media = (l: LeadRow) => lookups.media.find((m) => m.id === l.media_id)?.name ?? ''
+  const cst = (l: LeadRow) => lookups.statuses.find((x) => x.id === l.contact_status_id)?.name ?? ''
+  const rows = leads.filter((l) => !s || [l.contact_name, l.contact_phone, media(l), userName(l.rep_id), l.campaign].some((x) => (x ?? '').toLowerCase().includes(s)))
+  return (
+    <Shell title={title} sub={sub ?? `${rows.length} לידים`} onClose={onClose} tools={<>
+      <label className="relative"><Search size={14} className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400" /><input className="field !w-48 !py-1.5 !pr-8 text-xs" placeholder="חיפוש" value={q} onChange={(e) => setQ(e.target.value)} /></label>
+      <Btn size="sm" onClick={() => downloadCsv(`${title}.csv`, [['שם המתעניין', 'טלפון', 'תאריך ליד', 'מקור הגעה', 'קמפיין', 'נציג', 'סטטוס מתעניין', 'סטטוס ליד', 'סיבת לא רלוונטי'], ...rows.map((l) => [l.contact_name, l.contact_phone ?? '', fmtDateTime(l.created_at), media(l), l.campaign ?? l.utm_campaign ?? '', userName(l.rep_id), cst(l), leadStatusLabel[l.status], l.custom?.not_relevant_reason ?? ''])])}><Download size={14} />Excel</Btn></>}>
+      <div className="min-h-0 flex-1 overflow-auto">
+        {rows.length === 0 ? <Empty title="אין לידים להצגה" /> : (
+          <table className="tbl tbl-center w-full text-[13px]">
+            <thead className="sticky top-0"><tr>{['#', 'שם המתעניין', 'טלפון', 'תאריך ליד', 'מקור הגעה', 'קמפיין', 'נציג', 'סטטוס מתעניין', 'סטטוס ליד'].map((h) => <th key={h}>{h}</th>)}</tr></thead>
+            <tbody>{rows.map((l, i) => (
+              <tr key={l.id} className="cursor-pointer" onClick={() => openContact(l.contact_id)}><td className="!text-slate-400">{i + 1}</td>
+                <td><ContactLink id={l.contact_id} onOpen={openContact} className="font-semibold text-ink">{l.contact_name || 'ללא שם'}</ContactLink>{l.is_returning && <span className="mr-1 text-[11px] text-violet">חוזר</span>}</td>
+                <td className="num">{l.contact_phone}</td><td className="num">{fmtDateTime(l.created_at)}</td><td>{media(l)}</td><td className="max-w-40 truncate">{l.campaign ?? l.utm_campaign}</td><td>{userName(l.rep_id)}</td><td>{cst(l)}</td>
+                <td>{leadStatusLabel[l.status]}{l.status === 'not_relevant' && l.custom?.not_relevant_reason ? `: ${l.custom.not_relevant_reason}` : ''}</td></tr>
             ))}</tbody>
           </table>
         )}
