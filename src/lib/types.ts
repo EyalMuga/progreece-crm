@@ -16,10 +16,12 @@ export interface User {
   role: Role; team?: string | null; color: string; is_active: boolean
   /** אם לא ריק: המשתמש רואה רק לידים ומתעניינים של הפרויקטים האלה */
   project_scope?: string[]
+  /** שפת הממשק של המשתמש */
+  lang?: 'he' | 'en'
 }
-export interface ContactStatus { id: string; name: string; color: string; sort_order: number; is_default: boolean; is_active: boolean }
-export interface PipelineStage { id: string; name: string; color: string; sort_order: number; kind: 'open' | 'won' | 'lost'; is_active: boolean }
-export interface MediaSource { id: string; name: string; channel?: string | null; monthly_cost?: number | null; is_active: boolean }
+export interface ContactStatus { id: string; name: string; /** שם באנגלית, והשם המקורי כשהתצוגה באנגלית */ name_en?: string | null; name_he?: string; color: string; sort_order: number; is_default: boolean; is_active: boolean }
+export interface PipelineStage { id: string; name: string; /** שם באנגלית, והשם המקורי כשהתצוגה באנגלית */ name_en?: string | null; name_he?: string; color: string; sort_order: number; kind: 'open' | 'won' | 'lost'; is_active: boolean }
+export interface MediaSource { id: string; name: string; /** שם באנגלית, והשם המקורי כשהתצוגה באנגלית */ name_en?: string | null; name_he?: string; channel?: string | null; monthly_cost?: number | null; is_active: boolean }
 export type ProjectLeadMode = 'account' | 'fixed' | 'rotation' | 'pool'
 export interface Project {
   id: string; name: string; city?: string | null; status: string
@@ -241,7 +243,7 @@ export interface Api {
   deleteSetting(table: SettingsTable, id: string): Promise<void>
   /** ניהול משתמשים בידי אדמין: הוספה עם סיסמה, החלפת סיסמה, חסימה */
   adminUsers(action: 'create' | 'set_password' | 'set_active', body: Record<string, unknown>): Promise<{ ok: boolean; id?: string }>
-  updateUser(id: string, patch: Partial<Pick<User, 'full_name' | 'phone' | 'role' | 'team' | 'color' | 'is_active' | 'project_scope'>>): Promise<void>
+  updateUser(id: string, patch: Partial<Pick<User, 'full_name' | 'phone' | 'role' | 'team' | 'color' | 'is_active' | 'project_scope' | 'lang'>>): Promise<void>
   updateAccount(patch: Partial<Pick<Account, 'name' | 'timezone' | 'auto_assign' | 'settings' | 'currency' | 'logo_url' | 'default_country_code'>>): Promise<void>
   /** לידים לפי יום ומקור הגעה, לגרף בדף הבית */
   leadsByDay(from: string, to: string, projectId?: string): Promise<{ day: string; media_id: string | null; leads: number }[]>

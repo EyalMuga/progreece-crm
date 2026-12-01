@@ -1,3 +1,4 @@
+import { tx } from '../lib/i18n'
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from '../lib/api'
@@ -8,7 +9,7 @@ import { Badge, Btn, Empty, ErrorNote, Spinner } from '../components/ui'
 import { Avatar, eur, hue } from '../components/charts'
 
 const net = (o: Opportunity) => (o.price ?? 0) - (o.discount ?? 0)
-const statusLabel: Record<Opportunity['status'], [string, string]> = { open: ['פתוחה', '#29abe2'], won: ['מכירה', '#8cc63f'], lost: ['הפסד', '#94a3b8'], cancelled: ['בוטלה', '#94a3b8'] }
+const statusLabel: Record<Opportunity['status'], [string, string]> = { open: [tx('פתוחה'), '#29abe2'], won: [tx('מכירה'), '#8cc63f'], lost: [tx('הפסד'), '#94a3b8'], cancelled: [tx('בוטלה'), '#94a3b8'] }
 
 export default function Pipeline() {
   const { lookups, userName, openOpportunity, openContact, isManager, user } = useApp()
@@ -33,16 +34,16 @@ export default function Pipeline() {
   return (
     <div className="flex h-full flex-col p-4 sm:p-6">
       <div className="mb-4 flex flex-wrap items-center gap-3">
-        <h1 className="page-title ml-2">הזדמנויות מכירה</h1>
-        <span className="text-sm text-slate-600">{open.length} פתוחות · {eur(open.reduce((s, o) => s + net(o), 0)) || '€0'}</span>
-        <div className="mr-auto flex flex-wrap items-center gap-2">
-          {isManager && <select aria-label="איש מכירות" className="field !w-auto !py-1.5 text-xs" value={owner} onChange={(e) => setOwner(e.target.value)}><option value="">כל הנציגים</option>{lookups.users.map((u) => <option key={u.id} value={u.id}>{u.full_name}</option>)}</select>}
-          <div className="seg"><button data-on={view === 'board'} onClick={() => setView('board')}>לוח</button><button data-on={view === 'table'} onClick={() => setView('table')}>דוח</button></div>
-          <Btn variant="primary" onClick={() => openOpportunity({})}>הזדמנות חדשה</Btn>
+        <h1 className="page-title me-2">{tx('הזדמנויות מכירה')}</h1>
+        <span className="text-sm text-slate-600">{open.length} {tx('פתוחות ·')} {eur(open.reduce((s, o) => s + net(o), 0)) || '€0'}</span>
+        <div className="ms-auto flex flex-wrap items-center gap-2">
+          {isManager && <select aria-label={tx('איש מכירות')} className="field !w-auto !py-1.5 text-xs" value={owner} onChange={(e) => setOwner(e.target.value)}><option value="">{tx('כל הנציגים')}</option>{lookups.users.map((u) => <option key={u.id} value={u.id}>{u.full_name}</option>)}</select>}
+          <div className="seg"><button data-on={view === 'board'} onClick={() => setView('board')}>{tx('לוח')}</button><button data-on={view === 'table'} onClick={() => setView('table')}>{tx('דוח')}</button></div>
+          <Btn variant="primary" onClick={() => openOpportunity({})}>{tx('הזדמנות חדשה')}</Btn>
         </div>
       </div>
       {(q.error ?? move.error) != null && <ErrorNote error={q.error ?? move.error} />}
-      {q.isLoading ? <Spinner /> : rows.length === 0 ? <div className="card"><Empty title="אין הזדמנויות מכירה עדיין" hint="הזדמנות נפתחת מכרטיס מתעניין או מכאן." action={<Btn size="sm" onClick={() => openOpportunity({})}>הזדמנות חדשה</Btn>} /></div>
+      {q.isLoading ? <Spinner /> : rows.length === 0 ? <div className="card"><Empty title={tx('אין הזדמנויות מכירה עדיין')} hint={tx('הזדמנות נפתחת מכרטיס מתעניין או מכאן.')} action={<Btn size="sm" onClick={() => openOpportunity({})}>{tx('הזדמנות חדשה')}</Btn>} /></div>
         : view === 'board' ? (
           <div className="flex min-h-0 flex-1 gap-3 overflow-x-auto pb-2">
             {stages.map((s) => {
@@ -54,7 +55,7 @@ export default function Pipeline() {
                   <header className="flex items-center gap-2 px-3 pb-2 pt-3">
                     <span className="h-2.5 w-2.5 rounded-full" style={{ background: s.color }} />
                     <h2 className="text-sm font-semibold text-ink">{s.name}</h2>
-                    <span className="mr-auto text-xs text-slate-500">{list.length} · {eur(list.reduce((t, o) => t + net(o), 0)) || '€0'}</span>
+                    <span className="ms-auto text-xs text-slate-500">{list.length} · {eur(list.reduce((t, o) => t + net(o), 0)) || '€0'}</span>
                   </header>
                   <div className="min-h-16 flex-1 space-y-2 overflow-y-auto px-2 pb-2">
                     {list.map((o) => (
@@ -64,9 +65,9 @@ export default function Pipeline() {
                           <Avatar name={o.contact_name ?? ''} color={hue(o.contact_name ?? '')} size={26} />
                           <button className="min-w-0 truncate text-sm font-medium text-ink hover:text-brand" onClick={(e) => { e.stopPropagation(); openContact(o.contact_id) }}>{o.contact_name}</button>
                         </div>
-                        <div className="mt-2 truncate text-xs text-slate-500">{[o.project_name, o.unit_number && `דירה ${o.unit_number}`].filter(Boolean).join(' · ') || 'ללא יחידה'}</div>
+                        <div className="mt-2 truncate text-xs text-slate-500">{[o.project_name, o.unit_number && tx('דירה {0}', o.unit_number)].filter(Boolean).join(' · ') || tx('ללא יחידה')}</div>
                         <div className="mt-2 flex items-center justify-between"><span className="text-sm font-bold text-ink">{eur(net(o))}</span><span className="text-[11px] text-slate-400">{userName(o.owner_id)}</span></div>
-                        {stale(o) && <div className="mt-2 rounded bg-[#fde6f0] px-1.5 py-0.5 text-[11px] text-alert">מוזנחת · עודכנה {timeAgo(o.updated_at)}</div>}
+                        {stale(o) && <div className="mt-2 rounded bg-[#fde6f0] px-1.5 py-0.5 text-[11px] text-alert">{tx('מוזנחת · עודכנה')} {timeAgo(o.updated_at)}</div>}
                       </article>
                     ))}
                   </div>
@@ -76,7 +77,7 @@ export default function Pipeline() {
           </div>
         ) : (
           <div className="card overflow-x-auto">
-            <table className="tbl"><thead><tr>{['מתעניין', 'פרויקט', 'יחידה', 'תחנה', 'סטטוס', 'מחיר', 'הנחה', 'מחיר סופי', 'צפי סגירה', 'תאריך סגירה', 'איש מכירות', 'סיבת הפסד'].map((h) => <th key={h}>{h}</th>)}</tr></thead>
+            <table className="tbl"><thead><tr>{[tx('מתעניין'), tx('פרויקט'), tx('יחידה'), tx('תחנה'), tx('סטטוס'), tx('מחיר'), tx('הנחה'), tx('מחיר סופי'), tx('צפי סגירה'), tx('תאריך סגירה'), tx('איש מכירות'), tx('סיבת הפסד')].map((h) => <th key={h}>{h}</th>)}</tr></thead>
               <tbody>{rows.map((o) => {
                 const st = lookups.stages.find((s) => s.id === o.stage_id)
                 return (
@@ -90,7 +91,7 @@ export default function Pipeline() {
               })}</tbody></table>
           </div>
         )}
-      {!isManager && <p className="mt-3 text-xs text-slate-500">מוצגות ההזדמנויות של המתעניינים שבטיפולך ({user.full_name}).</p>}
+      {!isManager && <p className="mt-3 text-xs text-slate-500">{tx('מוצגות ההזדמנויות של המתעניינים שבטיפולך (')}{user.full_name}).</p>}
     </div>
   )
 }

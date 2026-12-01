@@ -1,3 +1,4 @@
+import { lang, setLang } from './lib/i18n'
 import { useEffect, useMemo, useState } from 'react'
 import { Navigate, Route, Routes, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
@@ -35,6 +36,8 @@ export default function App() {
   if (s.state !== 'ready') return <Login session={s} />
   setDefaultCurrency(s.account.currency)
   setNextStepRule(s.account.settings?.require_next_step?.on === true)
+  // השפה שנשמרה למשתמש קובעת, גם במכשיר חדש. ההחלפה מרעננת את הדף פעם אחת
+  if (s.user.lang && s.user.lang !== lang && setLang(s.user.lang)) return <div className="pt-24"><Spinner /></div>
   return <Shell user={s.user} account={s.account} />
 }
 

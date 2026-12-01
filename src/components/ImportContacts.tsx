@@ -1,3 +1,4 @@
+import { tx, LOCALE } from '../lib/i18n'
 import { useMemo, useState } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { api } from '../lib/api'
@@ -8,19 +9,19 @@ type FieldKey = 'name' | 'first_name' | 'last_name' | 'phone' | 'phone2' | 'emai
 
 /** שדות היעד, עם מילים שמזהות את העמודה בקובץ */
 const fields: { key: FieldKey; label: string; match: RegExp }[] = [
-  { key: 'name', label: 'שם מלא', match: /^(שם|שם מלא|שם הלקוח|שם לקוח|name|full ?name|לקוח|מתעניין)$/i },
-  { key: 'first_name', label: 'שם פרטי', match: /(פרטי|first)/i },
-  { key: 'last_name', label: 'שם משפחה', match: /(משפחה|last|surname)/i },
-  { key: 'phone', label: 'טלפון', match: /^(טלפון|נייד|טלפון נייד|סלולרי|פלאפון|phone|mobile|cell|tel|טל)/i },
-  { key: 'phone2', label: 'טלפון נוסף', match: /(טלפון ?(2|נוסף|בית|עבודה)|phone ?2)/i },
-  { key: 'email', label: 'מייל', match: /(מייל|דוא"?ל|e-?mail)/i },
-  { key: 'city', label: 'עיר', match: /(עיר|יישוב|ישוב|city)/i },
-  { key: 'notes', label: 'הערות', match: /(הערה|הערות|notes?|comments?|תיאור)/i },
-  { key: 'status', label: 'סטטוס', match: /(סטטוס|status)/i },
-  { key: 'owner', label: 'איש מכירות (שם או מייל)', match: /(איש מכירות|נציג|בטיפול|סוכן|owner|rep|agent)/i },
-  { key: 'media', label: 'מקור הגעה', match: /(מקור|מדיה|source|media)/i },
-  { key: 'project', label: 'פרויקט', match: /(פרויקט|פרוייקט|project)/i },
-  { key: 'date', label: 'תאריך רישום', match: /(תאריך|נוצר|created|date)/i },
+  { key: 'name', label: tx('שם מלא'), match: /^(שם|שם מלא|שם הלקוח|שם לקוח|name|full ?name|לקוח|מתעניין)$/i },
+  { key: 'first_name', label: tx('שם פרטי'), match: /(פרטי|first)/i },
+  { key: 'last_name', label: tx('שם משפחה'), match: /(משפחה|last|surname)/i },
+  { key: 'phone', label: tx('טלפון'), match: /^(טלפון|נייד|טלפון נייד|סלולרי|פלאפון|phone|mobile|cell|tel|טל)/i },
+  { key: 'phone2', label: tx('טלפון נוסף'), match: /(טלפון ?(2|נוסף|בית|עבודה)|phone ?2)/i },
+  { key: 'email', label: tx('מייל'), match: /(מייל|דוא"?ל|e-?mail)/i },
+  { key: 'city', label: tx('עיר'), match: /(עיר|יישוב|ישוב|city)/i },
+  { key: 'notes', label: tx('הערות'), match: /(הערה|הערות|notes?|comments?|תיאור)/i },
+  { key: 'status', label: tx('סטטוס'), match: /(סטטוס|status)/i },
+  { key: 'owner', label: tx('איש מכירות (שם או מייל)'), match: /(איש מכירות|נציג|בטיפול|סוכן|owner|rep|agent)/i },
+  { key: 'media', label: tx('מקור הגעה'), match: /(מקור|מדיה|source|media)/i },
+  { key: 'project', label: tx('פרויקט'), match: /(פרויקט|פרוייקט|project)/i },
+  { key: 'date', label: tx('תאריך רישום'), match: /(תאריך|נוצר|created|date)/i },
 ]
 
 /** CSV פשוט: מרכאות, פסיק או נקודה-פסיק או טאב */
@@ -74,9 +75,9 @@ export default function ImportContacts({ onDone }: { onDone?: (created: number) 
       let data: Cell[][]
       if (/\.(csv|txt)$/i.test(file.name)) data = parseCsv(await file.text())
       else if (/\.xlsx$/i.test(file.name)) data = (await (await import('read-excel-file/browser')).readSheet(file)) as Cell[][]
-      else throw new Error('קובץ לא נתמך. מעלים קובץ ‎.xlsx או ‎.csv (קובץ ‎.xls ישן שומרים מחדש כ-xlsx).')
+      else throw new Error(tx('קובץ לא נתמך. מעלים קובץ ‎.xlsx או ‎.csv (קובץ ‎.xls ישן שומרים מחדש כ-xlsx).'))
       data = data.filter((r) => r.some((c) => c != null && String(c).trim() !== ''))
-      if (data.length < 2) throw new Error('בקובץ צריכה להיות שורת כותרות ולפחות שורה אחת של נתונים.')
+      if (data.length < 2) throw new Error(tx('בקובץ צריכה להיות שורת כותרות ולפחות שורה אחת של נתונים.'))
       const used = new Set<FieldKey>()
       const m: Record<number, FieldKey | ''> = {}
       data[0].forEach((h, i) => {
@@ -120,33 +121,33 @@ export default function ImportContacts({ onDone }: { onDone?: (created: number) 
 
   return (
     <div className="space-y-3 text-[13px] text-slate-700">
-      <p className="text-xs text-slate-500">קובץ אקסל (xlsx) או CSV עם שורת כותרות. חובה טלפון או מייל בכל שורה. מתעניין שכבר קיים לפי טלפון או מייל לא נכפל. סטטוס, איש מכירות ופרויקט מזוהים לפי השם שלהם במערכת; מקור הגעה חדש נוצר אוטומטית.</p>
+      <p className="text-xs text-slate-500">{tx('קובץ אקסל (xlsx) או CSV עם שורת כותרות. חובה טלפון או מייל בכל שורה. מתעניין שכבר קיים לפי טלפון או מייל לא נכפל. סטטוס, איש מכירות ופרויקט מזוהים לפי השם שלהם במערכת; מקור הגעה חדש נוצר אוטומטית.')}</p>
       <label className="flex cursor-pointer items-center justify-center rounded-xl border-2 border-dashed border-[#d7dbe3] bg-white px-4 py-6 text-sm text-slate-600 hover:border-brand">
         <input type="file" accept=".xlsx,.csv,.txt" className="sr-only" onChange={(e) => { void pick(e.target.files?.[0]); e.target.value = '' }} />
-        {rows ? `${fileName} · ${body.length.toLocaleString('en-US')} שורות. לחיצה מחליפה קובץ.` : 'בחירת קובץ מהמחשב'}
+        {rows ? tx('{0} · {1} שורות. לחיצה מחליפה קובץ.', fileName, body.length.toLocaleString('en-US')) : tx('בחירת קובץ מהמחשב')}
       </label>
       {error != null && <ErrorNote error={error} />}
       {rows && (
         <>
           <div className="overflow-x-auto rounded-lg border border-line">
             <table className="w-full text-xs">
-              <thead><tr className="bg-sand text-right">{rows[0].map((h, i) => (
+              <thead><tr className="bg-sand text-start">{rows[0].map((h, i) => (
                 <th key={i} className="min-w-[130px] p-2 align-top font-medium">
-                  <div className="mb-1 truncate text-slate-500">{String(h ?? '') || `עמודה ${i + 1}`}</div>
-                  <select aria-label={`שדה לעמודה ${String(h ?? i + 1)}`} className="field !py-1 text-xs" value={map[i] ?? ''} onChange={(e) => setMap({ ...map, [i]: e.target.value as FieldKey | '' })}>
-                    <option value="">לא לייבא</option>
+                  <div className="mb-1 truncate text-slate-500">{String(h ?? '') || tx('עמודה {0}', i + 1)}</div>
+                  <select aria-label={tx('שדה לעמודה {0}', String(h ?? i + 1))} className="field !py-1 text-xs" value={map[i] ?? ''} onChange={(e) => setMap({ ...map, [i]: e.target.value as FieldKey | '' })}>
+                    <option value="">{tx('לא לייבא')}</option>
                     {fields.map((f) => <option key={f.key} value={f.key} disabled={mapped.includes(f.key) && map[i] !== f.key}>{f.label}</option>)}
                   </select>
                 </th>))}</tr></thead>
-              <tbody>{body.slice(0, 4).map((r, ri) => <tr key={ri} className="border-t border-line">{rows[0].map((_, i) => <td key={i} className="max-w-[180px] truncate p-2">{r[i] instanceof Date ? (r[i] as Date).toLocaleDateString('he-IL') : String(r[i] ?? '')}</td>)}</tr>)}</tbody>
+              <tbody>{body.slice(0, 4).map((r, ri) => <tr key={ri} className="border-t border-line">{rows[0].map((_, i) => <td key={i} className="max-w-[180px] truncate p-2">{r[i] instanceof Date ? (r[i] as Date).toLocaleDateString(LOCALE) : String(r[i] ?? '')}</td>)}</tr>)}</tbody>
             </table>
           </div>
-          {!hasContact && <p className="text-xs text-alert">צריך לשייך עמודה לטלפון או למייל.</p>}
-          {hasContact && !hasName && <p className="text-xs text-slate-500">לא שויכה עמודת שם. המתעניינים ייכנסו בלי שם.</p>}
-          <Btn variant="primary" disabled={!hasContact || progress != null} onClick={run}>{progress ? `מייבא… ${progress.done.toLocaleString('en-US')} מתוך ${progress.total.toLocaleString('en-US')}` : `ייבוא ${body.length.toLocaleString('en-US')} שורות`}</Btn>
+          {!hasContact && <p className="text-xs text-alert">{tx('צריך לשייך עמודה לטלפון או למייל.')}</p>}
+          {hasContact && !hasName && <p className="text-xs text-slate-500">{tx('לא שויכה עמודת שם. המתעניינים ייכנסו בלי שם.')}</p>}
+          <Btn variant="primary" disabled={!hasContact || progress != null} onClick={run}>{progress ? tx('מייבא… {0} מתוך {1}', progress.done.toLocaleString('en-US'), progress.total.toLocaleString('en-US')) : tx('ייבוא {0} שורות', body.length.toLocaleString('en-US'))}</Btn>
         </>
       )}
-      {result && <p className="rounded-lg bg-[#eff8e2] px-3 py-2 text-xs text-[#5f9a17]">נוספו {result.created.toLocaleString('en-US')} מתעניינים. {result.duplicates > 0 && `${result.duplicates.toLocaleString('en-US')} כבר היו במערכת ולא נכפלו. `}{result.skipped > 0 && `${result.skipped.toLocaleString('en-US')} שורות דולגו כי אין בהן טלפון או מייל.`}</p>}
+      {result && <p className="rounded-lg bg-[#eff8e2] px-3 py-2 text-xs text-[#5f9a17]">{tx('נוספו')} {result.created.toLocaleString('en-US')} {tx('מתעניינים.')} {result.duplicates > 0 && tx('{0} כבר היו במערכת ולא נכפלו. ', result.duplicates.toLocaleString('en-US'))}{result.skipped > 0 && tx('{0} שורות דולגו כי אין בהן טלפון או מייל.', result.skipped.toLocaleString('en-US'))}</p>}
     </div>
   )
 }

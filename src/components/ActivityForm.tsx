@@ -1,3 +1,4 @@
+import { tx, LOCALE } from '../lib/i18n'
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import { checkNextStep } from '../lib/nextStep'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -9,7 +10,7 @@ import { UserRound } from 'lucide-react'
 import { Btn, DeleteBtn, ErrorNote, Modal } from './ui'
 
 const kinds: ActivityKind[] = ['task', 'meeting', 'note', 'call', 'email', 'service', 'lead']
-const reminders: [string, string][] = [['', 'ללא תזכורת'], ['0', 'בזמן'], ['15', '15 דקות לפני'], ['30', '30 דקות לפני'], ['45', '45 דקות לפני'], ['60', 'שעה לפני']]
+const reminders: [string, string][] = [['', tx('ללא תזכורת')], ['0', tx('בזמן')], ['15', tx('15 דקות לפני')], ['30', tx('30 דקות לפני')], ['45', tx('45 דקות לפני')], ['60', tx('שעה לפני')]]
 
 export default function ActivityForm({ init, onClose }: { init: ActivityInit; onClose: () => void }) {
   const { user, lookups } = useApp()
@@ -95,74 +96,74 @@ export default function ActivityForm({ init, onClose }: { init: ActivityInit; on
     const mm = mins.includes(m) ? mins : [...mins, m].sort()
     return (
       <span className="inline-flex items-center gap-1" dir="ltr">
-        <select aria-label={which === 'start' ? 'שעת התחלה' : 'שעת סיום'} className="field !w-[4.2rem] !px-1.5" value={h} onChange={(e) => setPart(which, 'h', e.target.value)}>{hours.map((x) => <option key={x}>{x}</option>)}</select>
+        <select aria-label={which === 'start' ? tx('שעת התחלה') : tx('שעת סיום')} className="field !w-[4.2rem] !px-1.5" value={h} onChange={(e) => setPart(which, 'h', e.target.value)}>{hours.map((x) => <option key={x}>{x}</option>)}</select>
         <b className="text-brand">:</b>
-        <select aria-label={which === 'start' ? 'דקות התחלה' : 'דקות סיום'} className="field !w-[4.2rem] !px-1.5" value={m} onChange={(e) => setPart(which, 'm', e.target.value)}>{mm.map((x) => <option key={x}>{x}</option>)}</select>
+        <select aria-label={which === 'start' ? tx('דקות התחלה') : tx('דקות סיום')} className="field !w-[4.2rem] !px-1.5" value={m} onChange={(e) => setPart(which, 'm', e.target.value)}>{mm.map((x) => <option key={x}>{x}</option>)}</select>
       </span>
     )
   }
 
   return (
-    <Modal title={a ? `עריכת ${kindLabel[kind]}` : `הוספת ${kindLabel[kind]}`} onClose={onClose}
-      footer={<>{a && <DeleteBtn className="ml-auto" busy={del.isPending} onDelete={() => del.mutate()} />}{added > 0 && <span className="ml-auto text-xs text-[#5f9a17]">נשמרו {added}</span>}<Btn onClick={onClose}>ביטול</Btn>{!a && <Btn variant="primary" className="!px-6" disabled={save.isPending} onClick={() => save.mutate(true)}>שמור והוסף</Btn>}<Btn variant="confirm" className="!px-10" disabled={save.isPending} onClick={() => save.mutate(false)}>{save.isPending ? 'שומר…' : 'אישור'}</Btn></>}>
+    <Modal title={a ? tx('עריכת {0}', kindLabel[kind]) : tx('הוספת {0}', kindLabel[kind])} onClose={onClose}
+      footer={<>{a && <DeleteBtn className="me-auto" busy={del.isPending} onDelete={() => del.mutate()} />}{added > 0 && <span className="me-auto text-xs text-[#5f9a17]">{tx('נשמרו')} {added}</span>}<Btn onClick={onClose}>{tx('ביטול')}</Btn>{!a && <Btn variant="primary" className="!px-6" disabled={save.isPending} onClick={() => save.mutate(true)}>{tx('שמור והוסף')}</Btn>}<Btn variant="confirm" className="!px-10" disabled={save.isPending} onClick={() => save.mutate(false)}>{save.isPending ? tx('שומר…') : tx('אישור')}</Btn></>}>
       <form onSubmit={submit} className="space-y-3">
-        <Row label="יעוד">
+        <Row label={tx('יעוד')}>
           <select className="field" value={target} onChange={(e) => { setTarget(e.target.value as 'contact' | 'general'); if (e.target.value === 'general') { setContactId(null); setContactName('') } }}>
-            <option value="contact">למתעניין</option><option value="general">כללי (ללא מתעניין)</option>
+            <option value="contact">{tx('למתעניין')}</option><option value="general">{tx('כללי (ללא מתעניין)')}</option>
           </select>
         </Row>
-        {target === 'contact' && <Row label="שם"><ContactPicker id={contactId} name={contactName} onPick={(id, name) => { setContactId(id); setContactName(name) }} /></Row>}
+        {target === 'contact' && <Row label={tx('שם')}><ContactPicker id={contactId} name={contactName} onPick={(id, name) => { setContactId(id); setContactName(name) }} /></Row>}
         <div className="flex items-center gap-3">
-          <span className="w-24 shrink-0 text-[0.97rem] text-[#3a454e]">סוג:</span>
+          <span className="w-24 shrink-0 text-[0.97rem] text-[#3a454e]">{tx('סוג:')}</span>
           <select className="field !w-auto min-w-40 flex-1 sm:flex-none" value={kind} onChange={(e) => setKind(e.target.value as ActivityKind)}>{kinds.map((k) => <option key={k} value={k}>{kindLabel[k]}</option>)}</select>
-          <label className="mr-auto flex cursor-pointer items-center gap-2 text-[0.97rem] text-slate-500">חסוי:
+          <label className="ms-auto flex cursor-pointer items-center gap-2 text-[0.97rem] text-slate-500">{tx('חסוי:')}
             <input type="checkbox" className="peer sr-only" checked={isPrivate} onChange={(e) => setPrivate(e.target.checked)} />
-            <span className="relative h-[18px] w-9 rounded-full bg-[#9aa5ae] transition-colors after:absolute after:right-0.5 after:top-0.5 after:h-[14px] after:w-[14px] after:rounded-full after:bg-white after:transition-transform peer-checked:bg-brand peer-checked:after:-translate-x-[18px] peer-focus-visible:ring-2 peer-focus-visible:ring-brand/40" />
+            <span className="relative h-[18px] w-9 rounded-full bg-[#9aa5ae] transition-colors after:absolute after:start-0.5 after:top-0.5 after:h-[14px] after:w-[14px] after:rounded-full after:bg-white after:transition-transform peer-checked:bg-brand rtl:peer-checked:after:-translate-x-[18px] ltr:peer-checked:after:translate-x-[18px] peer-focus-visible:ring-2 peer-focus-visible:ring-brand/40" />
           </label>
         </div>
         {timed && <>
           <div className="border-t border-line pt-3">
-            <span className="mb-1 block text-[0.97rem] text-[#3a454e]">תאריך:</span>
+            <span className="mb-1 block text-[0.97rem] text-[#3a454e]">{tx('תאריך:')}</span>
             <input type="date" className="field" value={date} onChange={(e) => e.target.value && setPart('start', 'd', e.target.value)} required />
           </div>
           <div className="flex flex-wrap items-end gap-x-3 gap-y-2">
-            <div><span className="mb-1 block text-[0.97rem] text-[#3a454e]">שעת התחלה</span>{timeSel('start')}</div>
+            <div><span className="mb-1 block text-[0.97rem] text-[#3a454e]">{tx('שעת התחלה')}</span>{timeSel('start')}</div>
             <span className="pb-2 text-slate-400">–</span>
-            <div><span className="mb-1 block text-[0.97rem] text-[#3a454e]">שעת סיום</span>{timeSel('end')}</div>
+            <div><span className="mb-1 block text-[0.97rem] text-[#3a454e]">{tx('שעת סיום')}</span>{timeSel('end')}</div>
           </div>
-          <Row label="התראה"><select className="field !w-auto min-w-44" value={reminder} onChange={(e) => setReminder(e.target.value)}>{reminders.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></Row>
+          <Row label={tx('התראה')}><select className="field !w-auto min-w-44" value={reminder} onChange={(e) => setReminder(e.target.value)}>{reminders.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></Row>
           <div>
-            <button type="button" className="text-xs text-[#3a454e] hover:text-brand" onClick={() => setAvail(!avail)}><span className="text-brand">{avail ? '▾' : '◂'}</span> בדוק זמינות נציגים</button>
+            <button type="button" className="text-xs text-[#3a454e] hover:text-brand" onClick={() => setAvail(!avail)}><span className="text-brand">{avail ? '▾' : '◂'}</span> {tx('בדוק זמינות נציגים')}</button>
             {avail && (
               <div className="mt-1.5 rounded-[3px] border border-line bg-white px-3 py-2 text-xs">
-                {busy.isLoading ? 'בודק…' : clashes.length === 0 ? <span className="text-[#5f9a17]">כל המשתתפים פנויים בזמן שנבחר.</span> : (
-                  <ul className="space-y-1">{clashes.map((x) => <li key={x.id} className="text-alert">{lookups.users.find((u) => u.id === x.owner_id)?.full_name}: {x.subject ?? kindLabel[x.kind]} ({new Date(x.start_at!).toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit' })}{x.contact_name ? `, ${x.contact_name}` : ''})</li>)}</ul>
+                {busy.isLoading ? tx('בודק…') : clashes.length === 0 ? <span className="text-[#5f9a17]">{tx('כל המשתתפים פנויים בזמן שנבחר.')}</span> : (
+                  <ul className="space-y-1">{clashes.map((x) => <li key={x.id} className="text-alert">{lookups.users.find((u) => u.id === x.owner_id)?.full_name}: {x.subject ?? kindLabel[x.kind]} ({new Date(x.start_at!).toLocaleTimeString(LOCALE, { hour: '2-digit', minute: '2-digit' })}{x.contact_name ? `, ${x.contact_name}` : ''})</li>)}</ul>
                 )}
               </div>
             )}
           </div>
         </>}
         <div className="space-y-2.5 rounded-[3px] bg-[#e9ecef] p-3">
-          <input aria-label="נושא" className="field" placeholder="נושא:" value={subject} onChange={(e) => setSubject(e.target.value)} autoFocus={!!contactId} />
-          {kind === 'meeting' && <input aria-label="מיקום" className="field" placeholder="מיקום:" value={location} onChange={(e) => setLocation(e.target.value)} />}
-          <textarea aria-label={kind === 'note' ? 'תוכן ההערה' : 'הודעה'} className="field min-h-20" placeholder={kind === 'note' ? 'תוכן ההערה:' : 'הודעה:'} value={body} onChange={(e) => setBody(e.target.value)} required={kind === 'note'} />
+          <input aria-label={tx('נושא')} className="field" placeholder={tx('נושא:')} value={subject} onChange={(e) => setSubject(e.target.value)} autoFocus={!!contactId} />
+          {kind === 'meeting' && <input aria-label={tx('מיקום')} className="field" placeholder={tx('מיקום:')} value={location} onChange={(e) => setLocation(e.target.value)} />}
+          <textarea aria-label={kind === 'note' ? tx('תוכן ההערה') : tx('הודעה')} className="field min-h-20" placeholder={kind === 'note' ? tx('תוכן ההערה:') : tx('הודעה:')} value={body} onChange={(e) => setBody(e.target.value)} required={kind === 'note'} />
         </div>
-        <Row label="משתתף ראשי">
+        <Row label={tx('משתתף ראשי')}>
           <select className="field" value={ownerId ?? ''} onChange={(e) => setOwnerId(e.target.value)}>
             {lookups.users.filter((u) => u.is_active).map((u) => <option key={u.id} value={u.id}>{u.full_name}</option>)}
           </select>
         </Row>
-        {kind !== 'note' && <Row label="משתתפים נוספים" top>
+        {kind !== 'note' && <Row label={tx('משתתפים נוספים')} top>
           <div className="flex flex-wrap gap-x-4 gap-y-1.5 pt-1.5">
             {lookups.users.filter((u) => u.is_active && u.id !== ownerId).map((u) => (
               <label key={u.id} className="flex items-center gap-1.5 text-sm"><input type="checkbox" checked={participants.includes(u.id)} onChange={(e) => setParticipants(e.target.checked ? [...participants, u.id] : participants.filter((x) => x !== u.id))} />{u.full_name}</label>
             ))}
           </div>
         </Row>}
-        <Row label="מדיה"><select className="field" value={mediaId} onChange={(e) => setMediaId(e.target.value)}><option value="">ללא</option>{lookups.media.filter((m) => m.is_active).map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}</select></Row>
-        <Row label="עדיפות"><select className="field" value={priority} onChange={(e) => setPriority(e.target.value as typeof priority)}><option value="low">נמוכה</option><option value="normal">רגילה</option><option value="high">גבוהה</option></select></Row>
-        {a && <Row label="מצב"><select className="field" value={status} onChange={(e) => setStatus(e.target.value as typeof status)}><option value="open">פתוח</option><option value="done">בוצע</option><option value="cancelled">בוטל</option></select></Row>}
-        <Row label="קובץ"><input className="field" dir="ltr" placeholder="https://" value={fileUrl} onChange={(e) => setFileUrl(e.target.value)} /></Row>
+        <Row label={tx('מדיה')}><select className="field" value={mediaId} onChange={(e) => setMediaId(e.target.value)}><option value="">{tx('ללא')}</option>{lookups.media.filter((m) => m.is_active).map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}</select></Row>
+        <Row label={tx('עדיפות')}><select className="field" value={priority} onChange={(e) => setPriority(e.target.value as typeof priority)}><option value="low">{tx('נמוכה')}</option><option value="normal">{tx('רגילה')}</option><option value="high">{tx('גבוהה')}</option></select></Row>
+        {a && <Row label={tx('מצב')}><select className="field" value={status} onChange={(e) => setStatus(e.target.value as typeof status)}><option value="open">{tx('פתוח')}</option><option value="done">{tx('בוצע')}</option><option value="cancelled">{tx('בוטל')}</option></select></Row>}
+        <Row label={tx('קובץ')}><input className="field" dir="ltr" placeholder="https://" value={fileUrl} onChange={(e) => setFileUrl(e.target.value)} /></Row>
         {fields.map((f) => (
           <Row key={f.id} label={f.label}>
             {f.field_type === 'select'
@@ -170,7 +171,7 @@ export default function ActivityForm({ init, onClose }: { init: ActivityInit; on
               : <input className="field" type={f.field_type === 'number' ? 'number' : f.field_type === 'date' ? 'date' : 'text'} value={String(custom[f.key] ?? '')} onChange={(e) => setCustom({ ...custom, [f.key]: e.target.value })} />}
           </Row>
         ))}
-        {kind === 'meeting' && <label className="flex items-center gap-2 text-sm text-slate-700"><input type="checkbox" checked={!autoSms} onChange={(e) => setAutoSms(!e.target.checked)} />ללא SMS אוטומטי (יופעל עם חיבור ספק ה-SMS)</label>}
+        {kind === 'meeting' && <label className="flex items-center gap-2 text-sm text-slate-700"><input type="checkbox" checked={!autoSms} onChange={(e) => setAutoSms(!e.target.checked)} />{tx('ללא SMS אוטומטי (יופעל עם חיבור ספק ה-SMS)')}</label>}
         {(save.error ?? del.error) != null && <ErrorNote error={save.error ?? del.error} />}
         <button type="submit" hidden />
       </form>
@@ -193,17 +194,17 @@ function ContactPicker({ id, name, onPick }: { id: string | null; name: string; 
   useEffect(() => { const t = setTimeout(() => setDeb(q), 150); return () => clearTimeout(t) }, [q])
   const res = useQuery({ queryKey: ['contacts', 'search', deb], queryFn: () => api.searchContacts(deb), enabled: deb.trim().length >= 2 })
   if (id) return (
-    <div className="field flex items-center justify-between"><a href={contactHref(id)} target="_blank" rel="noreferrer" title="פתיחת כרטיס המתעניין" className="text-[#333c44] hover:text-brand hover:underline">{name || 'מתעניין'}</a>
-      <span className="flex items-center gap-2"><button type="button" className="text-xs text-slate-500 hover:underline" onClick={() => onPick(null, '')}>החלפה</button><a href={contactHref(id)} target="_blank" rel="noreferrer" aria-label="פתיחת כרטיס המתעניין" title="פתיחת כרטיס המתעניין" className="text-[#9aa5ae] hover:text-brand"><UserRound size={18} /></a></span></div>
+    <div className="field flex items-center justify-between"><a href={contactHref(id)} target="_blank" rel="noreferrer" title={tx('פתיחת כרטיס המתעניין')} className="text-[#333c44] hover:text-brand hover:underline">{name || tx('מתעניין')}</a>
+      <span className="flex items-center gap-2"><button type="button" className="text-xs text-slate-500 hover:underline" onClick={() => onPick(null, '')}>{tx('החלפה')}</button><a href={contactHref(id)} target="_blank" rel="noreferrer" aria-label={tx('פתיחת כרטיס המתעניין')} title={tx('פתיחת כרטיס המתעניין')} className="text-[#9aa5ae] hover:text-brand"><UserRound size={18} /></a></span></div>
   )
   return (
     <div className="relative">
-      <input className="field !pl-8" value={q} onChange={(e) => setQ(e.target.value)} placeholder="חיפוש לפי שם או טלפון" />
-      <UserRound size={18} className="pointer-events-none absolute left-2 top-1/2 -translate-y-1/2 text-[#9aa5ae]" />
+      <input className="field !pe-8" value={q} onChange={(e) => setQ(e.target.value)} placeholder={tx('חיפוש לפי שם או טלפון')} />
+      <UserRound size={18} className="pointer-events-none absolute end-2 top-1/2 -translate-y-1/2 text-[#9aa5ae]" />
       {deb.trim().length >= 2 && (res.data?.length ?? 0) > 0 && (
         <div className="absolute inset-x-0 top-full z-10 mt-1 max-h-48 overflow-y-auto rounded-[3px] border border-line bg-white shadow-pop">
           {res.data!.map((c) => (
-            <button type="button" key={c.id} onClick={() => { onPick(c.id, c.full_name); setQ('') }} className="flex w-full justify-between px-3 py-2 text-right text-sm hover:bg-brand-soft">
+            <button type="button" key={c.id} onClick={() => { onPick(c.id, c.full_name); setQ('') }} className="flex w-full justify-between px-3 py-2 text-start text-sm hover:bg-brand-soft">
               <span>{c.full_name}</span><span className="num text-xs text-slate-500">{c.phone}</span>
             </button>
           ))}

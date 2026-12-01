@@ -1,3 +1,4 @@
+import { tx, isEn } from './i18n'
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 import type { Api, ContactDoc, ContactScore, SegmentRow, LatestLead, Account, Activity, AuditEntry, Contact, ContactPerson, Invite, Lead, LeadQuery, LeadRow, Lookups, Opportunity, ReportRow, Session, Summary, User, Message, WaChat, WaStatus } from './types'
 
@@ -81,6 +82,8 @@ export function createSupabaseApi(url: string, anonKey: string): Api {
         live<Lookups['templates'][number]>('sms_templates', 'sort_order'),
         live<Lookups['customFields'][number]>('custom_field_defs', 'sort_order'),
       ])
+      // באנגלית מציגים את השם האנגלי של סטטוסים, תחנות ומקורות (אם הוגדר); השם המקורי נשמר ב-name_he לעריכה בהגדרות
+      if (isEn) for (const list of [statuses, stages, media]) for (const r of list) if (r.name_en?.trim()) { r.name_he = r.name; r.name = r.name_en.trim() }
       return { users, statuses, stages, media, projects, templates, customFields }
     },
 
@@ -252,11 +255,11 @@ export function createSupabaseApi(url: string, anonKey: string): Api {
     async deleteLeads(ids) { return check(await sb.rpc('delete_leads', { p_ids: ids })) as number },
     async deleteActivity(id) {
       const r = check(await sb.from('activities').update({ deleted_at: new Date().toISOString() }).eq('id', id).select('id')) as unknown[]
-      if (!r.length) throw new Error('אין הרשאה למחוק את הפעולה הזו. רק מי שיצר אותה, מי שאחראי עליה או מנהל.')
+      if (!r.length) throw new Error(tx('אין הרשאה למחוק את הפעולה הזו. רק מי שיצר אותה, מי שאחראי עליה או מנהל.'))
     },
     async deleteOpportunity(id) {
       const r = check(await sb.from('opportunities').update({ deleted_at: new Date().toISOString(), status: 'cancelled' }).eq('id', id).select('id')) as unknown[]
-      if (!r.length) throw new Error('אין הרשאה למחוק את ההזדמנות הזו.')
+      if (!r.length) throw new Error(tx('אין הרשאה למחוק את ההזדמנות הזו.'))
     },
     async contactDocs(contactId) {
       return check(await sb.from('documents').select('*').eq('contact_id', contactId).is('deleted_at', null).order('created_at', { ascending: false }).limit(200)) as ContactDoc[]

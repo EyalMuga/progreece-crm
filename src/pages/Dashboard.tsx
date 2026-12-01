@@ -1,3 +1,4 @@
+import { tx } from '../lib/i18n'
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
@@ -7,7 +8,7 @@ import RangeBar, { initialRange, rangeIso } from '../components/RangeBar'
 import { Bars, HBars, eur } from '../components/charts'
 import { ErrorNote, Spinner } from '../components/ui'
 
-const goalLabel: Record<string, string> = { leads: 'לידים', meetings: 'פגישות', won: 'מכירות', won_value: 'היקף מכירות' }
+const goalLabel: Record<string, string> = { leads: tx('לידים'), meetings: tx('פגישות'), won: tx('מכירות'), won_value: tx('היקף מכירות') }
 
 export default function Dashboard() {
   const [range, setRange] = useState(initialRange(new Date().getDate() < 5 ? '30' : 'month'))
@@ -41,32 +42,32 @@ export default function Dashboard() {
   return (
     <div className="space-y-5 p-4 sm:p-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
-        <h1 className="page-title">מרכז שליטה</h1>
+        <h1 className="page-title">{tx('מרכז שליטה')}</h1>
       </div>
       <RangeBar value={range} onChange={setRange} />
       {s.error != null && <ErrorNote error={s.error} />}
 
       <div className="grid grid-cols-2 gap-3 md:grid-cols-4 xl:grid-cols-7">
-        {kpi('לידים', d?.leads.toLocaleString(), d ? `${d.unhandled} לא טופלו` : undefined, undefined, '/leads')}
-        {kpi('הזדמנויות מכירה', d?.opps_created, 'נפתחו בתקופה', undefined, '/pipeline')}
-        {kpi('מכירות', d?.won, d ? eur(d.won_value) : undefined, 'ok')}
-        {kpi('הזדמנויות פתוחות', d?.opps_open, d ? eur(d.opps_open_value) : undefined, undefined, '/pipeline')}
-        {kpi('הזדמנויות מוזנחות', d?.opps_neglected, 'בלי עדכון 14 יום', d?.opps_neglected ? 'alert' : undefined, '/pipeline')}
-        {kpi('צפי מכירות', d ? eur(d.forecast_value) || '€0' : undefined, 'סגירה צפויה בתקופה')}
-        {kpi('עסקאות שבוטלו', d?.cancelled, 'הפסד או ביטול')}
+        {kpi(tx('לידים'), d?.leads.toLocaleString(), d ? tx('{0} לא טופלו', d.unhandled) : undefined, undefined, '/leads')}
+        {kpi(tx('הזדמנויות מכירה'), d?.opps_created, tx('נפתחו בתקופה'), undefined, '/pipeline')}
+        {kpi(tx('מכירות'), d?.won, d ? eur(d.won_value) : undefined, 'ok')}
+        {kpi(tx('הזדמנויות פתוחות'), d?.opps_open, d ? eur(d.opps_open_value) : undefined, undefined, '/pipeline')}
+        {kpi(tx('הזדמנויות מוזנחות'), d?.opps_neglected, tx('בלי עדכון 14 יום'), d?.opps_neglected ? 'alert' : undefined, '/pipeline')}
+        {kpi(tx('צפי מכירות'), d ? eur(d.forecast_value) || '€0' : undefined, tx('סגירה צפויה בתקופה'))}
+        {kpi(tx('עסקאות שבוטלו'), d?.cancelled, tx('הפסד או ביטול'))}
       </div>
 
       <div className="grid gap-4 lg:grid-cols-3">
         <section className="card p-5 lg:col-span-2">
           <div className="mb-4 flex items-baseline justify-between">
-            <h2 className="text-[1.05rem] font-normal text-[#2f3a43]">לידים לפי יום</h2>
-            <span className="text-xs text-slate-500">{d ? `${d.meetings} פגישות · ${d.new_contacts} מתעניינים חדשים · זמן תגובה ${d.avg_response_min == null ? '—' : d.avg_response_min < 60 ? `${Math.round(d.avg_response_min)} דק׳` : `${(d.avg_response_min / 60).toFixed(1)} שע׳`}` : ''}</span>
+            <h2 className="text-[1.05rem] font-normal text-[#2f3a43]">{tx('לידים לפי יום')}</h2>
+            <span className="text-xs text-slate-500">{d ? tx('{0} פגישות · {1} מתעניינים חדשים · זמן תגובה {2}', d.meetings, d.new_contacts, d.avg_response_min == null ? '—' : d.avg_response_min < 60 ? tx('{0} דק׳', Math.round(d.avg_response_min)) : tx('{0} שע׳', (d.avg_response_min / 60).toFixed(1))) : ''}</span>
           </div>
           {byDay.isLoading ? <Spinner /> : <Bars data={days} />}
         </section>
         <section className="card p-5">
-          <h2 className="mb-4 text-[1.05rem] font-normal text-[#2f3a43]">יעדי החודש</h2>
-          {monthGoals.length === 0 ? <p className="text-sm text-slate-500">לא הוגדרו יעדים לחודש הזה. <Link to="/settings" className="text-brand hover:underline">הגדרת יעדים</Link></p> : (
+          <h2 className="mb-4 text-[1.05rem] font-normal text-[#2f3a43]">{tx('יעדי החודש')}</h2>
+          {monthGoals.length === 0 ? <p className="text-sm text-slate-500">{tx('לא הוגדרו יעדים לחודש הזה.')} <Link to="/settings" className="text-brand hover:underline">{tx('הגדרת יעדים')}</Link></p> : (
             <ul className="space-y-4">
               {monthGoals.map((g) => {
                 const actual = !d ? 0 : g.metric === 'leads' ? d.leads : g.metric === 'meetings' ? d.meetings : g.metric === 'won' ? d.won : d.won_value
@@ -82,17 +83,17 @@ export default function Dashboard() {
           )}
         </section>
         <section className="card p-5">
-          <h2 className="mb-4 text-[1.05rem] font-normal text-[#2f3a43]">לידים לפי מדיה</h2>
-          {byMedia.isLoading ? <Spinner /> : <HBars rows={(byMedia.data ?? []).slice(0, 7).map((r) => ({ label: r.key, value: r.leads, hint: `${r.meetings} פגישות` }))} />}
+          <h2 className="mb-4 text-[1.05rem] font-normal text-[#2f3a43]">{tx('לידים לפי מדיה')}</h2>
+          {byMedia.isLoading ? <Spinner /> : <HBars rows={(byMedia.data ?? []).slice(0, 7).map((r) => ({ label: r.key, value: r.leads, hint: tx('{0} פגישות', r.meetings) }))} />}
         </section>
         <section className="card overflow-hidden lg:col-span-2">
-          <h2 className="px-5 pt-5 text-[1.05rem] font-normal text-[#2f3a43]">נציגים</h2>
+          <h2 className="px-5 pt-5 text-[1.05rem] font-normal text-[#2f3a43]">{tx('נציגים')}</h2>
           <div className="overflow-x-auto">
-            <table className="tbl mt-2"><thead><tr><th>נציג</th><th>לידים</th><th>טופלו</th><th>לא טופלו</th><th>פגישות</th><th>מכירות</th><th>זמן תגובה ממוצע</th></tr></thead>
+            <table className="tbl mt-2"><thead><tr><th>{tx('נציג')}</th><th>{tx('לידים')}</th><th>{tx('טופלו')}</th><th>{tx('לא טופלו')}</th><th>{tx('פגישות')}</th><th>{tx('מכירות')}</th><th>{tx('זמן תגובה ממוצע')}</th></tr></thead>
               <tbody>{(byRep.data ?? []).map((r) => (
                 <tr key={r.key}><td className="font-medium !text-ink">{r.key}</td><td>{r.leads}</td><td>{r.handled}</td>
                   <td className={r.unhandled ? '!font-semibold !text-alert' : ''}>{r.unhandled}</td><td>{r.meetings}</td><td>{r.won}</td>
-                  <td>{r.avg_response_min == null ? '—' : r.avg_response_min < 60 ? `${Math.round(r.avg_response_min)} דק׳` : `${(r.avg_response_min / 60).toFixed(1)} שע׳`}</td></tr>
+                  <td>{r.avg_response_min == null ? '—' : r.avg_response_min < 60 ? tx('{0} דק׳', Math.round(r.avg_response_min)) : tx('{0} שע׳', (r.avg_response_min / 60).toFixed(1))}</td></tr>
               ))}</tbody></table>
           </div>
         </section>

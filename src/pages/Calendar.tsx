@@ -1,3 +1,4 @@
+import { tx, LOCALE, txData } from '../lib/i18n'
 import { useMemo, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
@@ -11,9 +12,9 @@ import CalendarSync from '../components/CalendarSync'
 
 type View = 'log' | 'day' | 'week' | 'month' | 'agenda'
 const H0 = 7, H1 = 21, HOUR = 52
-const dayNames = ['ראשון', 'שני', 'שלישי', 'רביעי', 'חמישי', 'שישי', 'שבת']
-const monthFmt = new Intl.DateTimeFormat('he-IL', { month: 'long', year: 'numeric' })
-const shortFmt = new Intl.DateTimeFormat('he-IL', { day: 'numeric', month: 'numeric' })
+const dayNames = [tx('ראשון'), tx('שני'), tx('שלישי'), tx('רביעי'), tx('חמישי'), tx('שישי'), tx('שבת')]
+const monthFmt = new Intl.DateTimeFormat(LOCALE, { month: 'long', year: 'numeric' })
+const shortFmt = new Intl.DateTimeFormat(LOCALE, { day: 'numeric', month: 'numeric' })
 
 export default function Calendar() {
   const { lookups, user, isManager, openActivity } = useApp()
@@ -38,7 +39,7 @@ export default function Calendar() {
   const color = (a: Activity) => lookups.users.find((u) => u.id === a.owner_id)?.color ?? '#64748b'
   const step = (dir: number) => setCursor(view === 'month' ? new Date(cursor.getFullYear(), cursor.getMonth() + dir, 1) : addDays(cursor, dir * (view === 'day' ? 1 : view === 'week' ? 7 : 14)))
   const days = view === 'day' ? [cursor] : Array.from({ length: 7 }, (_, i) => addDays(startOfWeek(cursor), i))
-  const title = view === 'month' ? monthFmt.format(cursor) : view === 'day' ? `יום ${dayNames[cursor.getDay()]}, ${shortFmt.format(cursor)}` : `${shortFmt.format(from)} – ${shortFmt.format(to)}`
+  const title = view === 'month' ? monthFmt.format(cursor) : view === 'day' ? tx('יום {0}, {1}', dayNames[cursor.getDay()], shortFmt.format(cursor)) : `${shortFmt.format(from)} – ${shortFmt.format(to)}`
   const today = new Date()
 
   // גרירה לשינוי מועד: שומרים על משך האירוע
@@ -53,24 +54,24 @@ export default function Calendar() {
   })
   const chip = (a: Activity, compact = false) => (
     <button key={a.id} draggable onDragStart={() => setDrag(a)} onDragEnd={() => setDrag(null)} onClick={(e) => { e.stopPropagation(); openActivity({ activity: a }) }} title={`${a.subject ?? ''} ${a.contact_name ?? ''}`}
-      className={`block w-full truncate rounded px-1.5 py-0.5 text-right text-[11px] leading-tight text-white ${a.status === 'done' ? 'opacity-45 line-through' : ''}`} style={{ background: color(a) }}>
-      {!compact && <span className="num">{fmtTime(a.start_at)} </span>}{a.subject || kindLabel[a.kind]}{a.contact_name ? ` · ${a.contact_name}` : ''}
+      className={`block w-full truncate rounded px-1.5 py-0.5 text-start text-[11px] leading-tight text-white ${a.status === 'done' ? 'opacity-45 line-through' : ''}`} style={{ background: color(a) }}>
+      {!compact && <span className="num">{fmtTime(a.start_at)} </span>}{txData(a.subject) || kindLabel[a.kind]}{a.contact_name ? ` · ${a.contact_name}` : ''}
     </button>
   )
 
   return (
     <div className="flex h-full flex-col p-4 sm:p-6">
       <div className="mb-3 flex flex-wrap items-center gap-2">
-        <h1 className="page-title ml-2">יומן</h1>
-        <Btn size="sm" onClick={() => setCursor(startOfDay(new Date()))}>היום</Btn>
-        <div className="flex"><button aria-label="הקודם" className="rounded-lg p-1.5 hover:bg-white" onClick={() => step(-1)}><ChevronRight size={18} /></button>
-          <button aria-label="הבא" className="rounded-lg p-1.5 hover:bg-white" onClick={() => step(1)}><ChevronLeft size={18} /></button></div>
+        <h1 className="page-title me-2">{tx('יומן')}</h1>
+        <Btn size="sm" onClick={() => setCursor(startOfDay(new Date()))}>{tx('היום')}</Btn>
+        <div className="flex"><button aria-label={tx('הקודם')} className="rounded-lg p-1.5 hover:bg-white" onClick={() => step(-1)}><ChevronRight size={18} className="ltr:-scale-x-100" /></button>
+          <button aria-label={tx('הבא')} className="rounded-lg p-1.5 hover:bg-white" onClick={() => step(1)}><ChevronLeft size={18} className="ltr:-scale-x-100" /></button></div>
         <span className="text-sm font-medium text-slate-700">{title}</span>
-        <div className="seg mr-auto">
-          {([['log', 'יומן משימות'], ['day', 'יום'], ['week', 'שבוע'], ['month', 'חודש'], ['agenda', 'אג׳נדה']] as [View, string][]).map(([k, l]) => <button key={k} data-on={view === k} onClick={() => setView(k)}>{l}</button>)}
+        <div className="seg ms-auto">
+          {([['log', tx('יומן משימות')], ['day', tx('יום')], ['week', tx('שבוע')], ['month', tx('חודש')], ['agenda', tx('אג׳נדה')]] as [View, string][]).map(([k, l]) => <button key={k} data-on={view === k} onClick={() => setView(k)}>{l}</button>)}
         </div>
-        <Btn size="sm" onClick={() => setSync(true)}>סנכרון ליומן</Btn>
-        <Btn size="sm" variant="primary" onClick={() => openActivity({ kind: 'meeting', start: new Date(cursor.getFullYear(), cursor.getMonth(), cursor.getDate(), 10) })}>הוספת פגישה</Btn>
+        <Btn size="sm" onClick={() => setSync(true)}>{tx('סנכרון ליומן')}</Btn>
+        <Btn size="sm" variant="primary" onClick={() => openActivity({ kind: 'meeting', start: new Date(cursor.getFullYear(), cursor.getMonth(), cursor.getDate(), 10) })}>{tx('הוספת פגישה')}</Btn>
       </div>
       <div className="mb-3 flex flex-wrap items-center gap-1.5">
         {lookups.users.filter((u) => u.is_active && (isManager || u.id === user.id)).map((u) => {
@@ -79,8 +80,8 @@ export default function Calendar() {
             className={`flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs ${on ? 'border-transparent text-white' : 'border-line bg-white text-slate-600'}`} style={on ? { background: u.color } : undefined}>
             <span className="h-2 w-2 rounded-full" style={{ background: on ? '#fff' : u.color }} />{u.full_name}</button>
         })}
-        <select aria-label="סינון לפי מצב" className="field mr-auto !w-auto !py-1 text-xs" value={show} onChange={(e) => setShow(e.target.value as typeof show)}>
-          <option value="all">הכול</option><option value="open">פתוחים</option><option value="done">בוצעו</option>
+        <select aria-label={tx('סינון לפי מצב')} className="field ms-auto !w-auto !py-1 text-xs" value={show} onChange={(e) => setShow(e.target.value as typeof show)}>
+          <option value="all">{tx('הכול')}</option><option value="open">{tx('פתוחים')}</option><option value="done">{tx('בוצעו')}</option>
         </select>
       </div>
       {(q.error ?? move.error) != null && <ErrorNote error={q.error ?? move.error} />}
@@ -93,17 +94,17 @@ export default function Calendar() {
           <div className="grid min-w-max" style={{ gridTemplateColumns: `44px repeat(${days.length}, minmax(${view === 'day' ? 240 : 112}px, 1fr))` }}>
             <div className="sticky top-0 z-10 border-b border-line bg-white" />
             {days.map((d) => (
-              <div key={d.toISOString()} className={`sticky top-0 z-10 border-b border-r border-line bg-white px-2 py-1.5 text-center text-xs ${sameDay(d, today) ? 'font-semibold text-brand' : 'text-slate-600'}`}>
+              <div key={d.toISOString()} className={`sticky top-0 z-10 border-b border-s border-line bg-white px-2 py-1.5 text-center text-xs ${sameDay(d, today) ? 'font-semibold text-brand' : 'text-slate-600'}`}>
                 {dayNames[d.getDay()]} <span className="num">{shortFmt.format(d)}</span>
               </div>
             ))}
             <div className="relative" style={{ height: (H1 - H0) * HOUR }}>
-              {Array.from({ length: H1 - H0 - 1 }, (_, i) => <div key={i} style={{ top: (i + 1) * HOUR - 7 }} className="num absolute inset-x-0 pl-1 text-left text-[10px] leading-none text-slate-400">{String(H0 + i + 1).padStart(2, '0')}:00</div>)}
+              {Array.from({ length: H1 - H0 - 1 }, (_, i) => <div key={i} style={{ top: (i + 1) * HOUR - 7 }} className="num absolute inset-x-0 pe-1 text-end text-[10px] leading-none text-slate-400">{String(H0 + i + 1).padStart(2, '0')}:00</div>)}
             </div>
             {days.map((d) => {
               const list = events.filter((a) => a.start_at && sameDay(new Date(a.start_at), d))
               return (
-                <div key={d.toISOString()} className={`relative border-r border-line ${sameDay(d, today) ? 'bg-brand-soft/40' : ''}`} style={{ height: (H1 - H0) * HOUR }}
+                <div key={d.toISOString()} className={`relative border-s border-line ${sameDay(d, today) ? 'bg-brand-soft/40' : ''}`} style={{ height: (H1 - H0) * HOUR }}
                   onDragOver={(e) => { if (drag) e.preventDefault() }}
                   onDrop={(e) => {
                     if (!drag) return
@@ -123,11 +124,11 @@ export default function Calendar() {
                     const overlap = list.filter((b) => b.start_at! < (a.end_at ?? a.start_at!) && (b.end_at ?? b.start_at!) > a.start_at!)
                     const idx = overlap.indexOf(a); const w = 100 / overlap.length
                     return (
-                      <button key={a.id} draggable onDragStart={() => setDrag(a)} onDragEnd={() => setDrag(null)} title="גרירה לשינוי מועד" onClick={(ev) => { ev.stopPropagation(); openActivity({ activity: a }) }}
-                        className={`absolute overflow-hidden rounded-md px-1.5 py-0.5 text-right text-[11px] leading-tight text-white shadow-sm ${a.status === 'done' ? 'opacity-45' : ''}`}
-                        style={{ top, height, right: `calc(${idx * w}% + 2px)`, width: `calc(${w}% - 4px)`, background: color(a), zIndex: i + 1 }}>
-                        <div className="num text-right opacity-90">{fmtTime(a.start_at)}</div>
-                        <div className="truncate font-medium">{a.subject || kindLabel[a.kind]}</div>
+                      <button key={a.id} draggable onDragStart={() => setDrag(a)} onDragEnd={() => setDrag(null)} title={tx('גרירה לשינוי מועד')} onClick={(ev) => { ev.stopPropagation(); openActivity({ activity: a }) }}
+                        className={`absolute overflow-hidden rounded-md px-1.5 py-0.5 text-start text-[11px] leading-tight text-white shadow-sm ${a.status === 'done' ? 'opacity-45' : ''}`}
+                        style={{ top, height, insetInlineStart: `calc(${idx * w}% + 2px)`, width: `calc(${w}% - 4px)`, background: color(a), zIndex: i + 1 }}>
+                        <div className="num pg-start opacity-90">{fmtTime(a.start_at)}</div>
+                        <div className="truncate font-medium">{txData(a.subject) || kindLabel[a.kind]}</div>
                         {height > 44 && <div className="truncate opacity-90">{a.contact_name}</div>}
                       </button>
                     )
@@ -148,10 +149,10 @@ export default function Calendar() {
               <div key={d.toISOString()} onClick={() => { setCursor(d); setView('day') }}
                 onDragOver={(e) => { if (drag) e.preventDefault() }}
                 onDrop={() => { if (!drag?.start_at) return; const t = new Date(drag.start_at); move.mutate({ a: drag, start: new Date(d.getFullYear(), d.getMonth(), d.getDate(), t.getHours(), t.getMinutes()) }); setDrag(null) }}
-                className={`min-h-24 cursor-pointer space-y-0.5 border-b border-r border-line p-1 ${d.getMonth() !== cursor.getMonth() ? 'bg-slate-50/70 text-slate-400' : ''}`}>
-                <div className={`num text-right text-xs ${sameDay(d, today) ? 'font-bold text-brand' : ''}`}>{d.getDate()}</div>
+                className={`min-h-24 cursor-pointer space-y-0.5 border-b border-s border-line p-1 ${d.getMonth() !== cursor.getMonth() ? 'bg-slate-50/70 text-slate-400' : ''}`}>
+                <div className={`num pg-start text-xs ${sameDay(d, today) ? 'font-bold text-brand' : ''}`}>{d.getDate()}</div>
                 {list.slice(0, 3).map((a) => chip(a))}
-                {list.length > 3 && <div className="text-[11px] text-slate-500">+{list.length - 3} נוספים</div>}
+                {list.length > 3 && <div className="text-[11px] text-slate-500">+{list.length - 3} {tx('נוספים')}</div>}
               </div>
             )
           })}
@@ -165,12 +166,12 @@ export default function Calendar() {
             if (!list.length) return null
             return (
               <div key={d.toISOString()} className="flex gap-4 px-4 py-3">
-                <div className={`w-24 shrink-0 text-sm ${sameDay(d, today) ? 'font-semibold text-brand' : 'text-slate-600'}`}>{dayNames[d.getDay()]}<div className="num text-right text-xs">{shortFmt.format(d)}</div></div>
+                <div className={`w-24 shrink-0 text-sm ${sameDay(d, today) ? 'font-semibold text-brand' : 'text-slate-600'}`}>{dayNames[d.getDay()]}<div className="num pg-start text-xs">{shortFmt.format(d)}</div></div>
                 <div className="min-w-0 flex-1 space-y-1">{list.map((a) => chip(a))}</div>
               </div>
             )
           })}
-          {events.length === 0 && !q.isLoading && <p className="px-4 py-10 text-center text-sm text-slate-500">אין אירועים בשבועיים הקרובים</p>}
+          {events.length === 0 && !q.isLoading && <p className="px-4 py-10 text-center text-sm text-slate-500">{tx('אין אירועים בשבועיים הקרובים')}</p>}
         </div>
       )}
     </div>

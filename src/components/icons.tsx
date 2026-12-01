@@ -1,3 +1,4 @@
+import { tx } from '../lib/i18n'
 import { CalendarDays, Crown, RotateCw, Flag, Headset, Mail, MessageCircle, MessageSquareText, Phone, PhoneMissed, UserPlus, HandCoins, StickyNote } from 'lucide-react'
 import type { ActivityKind } from '../lib/types'
 
@@ -14,7 +15,7 @@ export function KindIcon({ kind, size = 17, title }: { kind: keyof typeof map; s
 
 /** סוג הליד כמו ב-Bmby: כתר כחול = ליד חדש, כתר עם חץ = ליד חוזר, כתר ירוק עם וואטסאפ = ליד מוואטסאפ */
 export type LeadType = 'new' | 'returning' | 'whatsapp' | 'none'
-export const leadTypeLabel: Record<LeadType, string> = { new: 'ליד חדש', returning: 'ליד חוזר', whatsapp: 'ליד וואטסאפ', none: 'ללא ליד' }
+export const leadTypeLabel: Record<LeadType, string> = { new: tx('ליד חדש'), returning: tx('ליד חוזר'), whatsapp: tx('ליד וואטסאפ'), none: tx('ללא ליד') }
 export function leadType(l: { is_returning?: boolean } | null | undefined, mediaName?: string | null): LeadType {
   if (!l) return 'none'
   if (/וואטס|whats/i.test(mediaName ?? '')) return 'whatsapp'
@@ -26,8 +27,8 @@ export function LeadTypeIcon({ type, size = 18 }: { type: LeadType; size?: numbe
   return (
     <span className="relative inline-flex shrink-0" role="img" aria-label={leadTypeLabel[type]} title={leadTypeLabel[type]}>
       <Crown size={size} color={color} fill={color + '33'} strokeWidth={2} />
-      {type === 'returning' && <RotateCw size={Math.round(size * 0.55)} color={color} strokeWidth={3} className="absolute -bottom-1 -left-1 rounded-full bg-white" />}
-      {type === 'whatsapp' && <MessageCircle size={Math.round(size * 0.6)} color="#25d366" fill="#fff" strokeWidth={2.6} className="absolute -bottom-1 -left-1" />}
+      {type === 'returning' && <RotateCw size={Math.round(size * 0.55)} color={color} strokeWidth={3} className="absolute -bottom-1 -end-1 rounded-full bg-white" />}
+      {type === 'whatsapp' && <MessageCircle size={Math.round(size * 0.6)} color="#25d366" fill="#fff" strokeWidth={2.6} className="absolute -bottom-1 -end-1" />}
     </span>
   )
 }

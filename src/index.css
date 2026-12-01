@@ -38,16 +38,16 @@ input[type="radio"] { accent-color: #5b5fe3; width: 14px; height: 14px; }
 .card { @apply rounded-[4px] border border-[#e3e6ec] bg-white shadow-card; }
 .page-title { @apply text-[1.55rem] font-normal leading-tight text-[#2f3a43]; }
 .seg { @apply inline-flex overflow-hidden rounded-[3px] border border-[#c9d1da] bg-white; }
-.seg > button { @apply border-l border-[#c9d1da] px-3 py-1 text-xs text-slate-600 transition-colors last:border-l-0 hover:bg-slate-50; }
+.seg > button { @apply border-e border-[#c9d1da] px-3 py-1 text-xs text-slate-600 transition-colors last:border-e-0 hover:bg-slate-50; }
 .seg > button[data-on="true"] { @apply bg-brand font-semibold text-white hover:bg-brand; }
 /* טבלת רשימה: כותרת לבנה מודגשת-נטויה, קווים אנכיים, שורות בפסים */
-.tbl { @apply w-full min-w-max border-collapse text-right text-[0.97rem]; }
+.tbl { @apply w-full min-w-max border-collapse text-start text-[0.97rem]; }
 .tbl thead th { @apply sticky top-0 z-[1] whitespace-nowrap border border-t-0 border-[#d8dee4] bg-white px-2.5 py-2.5 text-[0.97rem] font-bold italic text-[#3a454e]; }
 .tbl tbody td { @apply whitespace-nowrap border border-[#e2e6ea] px-2.5 py-[0.55rem] text-[#3a454e]; }
 .tbl tbody tr:nth-child(even) td { background: #f5f6f8; }
 .tbl tbody tr:hover td { background: #e9f6fc; }
-.tbl thead th:first-child, .tbl tbody td:first-child { border-right: 0; }
-.tbl thead th:last-child, .tbl tbody td:last-child { border-left: 0; }
+.tbl thead th:first-child, .tbl tbody td:first-child { border-inline-start: 0; }
+.tbl thead th:last-child, .tbl tbody td:last-child { border-inline-end: 0; }
 /* טבלת וידג'ט: פס כותרת תכלת, בלי פסים, שורת סיכום סגולה */
 .tbl-bar thead th { @apply border-0 bg-brand font-semibold not-italic text-white; }
 .tbl-bar tbody td { @apply border-x-0; }
@@ -60,9 +60,14 @@ input[type="radio"] { accent-color: #5b5fe3; width: 14px; height: 14px; }
 .yes { color: #8cc63f; font-weight: 700; }
 .no { color: #ed1e79; font-weight: 700; }
 @keyframes slide-in { from { transform: translateX(-24px); opacity: 0 } to { transform: none; opacity: 1 } }
+@keyframes slide-in-ltr { from { transform: translateX(24px); opacity: 0 } to { transform: none; opacity: 1 } }
 @keyframes pop { from { transform: translateY(6px); opacity: 0 } to { transform: none; opacity: 1 } }
 @keyframes flash { from { background: #fff1c9 } to { background: transparent } }
 .anim-drawer { animation: slide-in .2s cubic-bezier(.2,.8,.2,1); }
+html[dir="ltr"] .anim-drawer { animation-name: slide-in-ltr; }
+/* נתון שנכתב משמאל לימין (טלפון, מק"ט) אבל מיושר לתחילת השורה של הדף */
+.pg-start { text-align: right !important; }
+html[dir="ltr"] .pg-start { text-align: left !important; }
 .anim-pop { animation: pop .14s ease-out; }
 .row-new td, li.row-new { animation: flash 2.4s ease-out; }
 @media (prefers-reduced-motion: reduce) { .anim-drawer, .anim-pop, .row-new td, li.row-new { animation: none; } }

@@ -1,15 +1,16 @@
+import { tx, LOCALE } from './i18n'
 import type { ActivityKind, LeadStatus, Role } from './types'
 
 export const kindLabel: Record<ActivityKind, string> = {
-  task: 'משימה', meeting: 'פגישה', note: 'הערה', call: 'שיחה', email: 'דוא"ל', service: 'בקשת שירות',
-  lead: 'ליד', sms: 'SMS', whatsapp: 'וואטסאפ',
+  task: tx('משימה'), meeting: tx('פגישה'), note: tx('הערה'), call: tx('שיחה'), email: tx('דוא"ל'), service: tx('בקשת שירות'),
+  lead: tx('ליד'), sms: 'SMS', whatsapp: tx('וואטסאפ'),
 }
-export const leadStatusLabel: Record<LeadStatus, string> = { new: 'לא טופל', handled: 'טופל', not_relevant: 'לא רלוונטי' }
-export const roleLabel: Record<Role, string> = { admin: 'אדמין', manager: 'מנהל מכירות', rep: 'נציג', callcenter: 'מוקד' }
+export const leadStatusLabel: Record<LeadStatus, string> = { new: tx('לא טופל'), handled: tx('טופל'), not_relevant: tx('לא רלוונטי') }
+export const roleLabel: Record<Role, string> = { admin: tx('אדמין'), manager: tx('מנהל מכירות'), rep: tx('נציג'), callcenter: tx('מוקד') }
 
-const dFmt = new Intl.DateTimeFormat('he-IL', { day: '2-digit', month: '2-digit', year: '2-digit' })
-const tFmt = new Intl.DateTimeFormat('he-IL', { hour: '2-digit', minute: '2-digit' })
-const dayFmt = new Intl.DateTimeFormat('he-IL', { weekday: 'long', day: 'numeric', month: 'long' })
+const dFmt = new Intl.DateTimeFormat(LOCALE, { day: '2-digit', month: '2-digit', year: '2-digit' })
+const tFmt = new Intl.DateTimeFormat(LOCALE, { hour: '2-digit', minute: '2-digit' })
+const dayFmt = new Intl.DateTimeFormat(LOCALE, { weekday: 'long', day: 'numeric', month: 'long' })
 export const fmtDate = (s?: string | null) => (s ? dFmt.format(new Date(s)) : '')
 export const fmtTime = (s?: string | null) => (s ? tFmt.format(new Date(s)) : '')
 export const fmtDateTime = (s?: string | null) => (s ? `${dFmt.format(new Date(s))} ${tFmt.format(new Date(s))}` : '')
@@ -18,16 +19,16 @@ export const fmtDay = (d: Date) => dayFmt.format(d)
 export function timeAgo(s?: string | null) {
   if (!s) return ''
   const m = Math.round((Date.now() - new Date(s).getTime()) / 60000)
-  if (m < 1) return 'עכשיו'
-  if (m < 60) return `לפני ${m} דק׳`
-  if (m < 1440) return `לפני ${Math.round(m / 60)} שע׳`
-  return `לפני ${Math.round(m / 1440)} ימים`
+  if (m < 1) return tx('עכשיו')
+  if (m < 60) return tx('לפני {0} דק׳', m)
+  if (m < 1440) return tx('לפני {0} שע׳', Math.round(m / 60))
+  return tx('לפני {0} ימים', Math.round(m / 1440))
 }
 export function fmtDuration(sec?: number | null) {
   if (sec == null) return ''
-  if (sec < 3600) return `${Math.max(1, Math.round(sec / 60))} דק׳`
-  if (sec < 86400) return `${(sec / 3600).toFixed(1)} שע׳`
-  return `${Math.round(sec / 86400)} ימים`
+  if (sec < 3600) return tx('{0} דק׳', Math.max(1, Math.round(sec / 60)))
+  if (sec < 86400) return tx('{0} שע׳', (sec / 3600).toFixed(1))
+  return tx('{0} ימים', Math.round(sec / 86400))
 }
 export const startOfDay = (d: Date) => { const x = new Date(d); x.setHours(0, 0, 0, 0); return x }
 export const endOfDay = (d: Date) => { const x = new Date(d); x.setHours(23, 59, 59, 999); return x }

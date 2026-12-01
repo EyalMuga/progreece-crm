@@ -1,3 +1,4 @@
+import { tx } from '../lib/i18n'
 // גרפים קלים ב-SVG, בלי ספרייה
 export function Donut({ parts, size = 132, label, sub, showPct = false }: { parts: { value: number; color: string; name: string }[]; size?: number; label: string; sub?: string; showPct?: boolean }) {
   const total = parts.reduce((s, p) => s + p.value, 0) || 1
@@ -31,11 +32,11 @@ export function Gauge({ value, max, size = 170 }: { value: number; max: number; 
   const x = 80 + 62 * Math.cos(a), y = 84 - 62 * Math.sin(a)
   const color = pct < 0.15 ? '#8cc63f' : pct < 0.35 ? '#f5a623' : '#ed1e79'
   return (
-    <svg width={size} height={size * 0.62} viewBox="0 0 160 100" role="img" aria-label={`${value} לידים לא טופלו מתוך ${max}`}>
+    <svg width={size} height={size * 0.62} viewBox="0 0 160 100" role="img" aria-label={tx('{0} לידים לא טופלו מתוך {1}', value, max)}>
       <path d="M18 84 A62 62 0 0 1 142 84" fill="none" stroke="#edf0f4" strokeWidth="12" strokeLinecap="round" />
       {pct > 0 && <path d={`M18 84 A62 62 0 0 1 ${x.toFixed(1)} ${y.toFixed(1)}`} fill="none" stroke={color} strokeWidth="12" strokeLinecap="round" />}
       <text x="80" y="78" textAnchor="middle" fontSize="30" fontWeight="700" fill={color}>{value}</text>
-      <text x="80" y="96" textAnchor="middle" fontSize="10" fill="#64748b">לא טופלו</text>
+      <text x="80" y="96" textAnchor="middle" fontSize="10" fill="#64748b">{tx('לא טופלו')}</text>
     </svg>
   )
 }
@@ -63,7 +64,7 @@ export function HBars({ rows, color = '#29abe2', fmt = (n: number) => n.toLocale
         <li key={r.label}>
           <div className="mb-1 flex items-baseline justify-between gap-3 text-sm">
             <span className="truncate text-slate-700">{r.label}</span>
-            <span className="flex shrink-0 items-baseline gap-3">{r.hint && <span className="text-xs text-slate-400">{r.hint}</span>}<b className="min-w-7 text-left font-semibold text-ink">{fmt(r.value)}</b></span>
+            <span className="flex shrink-0 items-baseline gap-3">{r.hint && <span className="text-xs text-slate-400">{r.hint}</span>}<b className="min-w-7 text-end font-semibold text-ink">{fmt(r.value)}</b></span>
           </div>
           <div className="h-1.5 overflow-hidden rounded-full bg-slate-100"><div className="h-full rounded-full" style={{ width: `${(r.value / max) * 100}%`, background: color }} /></div>
         </li>

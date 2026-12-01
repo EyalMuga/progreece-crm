@@ -1,3 +1,4 @@
+import { tx, LOCALE } from '../lib/i18n'
 import { useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useNavigate } from 'react-router-dom'
@@ -8,12 +9,12 @@ import { LeadsDialog } from './DealsDialog'
 import { Spinner } from './ui'
 
 type Preset = 'today' | '7' | '30' | 'month' | 'custom'
-const presets: [Preset, string][] = [['today', 'היום'], ['7', '7 ימים'], ['30', '30 יום'], ['month', 'החודש'], ['custom', 'תאריכים']]
+const presets: [Preset, string][] = [['today', tx('היום')], ['7', tx('7 ימים')], ['30', tx('30 יום')], ['month', tx('החודש')], ['custom', tx('תאריכים')]]
 const NONE = 'none'
 // צבע קבוע לכל מקור הגעה, לפי סדר הגודל שלו בתקופה. המקורות הקטנים מעבר לפלטה מקבלים אפור
 const palette = ['#29abe2', '#8cc63f', '#f5a623', '#a763c9', '#ed1e79', '#1b75bc', '#12a89d', '#e2574c', '#7a8f2a', '#5b5fe3']
-const dayFmt = new Intl.DateTimeFormat('he-IL', { day: 'numeric', month: 'numeric' })
-const longFmt = new Intl.DateTimeFormat('he-IL', { weekday: 'long', day: 'numeric', month: 'long' })
+const dayFmt = new Intl.DateTimeFormat(LOCALE, { day: 'numeric', month: 'numeric' })
+const longFmt = new Intl.DateTimeFormat(LOCALE, { weekday: 'long', day: 'numeric', month: 'long' })
 const iso = (d: Date) => toDateInput(d)
 
 /** כמה לידים נכנסו בתקופה, לפי ימים ולפי מקור הגעה. מעבר עם העכבר על עמודה מציג את המספרים. */
@@ -44,7 +45,7 @@ export default function LeadsOverview() {
     queryFn: () => api.leadsByDay(new Date(from + 'T00:00:00').toISOString(), new Date(to + 'T23:59:59.999').toISOString(), project || undefined),
   })
   const rows = useMemo(() => q.data ?? [], [q.data])
-  const mediaName = (id: string) => (id === NONE ? 'ללא מקור' : lookups.media.find((m) => m.id === id)?.name ?? 'מקור שנמחק')
+  const mediaName = (id: string) => (id === NONE ? tx('ללא מקור') : lookups.media.find((m) => m.id === id)?.name ?? tx('מקור שנמחק'))
 
   // סיכום לפי מקור, על כל התקופה (לא תלוי בסינון, כדי שאפשר יהיה לבחור)
   const bySource = useMemo(() => {
@@ -72,8 +73,8 @@ export default function LeadsOverview() {
       const last = mode === 'day' ? d : new Date(Math.min((mode === 'week' ? addDays(d, 6) : monthEnd).getTime(), end.getTime()))
       out.push({
         key: k, total: 0, parts: new Map(), from: iso(d), to: iso(last),
-        label: mode === 'month' ? new Intl.DateTimeFormat('he-IL', { month: 'short' }).format(d) : dayFmt.format(d),
-        title: mode === 'day' ? longFmt.format(d) : mode === 'week' ? `${dayFmt.format(d)} עד ${dayFmt.format(last)}` : new Intl.DateTimeFormat('he-IL', { month: 'long', year: 'numeric' }).format(d),
+        label: mode === 'month' ? new Intl.DateTimeFormat(LOCALE, { month: 'short' }).format(d) : dayFmt.format(d),
+        title: mode === 'day' ? longFmt.format(d) : mode === 'week' ? tx('{0} עד {1}', dayFmt.format(d), dayFmt.format(last)) : new Intl.DateTimeFormat(LOCALE, { month: 'long', year: 'numeric' }).format(d),
       })
     }
     for (const r of rows) {
@@ -94,38 +95,38 @@ export default function LeadsOverview() {
     <section className="card p-4">
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
         <div>
-          <h2 className="text-sm font-bold text-ink">לידים שנכנסו</h2>
+          <h2 className="text-sm font-bold text-ink">{tx('לידים שנכנסו')}</h2>
           <div className="flex items-baseline gap-2">
             <span className="text-[2rem] font-bold leading-none text-ink">{q.isLoading ? '…' : total.toLocaleString('en-US')}</span>
-            <button type="button" className="text-xs text-[#1787b8] hover:underline" onClick={() => nav('/leads')}>לטבלת הלידים</button>
+            <button type="button" className="text-xs text-[#1787b8] hover:underline" onClick={() => nav('/leads')}>{tx('לטבלת הלידים')}</button>
           </div>
         </div>
-        <div className="seg mr-auto">
+        <div className="seg ms-auto">
           {presets.map(([k, l]) => <button key={k} type="button" data-on={preset === k} onClick={() => pick(k)}>{l}</button>)}
         </div>
         {preset === 'custom' && (
           <div className="flex items-center gap-1.5 text-xs text-slate-600">
-            <input type="date" aria-label="מתאריך" className="field !w-auto !py-1 text-xs" value={cFrom} max={cTo} onChange={(e) => e.target.value && setCFrom(e.target.value)} />
-            <span>עד</span>
-            <input type="date" aria-label="עד תאריך" className="field !w-auto !py-1 text-xs" value={cTo} min={cFrom} onChange={(e) => e.target.value && setCTo(e.target.value)} />
+            <input type="date" aria-label={tx('מתאריך')} className="field !w-auto !py-1 text-xs" value={cFrom} max={cTo} onChange={(e) => e.target.value && setCFrom(e.target.value)} />
+            <span>{tx('עד')}</span>
+            <input type="date" aria-label={tx('עד תאריך')} className="field !w-auto !py-1 text-xs" value={cTo} min={cFrom} onChange={(e) => e.target.value && setCTo(e.target.value)} />
           </div>
         )}
       </div>
 
       {/* מקורות הגעה: לחיצה מסננת, אפשר לבחור כמה */}
       <div className="mt-3 flex flex-wrap gap-1.5">
-        <button type="button" aria-pressed={picked.length === 0} onClick={() => setPicked([])} className={`rounded-full border px-2.5 py-1 text-xs ${picked.length === 0 ? 'border-brand bg-brand text-white' : 'border-line bg-white text-slate-600 hover:border-brand'}`}>כל המקורות</button>
+        <button type="button" aria-pressed={picked.length === 0} onClick={() => setPicked([])} className={`rounded-full border px-2.5 py-1 text-xs ${picked.length === 0 ? 'border-brand bg-brand text-white' : 'border-line bg-white text-slate-600 hover:border-brand'}`}>{tx('כל המקורות')}</button>
         {bySource.map(([id, n]) => {
           const sel = picked.includes(id)
           return (
-            <button key={id} type="button" aria-pressed={sel} title={`${mediaName(id)}: ${n.toLocaleString('en-US')} לידים בתקופה`}
+            <button key={id} type="button" aria-pressed={sel} title={tx('{0}: {1} לידים בתקופה', mediaName(id), n.toLocaleString('en-US'))}
               onClick={() => setPicked(sel ? picked.filter((x) => x !== id) : [...picked, id])}
               className={`flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs ${sel ? 'border-brand bg-brand-soft text-ink' : 'border-line bg-white text-slate-600 hover:border-brand'}`}>
               <span className="h-2.5 w-2.5 rounded-[3px]" style={{ background: colorOf(id) }} />{mediaName(id)}<b className="font-semibold text-ink">{n.toLocaleString('en-US')}</b>
             </button>
           )
         })}
-        {!q.isLoading && bySource.length === 0 && <span className="text-xs text-slate-500">לא נכנסו לידים בתקופה הזו.</span>}
+        {!q.isLoading && bySource.length === 0 && <span className="text-xs text-slate-500">{tx('לא נכנסו לידים בתקופה הזו.')}</span>}
       </div>
 
       {/* גרף עמודות מוערמות: כל צבע הוא מקור הגעה. מעבר עם העכבר (או נגיעה) מציג את המספרים לפי מקור */}
@@ -133,14 +134,14 @@ export default function LeadsOverview() {
         <div className="relative h-40">
           {[1, 0.5].map((f) => (
             <div key={f} className="pointer-events-none absolute inset-x-0 border-t border-dashed border-[#e3e7ed]" style={{ bottom: `${f * 88}%` }}>
-              <span className="absolute -top-2 left-0 bg-white pl-1 text-[10px] text-slate-400">{Math.round(max * f)}</span>
+              <span className="absolute -top-2 end-0 bg-white pe-1 text-[10px] text-slate-400">{Math.round(max * f)}</span>
             </div>
           ))}
-          <div className="absolute inset-0 flex items-end justify-around gap-[3px] border-b border-[#cfd6de]" role="img" aria-label={`לידים לפי תאריך ומקור הגעה, סה"כ ${total}`}>
+          <div className="absolute inset-0 flex items-end justify-around gap-[3px] border-b border-[#cfd6de]" role="img" aria-label={tx('לידים לפי תאריך ומקור הגעה, סה"כ {0}', total)}>
             {buckets.map((b, i) => {
               const parts = [...b.parts.entries()].sort((x, y) => bySource.findIndex(([k]) => k === x[0]) - bySource.findIndex(([k]) => k === y[0]))
               return (
-                <button key={b.key} type="button" aria-label={`${b.title}: ${b.total} לידים`} onMouseEnter={() => setHover(i)} onFocus={() => setHover(i)}
+                <button key={b.key} type="button" aria-label={tx('{0}: {1} לידים', b.title, b.total)} onMouseEnter={() => setHover(i)} onFocus={() => setHover(i)}
                   onClick={(e) => {
                     setHover(i)
                     if (!b.total) return
@@ -165,14 +166,14 @@ export default function LeadsOverview() {
         </div>
         {hb && (
           <div className="pointer-events-none absolute bottom-full z-10 mb-1 w-56 rounded-lg border border-line bg-white p-2.5 text-xs shadow-pop"
-            style={{ right: `clamp(0px, calc(${((hover! + 0.5) / buckets.length) * 100}% - 7rem), calc(100% - 14rem))` }}>
+            style={{ insetInlineStart: `clamp(0px, calc(${((hover! + 0.5) / buckets.length) * 100}% - 7rem), calc(100% - 14rem))` }}>
             <div className="font-semibold text-ink">{hb.title}</div>
-            <div className="mb-1 text-[13px]"><b className="text-base text-ink">{hb.total.toLocaleString('en-US')}</b> לידים</div>
+            <div className="mb-1 text-[13px]"><b className="text-base text-ink">{hb.total.toLocaleString('en-US')}</b> {tx('לידים')}</div>
             {[...hb.parts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 8).map(([id, n]) => (
-              <div key={id} className={`flex items-center gap-1.5 rounded px-1 ${hoverSrc === id ? 'bg-[#f1f4f8] font-semibold text-ink' : 'text-slate-600'}`}><span className="h-2.5 w-2.5 shrink-0 rounded-[3px]" style={{ background: colorOf(id) }} /><span className="truncate">{mediaName(id)}</span><b className="mr-auto font-semibold text-ink">{n}</b><span className="w-8 text-left text-[10px] text-slate-400">{Math.round((n / Math.max(1, hb.total)) * 100)}%</span></div>
+              <div key={id} className={`flex items-center gap-1.5 rounded px-1 ${hoverSrc === id ? 'bg-[#f1f4f8] font-semibold text-ink' : 'text-slate-600'}`}><span className="h-2.5 w-2.5 shrink-0 rounded-[3px]" style={{ background: colorOf(id) }} /><span className="truncate">{mediaName(id)}</span><b className="ms-auto font-semibold text-ink">{n}</b><span className="w-8 text-end text-[10px] text-slate-400">{Math.round((n / Math.max(1, hb.total)) * 100)}%</span></div>
             ))}
-            {hb.parts.size > 8 && <div className="px-1 text-slate-500">ועוד {hb.parts.size - 8} מקורות</div>}
-            {hb.total > 0 && <div className="mt-1.5 border-t border-line px-1 pt-1.5 text-[11px] text-[#1787b8]">{tapped === hover ? 'הקשה נוספת מציגה מי הלידים' : 'לחיצה מציגה מי הלידים'}</div>}
+            {hb.parts.size > 8 && <div className="px-1 text-slate-500">{tx('ועוד')} {hb.parts.size - 8} {tx('מקורות')}</div>}
+            {hb.total > 0 && <div className="mt-1.5 border-t border-line px-1 pt-1.5 text-[11px] text-[#1787b8]">{tapped === hover ? tx('הקשה נוספת מציגה מי הלידים') : tx('לחיצה מציגה מי הלידים')}</div>}
           </div>
         )}
       </div>
@@ -189,6 +190,6 @@ function BucketLeads({ title, from, to, picked, sources, onClose }: { title: str
   })
   if (q.isLoading) return <div className="fixed inset-0 z-40 flex items-center justify-center bg-ink/30"><Spinner /></div>
   const leads = (q.data?.rows ?? []).filter((l) => picked.length === 0 || picked.includes(l.media_id ?? NONE))
-  const sub = sources.length ? `${leads.length} לידים, ${sources.length <= 2 ? `מקור: ${sources.join(', ')}` : `${sources.length} מקורות שנבחרו`}` : undefined
-  return <LeadsDialog title={`לידים שנכנסו: ${title}`} sub={sub} leads={leads} onClose={onClose} />
+  const sub = sources.length ? tx('{0} לידים, {1}', leads.length, sources.length <= 2 ? tx('מקור: {0}', sources.join(', ')) : tx('{0} מקורות שנבחרו', sources.length)) : undefined
+  return <LeadsDialog title={tx('לידים שנכנסו: {0}', title)} sub={sub} leads={leads} onClose={onClose} />
 }

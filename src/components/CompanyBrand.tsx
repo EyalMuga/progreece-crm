@@ -1,3 +1,4 @@
+import { tx } from '../lib/i18n'
 import { useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { api } from '../lib/api'
@@ -17,7 +18,7 @@ function shrink(file: File): Promise<string> {
       URL.revokeObjectURL(url)
       resolve(c.toDataURL('image/png'))
     }
-    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error('לא הצלחתי לקרוא את התמונה')) }
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error(tx('לא הצלחתי לקרוא את התמונה'))) }
     img.src = url
   })
 }
@@ -33,21 +34,21 @@ export function CompanyBrand() {
   const dirty = f.name.trim() !== account.name || f.currency !== (account.currency ?? 'ILS') || f.default_country_code !== account.default_country_code || (f.logo_url ?? null) !== (account.logo_url ?? null)
   return (
     <div className="space-y-3">
-      <Field label="שם החברה"><input className="field" disabled={!admin} value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /></Field>
+      <Field label={tx('שם החברה')}><input className="field" disabled={!admin} value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /></Field>
       <div className="flex items-center gap-3">
         <div className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-line bg-white text-lg font-bold text-ink">
           {f.logo_url ? <img src={f.logo_url} alt="" className="max-h-full max-w-full object-contain" /> : f.name.slice(0, 1)}
         </div>
-        {admin && <label className="cursor-pointer text-sm font-medium text-[#1787b8] underline"><input type="file" accept="image/*" className="sr-only" onChange={async (e) => { const file = e.target.files?.[0]; e.target.value = ''; if (!file) return; try { setErr(null); setF({ ...f, logo_url: await shrink(file) }) } catch (x) { setErr(x) } }} />{f.logo_url ? 'החלפת לוגו' : 'העלאת לוגו'}</label>}
-        {admin && f.logo_url && <button type="button" className="text-xs text-slate-500 hover:underline" onClick={() => setF({ ...f, logo_url: null })}>הסרה</button>}
+        {admin && <label className="cursor-pointer text-sm font-medium text-[#1787b8] underline"><input type="file" accept="image/*" className="sr-only" onChange={async (e) => { const file = e.target.files?.[0]; e.target.value = ''; if (!file) return; try { setErr(null); setF({ ...f, logo_url: await shrink(file) }) } catch (x) { setErr(x) } }} />{f.logo_url ? tx('החלפת לוגו') : tx('העלאת לוגו')}</label>}
+        {admin && f.logo_url && <button type="button" className="text-xs text-slate-500 hover:underline" onClick={() => setF({ ...f, logo_url: null })}>{tx('הסרה')}</button>}
       </div>
       <div className="grid gap-3 sm:grid-cols-2">
-        <Field label="מטבע ברירת מחדל"><select className="field" disabled={!admin} value={f.currency} onChange={(e) => setF({ ...f, currency: e.target.value })}><option value="ILS">שקל ₪</option><option value="EUR">אירו €</option><option value="USD">דולר $</option></select></Field>
-        <Field label="קידומת מדינה לטלפונים"><input className="field" dir="ltr" disabled={!admin} inputMode="numeric" value={f.default_country_code} onChange={(e) => setF({ ...f, default_country_code: e.target.value.replace(/\D/g, '').slice(0, 4) })} /></Field>
+        <Field label={tx('מטבע ברירת מחדל')}><select className="field" disabled={!admin} value={f.currency} onChange={(e) => setF({ ...f, currency: e.target.value })}><option value="ILS">{tx('שקל ₪')}</option><option value="EUR">{tx('אירו €')}</option><option value="USD">{tx('דולר $')}</option></select></Field>
+        <Field label={tx('קידומת מדינה לטלפונים')}><input className="field" dir="ltr" disabled={!admin} inputMode="numeric" value={f.default_country_code} onChange={(e) => setF({ ...f, default_country_code: e.target.value.replace(/\D/g, '').slice(0, 4) })} /></Field>
       </div>
-      <p className="text-xs text-slate-500">המטבע חל על מחירים ועסקאות חדשים. עסקאות קיימות נשארות במטבע שבו נרשמו.</p>
+      <p className="text-xs text-slate-500">{tx('המטבע חל על מחירים ועסקאות חדשים. עסקאות קיימות נשארות במטבע שבו נרשמו.')}</p>
       {(err ?? save.error) != null && <ErrorNote error={err ?? save.error} />}
-      {admin && <Btn variant="primary" disabled={save.isPending || !f.name.trim() || !f.default_country_code || !dirty} onClick={() => save.mutate()}>{save.isSuccess && !dirty ? 'נשמר' : 'שמירה'}</Btn>}
+      {admin && <Btn variant="primary" disabled={save.isPending || !f.name.trim() || !f.default_country_code || !dirty} onClick={() => save.mutate()}>{save.isSuccess && !dirty ? tx('נשמר') : tx('שמירה')}</Btn>}
     </div>
   )
 }
