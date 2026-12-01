@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Navigate, Route, Routes } from 'react-router-dom'
+import { Navigate, Route, Routes, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import { api } from './lib/api'
 import { AppProvider, useLookups, useSession, type ActivityInit, type OppInit } from './lib/store'
@@ -34,6 +34,7 @@ export default function App() {
 
 function Shell({ user, account }: { user: import('./lib/types').User; account: import('./lib/types').Account }) {
   const qc = useQueryClient()
+  const loc = useLocation()
   const lookups = useLookups()
   const [contactId, openContact] = useState<string | null>(null)
   const [activity, openActivity] = useState<ActivityInit | null>(null)
@@ -63,6 +64,7 @@ function Shell({ user, account }: { user: import('./lib/types').User; account: i
 
   return (
     <AppProvider value={ctx}>
+      {loc.pathname.startsWith('/contact/') ? <Routes><Route path="/contact/:id" element={<ContactPage />} /></Routes> : (
       <Layout>
         <Routes>
           <Route path="/" element={<Agenda />} />
@@ -79,11 +81,19 @@ function Shell({ user, account }: { user: import('./lib/types').User; account: i
           <Route path="/soon/:what" element={<ComingSoon />} />
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
-      </Layout>
+      </Layout>)}
       {contactId && <ContactDrawer id={contactId} onClose={() => openContact(null)} />}
       {activity && <ActivityForm init={activity} onClose={() => openActivity(null)} />}
       {newContact && <ContactForm caller={newContact === 'caller'} onClose={() => openNewContact(false)} />}
       {opp && <OpportunityForm init={opp} onClose={() => openOpportunity(null)} />}
     </AppProvider>
   )
+}
+
+/** כרטיס מתעניין בכרטיסייה נפרדת של הדפדפן, כמו חלון המתעניין ב-Bmby */
+function ContactPage() {
+  const { id } = useParams()
+  const nav = useNavigate()
+  if (!id) return <Navigate to="/contacts" replace />
+  return <ContactDrawer id={id} page onClose={() => { window.close(); nav('/contacts') }} />
 }

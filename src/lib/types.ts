@@ -186,6 +186,8 @@ export interface Api {
   createContact(input: ContactInput): Promise<Contact>
   updateContact(id: string, patch: ContactInput): Promise<Contact>
   contactLeads(id: string): Promise<Lead[]>
+  /** הליד האחרון של כל מתעניין ברשימה (לסימון טופל / רלוונטי) */
+  latestLeads(contactIds: string[]): Promise<Record<string, Pick<Lead, 'id' | 'status'>>>
   contactPersons(id: string): Promise<ContactPerson[]>
   saveContactPerson(p: Partial<ContactPerson> & { contact_id: string; name: string }): Promise<void>
   deleteContactPerson(id: string): Promise<void>

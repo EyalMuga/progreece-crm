@@ -4,7 +4,7 @@ import { api } from '../lib/api'
 import { useApp } from '../lib/store'
 import type { ContactQuery } from '../lib/types'
 import { addDays, downloadCsv, fmtDate, fmtDateTime, timeAgo } from '../lib/util'
-import { Badge, Btn, Empty, ErrorNote, Pager, Spinner } from '../components/ui'
+import { Badge, Btn, ContactLink, Empty, ErrorNote, Pager, Spinner } from '../components/ui'
 import { LeadFlag } from '../components/LeadOrigin'
 import { Avatar, hue } from '../components/charts'
 
@@ -21,6 +21,9 @@ export default function Contacts() {
   const q: ContactQuery = { page, pageSize: 50, statusId: statusId || undefined, ownerId: ownerId || undefined, search: deb, onlyNew: view === 'new', needsCare: view === 'care' }
   const list = useQuery({ queryKey: ['contacts', 'list', q], queryFn: () => api.listContacts(q), placeholderData: keepPreviousData })
   const rows = list.data?.rows ?? []
+  const ids = rows.map((c) => c.id)
+  const lastLead = (id: string) => last.data?.[id]
+  const last = useQuery({ queryKey: ['leads', 'latest', ids], queryFn: () => api.latestLeads(ids), enabled: view !== 'new' && ids.length > 0, placeholderData: keepPreviousData })
   const lq = { page, pageSize: 50, from: addDays(new Date(), -30).toISOString(), projectId: project || undefined, repIds: ownerId ? [ownerId] : undefined, search: deb }
   const fresh = useQuery({ queryKey: ['leads', 'newContacts', lq], queryFn: () => api.listLeads(lq), enabled: view === 'new', placeholderData: keepPreviousData })
   
@@ -59,7 +62,7 @@ export default function Contacts() {
                       <tr key={l.id} className="cursor-pointer" onClick={() => openContact(l.contact_id)}>
                         <td className="!text-slate-400">{page * 50 + i + 1}</td>
                         <td>{userName(l.contact_owner_id ?? l.rep_id)}</td>
-                        <td><span className="flex items-center gap-2.5"><Avatar name={l.contact_name} color={hue(l.contact_name)} size={26} /><span className="font-semibold text-ink">{l.contact_name}</span></span></td>
+                        <td><span className="flex items-center gap-2.5"><Avatar name={l.contact_name} color={hue(l.contact_name)} size={26} /><ContactLink id={l.contact_id} onOpen={openContact} className="font-semibold text-ink">{l.contact_name}</ContactLink></span></td>
                         <td>{lookups.media.find((m) => m.id === l.media_id)?.name}</td>
                         <td>{lookups.projects.find((x) => x.id === l.project_id)?.name}</td>
                         <td>{st && <Badge color={st.color}>{st.name}</Badge>}</td>
@@ -80,19 +83,19 @@ export default function Contacts() {
         ) : (
           <div className={`overflow-x-auto ${list.isPlaceholderData ? 'opacity-60' : ''}`}>
             <table className="tbl tbl-center">
-              <thead><tr>{['שם', 'טלפון', 'מייל', 'סטטוס', 'בטיפול של', 'ישוב', 'קונה/מוכר', 'תאריך רישום', 'פעילות אחרונה', 'הערות'].map((h) => <th key={h}>{h}</th>)}</tr></thead>
+              <thead><tr>{['שם', 'טלפון', 'מייל', 'סטטוס', 'בטיפול של', 'טופל', 'רלוונטי', 'תאריך רישום', 'פעילות אחרונה', 'הערות'].map((h) => <th key={h}>{h}</th>)}</tr></thead>
               <tbody>
                 {rows.map((c) => {
                   const st = lookups.statuses.find((s) => s.id === c.status_id)
                   return (
                     <tr key={c.id} className="cursor-pointer" onClick={() => openContact(c.id)}>
-                      <td><span className="flex items-center gap-2.5"><Avatar name={c.full_name} color={hue(c.full_name)} size={28} /><span className="font-semibold text-ink">{c.full_name || 'ללא שם'}</span></span></td>
+                      <td><span className="flex items-center gap-2.5"><Avatar name={c.full_name} color={hue(c.full_name)} size={28} /><ContactLink id={c.id} onOpen={openContact} className="font-semibold text-ink">{c.full_name || 'ללא שם'}</ContactLink></span></td>
                       <td><span className="num">{c.phone}</span></td>
                       <td>{c.email}</td>
                       <td>{st && <Badge color={st.color}>{st.name}</Badge>}</td>
                       <td>{userName(c.owner_id) || <span className="text-slate-400">לא משויך</span>}</td>
-                      <td>{c.city}</td>
-                      <td>{c.party_type === 'buyer' ? 'קונה' : c.party_type === 'seller' ? 'מוכר' : ''}</td>
+                      <td>{lastLead(c.id) ? <LeadFlag lead={lastLead(c.id)!} kind="handled" /> : <span className="text-slate-300">—</span>}</td>
+                      <td>{lastLead(c.id) ? <LeadFlag lead={lastLead(c.id)!} kind="relevant" /> : <span className={`text-base ${c.not_relevant ? 'no' : 'yes'}`}>{c.not_relevant ? '✖' : '✔'}</span>}</td>
                       <td>{fmtDate(c.registered_at)}</td>
                       <td className="!text-slate-500">{c.last_activity_at ? timeAgo(c.last_activity_at) : 'אין'}</td>
                       <td><span className="block max-w-48 truncate">{c.notes}</span></td>

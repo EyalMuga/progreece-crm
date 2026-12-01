@@ -1,5 +1,7 @@
 import { useEffect, type ButtonHTMLAttributes, type ReactNode } from 'react'
 import { X } from 'lucide-react'
+import { api } from '../lib/api'
+import { contactHref } from '../lib/util'
 
 type BtnProps = ButtonHTMLAttributes<HTMLButtonElement> & { variant?: 'primary' | 'confirm' | 'ghost' | 'outline' | 'danger'; size?: 'sm' | 'md' }
 export function Btn({ variant = 'outline', size = 'md', className = '', ...p }: BtnProps) {
@@ -77,3 +79,9 @@ export function Spinner() {
 export const ErrorNote = ({ error }: { error: unknown }) => (
   <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{error instanceof Error ? error.message : 'אירעה שגיאה'}</p>
 )
+
+/** שם מתעניין: לחיצה פותחת את הכרטיס שלו בכרטיסייה חדשה (בהדגמה, בחלון צד) */
+export function ContactLink({ id, children, className = '', onOpen }: { id: string; children: ReactNode; className?: string; onOpen: (id: string) => void }) {
+  if (api.mode === 'demo') return <button type="button" className={`text-right hover:text-brand hover:underline ${className}`} onClick={(e) => { e.stopPropagation(); onOpen(id) }}>{children}</button>
+  return <a href={contactHref(id)} target="_blank" rel="noreferrer" title="פתיחת כרטיס המתעניין בכרטיסייה חדשה" className={`hover:text-brand hover:underline ${className}`} onClick={(e) => e.stopPropagation()}>{children}</a>
+}

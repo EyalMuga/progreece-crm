@@ -1,13 +1,13 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Ban, CalendarPlus, Check, HandCoins, ListPlus, Mail, Maximize2, MessageCircle, MessageSquare, Minimize2, MoreVertical, Pencil, Phone, Pin, Printer, Sparkles, StickyNote, Table2, Trash2, X } from 'lucide-react'
+import { Ban, CalendarPlus, ExternalLink, Check, HandCoins, ListPlus, Mail, Maximize2, MessageCircle, MessageSquare, Minimize2, MoreVertical, Pencil, Phone, Pin, Printer, Sparkles, StickyNote, Table2, Trash2, X } from 'lucide-react'
 import { KindIcon } from './icons'
 import WhatsAppChat from './WhatsAppChat'
 import { LeadOrigin, LeadOriginButton } from './LeadOrigin'
 import { api } from '../lib/api'
 import { useApp } from '../lib/store'
 import type { Activity, ActivityKind, Contact, ContactInput, Opportunity } from '../lib/types'
-import { fmtDate, fmtDateTime, kindLabel, leadStatusLabel, timeAgo, waLink } from '../lib/util'
+import { contactHref, fmtDate, fmtDateTime, kindLabel, leadStatusLabel, timeAgo, waLink } from '../lib/util'
 import { Badge, Btn, Empty, ErrorNote, Field, Spinner } from './ui'
 import { money } from './charts'
 
@@ -20,7 +20,7 @@ const later: Partial<Record<Tab, [string, string]>> = {
   mailing: ['דיוור ישיר', 'צירוף לרשימות דיוור ייפתח עם חיבור ספק הדיוור. אישור הדיוור של המתעניין נשמר כבר עכשיו בפרטי מתעניין.'],
 }
 
-export default function ContactDrawer({ id, onClose }: { id: string; onClose: () => void }) {
+export default function ContactDrawer({ id, onClose, page = false }: { id: string; onClose: () => void; page?: boolean }) {
   const { lookups, userName, openActivity, openOpportunity } = useApp()
   const qc = useQueryClient()
   const [tab, setTab] = useState<Tab>('file')
@@ -32,9 +32,11 @@ export default function ContactDrawer({ id, onClose }: { id: string; onClose: ()
   const q = useQuery({ queryKey: ['contacts', 'one', id], queryFn: () => api.getContact(id) })
   const c = q.data
   useEffect(() => {
+    if (page) return
     const h = (e: KeyboardEvent) => e.key === 'Escape' && !document.querySelector('[role=dialog][aria-modal=true]:not([data-drawer])') && onClose()
     window.addEventListener('keydown', h); return () => window.removeEventListener('keydown', h)
-  }, [onClose])
+  }, [onClose, page])
+  useEffect(() => { if (page && c) document.title = `${c.full_name} · כרטיס מתעניין` }, [page, c])
   const patch = useMutation({
     mutationFn: (p: ContactInput) => api.updateContact(id, p),
     onSuccess: () => { for (const k of ['contacts', 'leads']) void qc.invalidateQueries({ queryKey: [k] }) },
@@ -47,17 +49,18 @@ export default function ContactDrawer({ id, onClose }: { id: string; onClose: ()
     : <button key={label} onClick={onClick} aria-label={label} title={label} className="rounded-full p-1.5 hover:bg-slate-100" style={{ color }}>{node}</button>
 
   return (
-    <div className="fixed inset-0 z-40 flex justify-end" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="absolute inset-0 bg-ink/40" onClick={onClose} />
+    <div className={page ? 'flex min-h-screen' : 'fixed inset-0 z-40 flex justify-end'} onMouseDown={(e) => !page && e.target === e.currentTarget && onClose()}>
+      {!page && <div className="absolute inset-0 bg-ink/40" onClick={onClose} />}
       {/* כרטיס מתעניין במבנה של Bmby: פאנל צד מימין, תוכן משמאל */}
-      <aside role="dialog" aria-modal="true" data-drawer aria-label="כרטיס מתעניין" className={`anim-drawer relative mr-auto flex h-full w-full flex-col bg-sand shadow-pop lg:flex-row ${full ? 'lg:w-[calc(100vw-78px)]' : 'lg:w-[min(1120px,calc(100vw-84px))]'}`}>
+      <aside role="dialog" aria-modal="true" data-drawer aria-label="כרטיס מתעניין" className={page ? 'relative flex min-h-screen w-full flex-col bg-sand lg:h-screen lg:flex-row' : `anim-drawer relative mr-auto flex h-full w-full flex-col bg-sand shadow-pop lg:flex-row ${full ? 'lg:w-[calc(100vw-78px)]' : 'lg:w-[min(1120px,calc(100vw-84px))]'}`}>
         {!c ? (q.error ? <div className="p-5"><ErrorNote error={q.error} /></div> : <div className="flex-1"><Spinner /></div>) : (
           <>
             <div className="flex shrink-0 flex-col border-line bg-white lg:w-[270px] lg:border-l lg:shadow-card">
               <div className="relative border-b border-line px-4 pb-3 pt-3">
                 <div className="mb-2 flex items-center gap-0.5 text-[#7b8a97]">
                   <button onClick={onClose} aria-label="סגירה" title="סגירה" className="rounded p-1 hover:bg-slate-100"><X size={18} /></button>
-                  <button onClick={() => setFull(!full)} aria-label={full ? 'חלון צד' : 'מסך מלא'} title={full ? 'חלון צד' : 'מסך מלא'} className="hidden rounded p-1 hover:bg-slate-100 lg:block">{full ? <Minimize2 size={16} /> : <Maximize2 size={16} />}</button>
+                  {!page && <a href={contactHref(id)} target="_blank" rel="noreferrer" aria-label="פתיחה בכרטיסייה חדשה" title="פתיחה בכרטיסייה חדשה" className="hidden rounded p-1 hover:bg-slate-100 lg:block"><ExternalLink size={16} /></a>}
+                  {!page && <button onClick={() => setFull(!full)} aria-label={full ? 'חלון צד' : 'מסך מלא'} title={full ? 'חלון צד' : 'מסך מלא'} className="hidden rounded p-1 hover:bg-slate-100 lg:block">{full ? <Minimize2 size={16} /> : <Maximize2 size={16} />}</button>}
                   <span className="flex-1" />
                   <button onClick={() => window.print()} aria-label="הדפסה" title="הדפסה" className="rounded p-1 hover:bg-slate-100"><Printer size={17} /></button>
                   <button onClick={() => setTab('details')} aria-label="כל הפרטים" title="כל הפרטים" className="rounded p-1 hover:bg-slate-100"><Table2 size={17} /></button>

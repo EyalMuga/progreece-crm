@@ -5,7 +5,7 @@ import { api } from '../lib/api'
 import { useApp } from '../lib/store'
 import type { LeadQuery, LeadRow, LeadStatus, SavedView } from '../lib/types'
 import { addDays, downloadCsv, endOfDay, fmtDateTime, fmtDuration, leadStatusLabel, startOfDay, toDateInput, waLink } from '../lib/util'
-import { Badge, Btn, Empty, ErrorNote, Modal, Pager, Spinner } from '../components/ui'
+import { Badge, Btn, ContactLink, Empty, ErrorNote, Modal, Pager, Spinner } from '../components/ui'
 import { LeadFlag, LeadOriginButton, leadAnswers } from '../components/LeadOrigin'
 import { Donut, Gauge } from '../components/charts'
 
@@ -18,7 +18,7 @@ const cstatus = (l: LeadRow, x: App) => x.lookups.statuses.find((s) => s.id === 
 // ברירת המחדל: העמודות והסדר של טבלת "מתעניינים חדשים" ב-Bmby. שאר העמודות ב"בחירת עמודות".
 const allCols: Col[] = [
   { key: 'owner', label: 'איש מכירות', on: true, ...t((l, x) => x.userName(l.contact_owner_id ?? l.rep_id)) },
-  { key: 'name', label: 'שם המתעניין', on: true, render: (l, x) => <button className="font-semibold text-[#33434f] hover:text-brand hover:underline" onClick={() => x.openContact(l.contact_id)}>{l.contact_name || 'ללא שם'}{l.is_returning && <span className="mr-1.5 text-[11px] font-normal text-violet">חוזר</span>}</button>, text: (l) => l.contact_name },
+  { key: 'name', label: 'שם המתעניין', on: true, render: (l, x) => <><ContactLink id={l.contact_id} onOpen={x.openContact} className="font-semibold text-[#33434f]">{l.contact_name || 'ללא שם'}</ContactLink>{l.is_returning && <span className="mr-1.5 text-[11px] font-normal text-violet">חוזר</span>}</>, text: (l) => l.contact_name },
   { key: 'media', label: 'מקור הגעה', on: true, ...t(media) },
   { key: 'project', label: 'מוצר', on: true, ...t((l, x) => x.lookups.projects.find((p) => p.id === l.project_id)?.name) },
   { key: 'cstatus', label: 'סטטוס', on: true, ...t((l, x) => cstatus(l, x)?.name) },

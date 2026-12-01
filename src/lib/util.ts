@@ -49,3 +49,6 @@ export function downloadCsv(name: string, rows: (string | number | null | undefi
   a.href = URL.createObjectURL(blob); a.download = name; a.click()
   setTimeout(() => URL.revokeObjectURL(a.href), 1000)
 }
+
+/** כתובת כרטיס מתעניין שנפתח בכרטיסייה נפרדת */
+export const contactHref = (id: string) => `${location.pathname}${location.search}#/contact/${id}`

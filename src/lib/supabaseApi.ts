@@ -151,6 +151,14 @@ export function createSupabaseApi(url: string, anonKey: string): Api {
     },
     async createContact(input) { return check(await sb.from('contacts').insert(input).select().single()) as Contact },
     async updateContact(id, patch) { return check(await sb.from('contacts').update(patch).eq('id', id).select().single()) as Contact },
+    async latestLeads(ids) {
+      if (!ids.length) return {}
+      const res = await sb.from('leads').select('id, contact_id, status, created_at').in('contact_id', ids).is('deleted_at', null).order('created_at', { ascending: false })
+      if (res.error) throw new Error(res.error.message)
+      const out: Record<string, { id: string; status: Lead['status'] }> = {}
+      for (const l of res.data ?? []) if (!out[l.contact_id]) out[l.contact_id] = { id: l.id, status: l.status }
+      return out
+    },
     async contactLeads(id) {
       return check(await sb.from('leads').select('*').eq('contact_id', id).is('deleted_at', null).order('created_at', { ascending: false })) as Lead[]
     },

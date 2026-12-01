@@ -416,6 +416,11 @@ export const demoApi: Api = {
     emit('contacts', 'UPDATE')
     return wait(c)
   },
+  latestLeads: (ids) => {
+    const out: Record<string, Pick<Lead, 'id' | 'status'>> = {}
+    for (const l of [...leads].sort((a, b) => (a.created_at < b.created_at ? 1 : -1))) if (ids.includes(l.contact_id) && !out[l.contact_id]) out[l.contact_id] = { id: l.id, status: l.status }
+    return wait(out)
+  },
   contactLeads: (id) => wait(leads.filter((l) => l.contact_id === id).sort((a, b) => (a.created_at < b.created_at ? 1 : -1))),
   contactPersons: (id) => wait(persons.filter((p) => p.contact_id === id)),
   async saveContactPerson(p) {
