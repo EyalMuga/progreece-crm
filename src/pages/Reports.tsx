@@ -9,6 +9,9 @@ import RangeBar, { initialRange, rangeIso } from '../components/RangeBar'
 import { Columns, HBars, Lines, eur } from '../components/charts'
 import { fmtDateTime } from '../lib/util'
 import { Btn, Empty, ErrorNote, Spinner } from '../components/ui'
+import { DealsDialog, MeetingsDialog, moneyAll, sumByCur } from '../components/DealsDialog'
+import { useNavigate } from 'react-router-dom'
+import type { Activity } from '../lib/types'
 
 // כל דוח = קיבוץ של הלידים לפי ממד אחד. שמות הדוחות כמו ב-Bmby.
 const reports: { id: string; name: string; dim: ReportDim; about: string; cost?: boolean }[] = [
@@ -42,11 +45,12 @@ const net = (o: Opportunity) => (o.price ?? 0) - (o.discount ?? 0)
 function ExtraReport({ id, from, to, reps }: { id: string; from: string; to: string; reps: string[] }) {
   const { userName } = useApp()
   const r = extra.find((x) => x.id === id)!
+  const [open, setOpen] = useState<string | null>(null)
   const opps = useQuery({ queryKey: ['opportunities', 'report', reps], queryFn: () => api.listOpportunities({ ownerIds: reps.length ? reps : undefined }), enabled: r.by !== 'meetings' })
   const meets = useQuery({ queryKey: ['activities', 'report', from, to, reps], queryFn: () => api.listActivities({ from, to, kinds: ['meeting'], ownerIds: reps.length ? reps : undefined, status: 'all' }), enabled: r.by === 'meetings' })
   if (opps.isLoading || meets.isLoading) return <Spinner />
   if ((opps.error ?? meets.error) != null) return <ErrorNote error={opps.error ?? meets.error} />
-  let head: string[]; let body: (string | number)[][]
+  let head: string[]; let body: (string | number)[][]; const drill = new Map<string, Opportunity[]>()
   if (r.by === 'meetings') {
     const g = new Map<string, { n: number; done: number; open: number; cancelled: number }>()
     for (const a of meets.data ?? []) { const k = userName(a.owner_id) || 'לא משויך'; const v = g.get(k) ?? { n: 0, done: 0, open: 0, cancelled: 0 }; v.n++; v[a.status]++; g.set(k, v) }
@@ -60,13 +64,15 @@ function ExtraReport({ id, from, to, reps }: { id: string; from: string; to: str
     const g = new Map<string, Opportunity[]>()
     for (const o of list) g.set(key(o), [...(g.get(key(o)) ?? []), o])
     const rows = [...g].sort((a, b) => (r.by === 'month' || r.by === 'day' ? (a[0] < b[0] ? 1 : -1) : b[1].length - a[1].length))
-    if (r.by === 'reason') { head = ['סיבה', 'עסקאות', 'היקף שאבד']; body = rows.map(([k, v]) => [k, v.length, eur(v.reduce((t, o) => t + net(o), 0))]) }
+    for (const [k, v] of rows) drill.set(k, v)
+    if (r.by === 'reason') { head = ['סיבה', 'עסקאות', 'היקף שאבד']; body = rows.map(([k, v]) => [k, v.length, moneyAll(sumByCur(v), '—')]) }
     else {
       head = [r.by === 'owner' ? 'איש מכירות' : r.by === 'project' ? 'פרויקט' : r.by === 'month' ? 'חודש' : 'יום', 'הזדמנויות', 'פתוחות', 'מכירות', 'היקף מכירות', 'הנחות', 'עסקה ממוצעת', 'הפסדים', '% סגירה']
       body = rows.map(([k, v]) => {
         const won = v.filter((o) => o.status === 'won'); const lost = v.filter((o) => o.status === 'lost' || o.status === 'cancelled')
         const val = won.reduce((t, o) => t + net(o), 0)
-        return [k, v.length, v.filter((o) => o.status === 'open').length, won.length, eur(val) || '—', eur(won.reduce((t, o) => t + (o.discount ?? 0), 0)) || '—', won.length ? eur(val / won.length) : '—', lost.length, pct(won.length, won.length + lost.length)]
+        void val
+        return [k, v.length, v.filter((o) => o.status === 'open').length, won.length, moneyAll(sumByCur(won), '—'), eur(won.reduce((t, o) => t + (o.discount ?? 0), 0)) || '—', won.length ? moneyAll(Object.fromEntries(Object.entries(sumByCur(won)).map(([c, n]) => [c, n / won.filter((o) => o.currency === c).length])), '—') : '—', lost.length, pct(won.length, won.length + lost.length)]
       })
     }
   }
@@ -75,8 +81,10 @@ function ExtraReport({ id, from, to, reps }: { id: string; from: string; to: str
       <div className="flex justify-end"><Btn size="sm" onClick={() => downloadCsv(`${r.name}.csv`, [head, ...body])}><Download size={14} />ייצוא ל-Excel</Btn></div>
       {body.length === 0 ? <div className="card"><Empty title="אין נתונים בתקופה שנבחרה" /></div> : (
         <div className="card overflow-x-auto"><table className="tbl"><thead><tr>{head.map((h) => <th key={h}>{h}</th>)}</tr></thead>
-          <tbody>{body.map((row) => <tr key={String(row[0])}>{row.map((v, i) => <td key={i} className={i === 0 ? 'font-medium !text-ink' : ''}>{v}</td>)}</tr>)}</tbody></table></div>
+          <tbody>{body.map((row) => <tr key={String(row[0])} className={drill.has(String(row[0])) ? 'cursor-pointer' : ''} onClick={() => drill.has(String(row[0])) && setOpen(String(row[0]))}>{row.map((v, i) => <td key={i} className={i === 0 ? 'font-medium !text-ink' : ''}>{v}</td>)}</tr>)}</tbody></table></div>
       )}
+      {drill.size > 0 && <p className="text-[11px] text-slate-400">לחיצה על שורה פותחת את רשימת העסקאות שלה: שמות, מוצרים וסכומים.</p>}
+      {open && drill.has(open) && <DealsDialog title={`${r.name}: ${open}`} opps={drill.get(open)!} onClose={() => setOpen(null)} />}
     </>
   )
 }
@@ -109,6 +117,8 @@ const days = ['', 'ראשון', 'שני', 'שלישי', 'רביעי', 'חמיש�
 function SalesBoard({ from, to, reps }: { from: string; to: string; reps: string[] }) {
   const { lookups, userName } = useApp()
   const [top, setTop] = useState<'won' | 'opps'>('won')
+  const nav = useNavigate()
+  const [list, setList] = useState<{ title: string; opps?: Opportunity[]; meetings?: Activity[] } | null>(null)
   const byRep = useQuery({ queryKey: ['leads', 'report', 'rep', from, to, reps], queryFn: () => api.report('rep', from, to, reps) })
   const opps = useQuery({ queryKey: ['opportunities', 'report', reps], queryFn: () => api.listOpportunities({ ownerIds: reps.length ? reps : undefined }) })
   const meets = useQuery({ queryKey: ['activities', 'report', from, to, reps], queryFn: () => api.listActivities({ from, to, kinds: ['meeting'], ownerIds: reps.length ? reps : undefined, status: 'all' }) })
@@ -127,7 +137,6 @@ function SalesBoard({ from, to, reps }: { from: string; to: string; reps: string
   for (const m of [...ms].sort((a, b) => ((a.start_at ?? '') < (b.start_at ?? '') ? -1 : 1))) { const n = (seen.get(m.contact_id ?? m.id) ?? 0) + 1; seen.set(m.contact_id ?? m.id, n); order.set(m.id, n) }
   const first = ms.filter((m) => order.get(m.id) === 1), again = ms.filter((m) => (order.get(m.id) ?? 0) > 1)
   const cancelledM = (meets.data ?? []).filter((m) => m.status === 'cancelled').length
-  const wonVal = won.reduce((t, o) => t + net(o), 0)
   const days = won.length ? Math.round(won.reduce((t, o) => t + (new Date(o.closed_at!).getTime() - new Date(o.created_at).getTime()) / 864e5, 0) / won.length) : null
   const months = new Set<string>(); for (let d = new Date(from); d <= new Date(to); d.setMonth(d.getMonth() + 1, 1)) months.add(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`)
   const target = (uid: string | null) => (goals.data ?? []).filter((g) => g.metric === 'won' && months.has(g.month.slice(0, 7)) && (uid ? g.user_id === uid : !g.user_id)).reduce((t, g) => t + Number(g.target), 0)
@@ -136,8 +145,16 @@ function SalesBoard({ from, to, reps }: { from: string; to: string; reps: string
     ['מתעניינים', L.handled, 'טופלו בתקופה', `${L.leads - L.ret} מתעניינים חדשים (${pct(L.leads - L.ret, L.leads)})`, `${L.nr} לא רלוונטי (${pct(L.nr, L.leads)})`, '#29abe2'],
     ['פגישות', ms.length, 'נקבעו בתקופה', `${again.length} פגישה 2+ (${pct(again.length, ms.length)})`, `${cancelledM} בוטלו (${pct(cancelledM, ms.length + cancelledM)})`, '#f5a623'],
     ['הזדמנויות מכירה', opened.length, 'נפתחו בתקופה', `${opened.filter((o) => o.status === 'won').length} הפכו לעסקה (${pct(opened.filter((o) => o.status === 'won').length, opened.length)})`, `${lost.length} לא רלוונטי (${pct(lost.length, opened.length)})`, '#a763c9'],
-    ['עסקאות', won.length, 'נחתמו', eur(wonVal) || '€0', `${lost.length} בוטלו`, '#8cc63f'],
+    ['עסקאות', won.length, 'נחתמו', moneyAll(sumByCur(won)), `${lost.length} בוטלו`, '#8cc63f'],
   ]
+  const openAll = all.filter((o) => o.status === 'open')
+  const drill: Record<string, () => void> = {
+    'מתעניינים': () => nav('/leads'),
+    'פגישות': () => setList({ title: 'פגישות שנקבעו בתקופה', meetings: meets.data ?? [] }),
+    'הזדמנויות מכירה': () => setList({ title: 'הזדמנויות מכירה שנפתחו בתקופה', opps: opened }),
+    'עסקאות': () => setList({ title: 'עסקאות שנחתמו בתקופה', opps: won }),
+  }
+  const avgWon = Object.fromEntries(Object.entries(sumByCur(won)).map(([c, n]) => [c, n / won.filter((o) => o.currency === c).length]))
   const users = lookups.users.filter((u) => u.is_active && (!reps.length || reps.includes(u.id)))
   const projects = lookups.projects.map((p) => ({ label: p.name, value: (top === 'won' ? won : opened).filter((o) => o.project_id === p.id).length })).sort((a, b) => b.value - a.value)
   const stat = (label: string, value: string, sub?: string) => <div className="border-b border-line py-3 last:border-0"><div className="text-xs text-slate-600">{label}</div><div className="mt-0.5 text-2xl font-semibold leading-tight text-[#33434f]">{value}</div>{sub && <div className="text-[11px] text-slate-500">{sub}</div>}</div>
@@ -146,10 +163,12 @@ function SalesBoard({ from, to, reps }: { from: string; to: string; reps: string
 
   return (
     <div className="space-y-4">
+      {list?.opps && <DealsDialog title={list.title} sub={`${fmtDateTime(from).slice(0, 8)} עד ${fmtDateTime(to).slice(0, 8)}`} opps={list.opps} onClose={() => setList(null)} />}
+      {list?.meetings && <MeetingsDialog title={list.title} meetings={list.meetings} onClose={() => setList(null)} />}
       <section className="card grid gap-4 p-5 sm:grid-cols-3">
-        {([[eur(wonVal) || '€0', `${won.length} עסקאות שנחתמו בתקופה`, 'text-ok'], [eur(all.filter((o) => o.status === 'open').reduce((t, o) => t + net(o), 0)) || '€0', `${all.filter((o) => o.status === 'open').length} הזדמנויות פתוחות`, 'text-brand'],
-          [eur(lost.reduce((t, o) => t + net(o), 0)) || '€0', `${lost.length} עסקאות שבוטלו`, 'text-alert']] as [string, string, string][]).map(([v, l, c]) => (
-          <div key={l} className="text-center"><div className={`text-[28px] font-semibold ${c}`}>{v}</div><div className="text-sm text-slate-600">{l}</div></div>
+        {([[moneyAll(sumByCur(won)), `${won.length} עסקאות שנחתמו בתקופה`, 'text-ok', won, 'עסקאות שנחתמו בתקופה'], [moneyAll(sumByCur(openAll)), `${openAll.length} הזדמנויות פתוחות`, 'text-brand', openAll, 'הזדמנויות פתוחות'],
+          [moneyAll(sumByCur(lost)), `${lost.length} עסקאות שבוטלו`, 'text-alert', lost, 'עסקאות שבוטלו']] as [string, string, string, Opportunity[], string][]).map(([v, l, c, o, t]) => (
+          <button key={l} type="button" onClick={() => setList({ title: t, opps: o })} title="לחיצה מציגה את הרשימה" className="rounded-lg py-1 text-center hover:bg-[#f4f6fb]"><div className={`text-[26px] font-semibold ${c}`}>{v}</div><div className="text-sm text-slate-600 underline decoration-dotted underline-offset-4">{l}</div></button>
         ))}
       </section>
       <div className="grid gap-4 xl:grid-cols-2">
@@ -157,7 +176,7 @@ function SalesBoard({ from, to, reps }: { from: string; to: string; reps: string
           <h2 className="mb-3 text-[1.12rem] font-normal text-[#2f3a43]">לוח תוצאות</h2>
           <div className="grid grid-cols-2 gap-y-5 sm:grid-cols-4 sm:divide-x sm:divide-x-reverse sm:divide-line">
             {board.map(([t, n, sub, a, b, c]) => (
-              <div key={t} className="px-3 text-center">
+              <div key={t} role="button" tabIndex={0} title="לחיצה מציגה את הרשימה" onClick={drill[t]} onKeyDown={(e) => e.key === 'Enter' && drill[t]?.()} className="cursor-pointer rounded-lg px-3 py-1 text-center hover:bg-[#f4f6fb]">
                 <div className="text-sm text-slate-700">{t}</div>
                 <div className="digits my-2 text-[40px] leading-none" style={{ color: c }}>{n}</div>
                 <div className="text-xs text-slate-600">{sub}</div>
@@ -169,7 +188,7 @@ function SalesBoard({ from, to, reps }: { from: string; to: string; reps: string
         </section>
         <section className="card grid grid-cols-2 gap-x-6 p-5">
           <h2 className="col-span-2 mb-1 text-[1.12rem] font-normal text-[#2f3a43]">סטטיסטיקה</h2>
-          <div>{stat('זמן ממוצע לעסקה', days == null ? '—' : `${days} ימים`, 'מפתיחת ההזדמנות ועד סגירה')}{stat('עסקה ממוצעת', won.length ? eur(wonVal / won.length) : '—')}</div>
+          <div>{stat('זמן ממוצע לעסקה', days == null ? '—' : `${days} ימים`, 'מפתיחת ההזדמנות ועד סגירה')}{stat('עסקה ממוצעת', won.length ? moneyAll(avgWon) : '—')}</div>
           <div>{stat('אחוז סגירת עסקאות מפגישות', pct(won.length, ms.length))}{stat('הפרש מיעד מכירות', teamTarget ? `${won.length - teamTarget > 0 ? '+' : ''}${won.length - teamTarget}` : 'לא הוגדרו יעדים', teamTarget ? `יעד ${teamTarget} עסקאות` : 'מגדירים בהגדרות ← הגדרת יעדים')}</div>
         </section>
       </div>
@@ -210,7 +229,7 @@ function SalesBoard({ from, to, reps }: { from: string; to: string; reps: string
                   {cell(r?.returning_leads ?? 0)}{cell(r ? r.leads - r.returning_leads : 0, r ? `(${pct(r.leads - r.returning_leads, r.leads)})` : '')}{cell(handled)}
                   {cell(um.length)}{cell(um.filter((m) => order.get(m.id) === 1).length, `(${pct(um.filter((m) => order.get(m.id) === 1).length, um.length)})`)}{cell(um.filter((m) => (order.get(m.id) ?? 0) > 1).length, `(${pct(um.filter((m) => (order.get(m.id) ?? 0) > 1).length, um.length)})`)}
                   {cell(uo.length)}{cell(uo.filter((o) => o.status === 'won').length, `(${pct(uo.filter((o) => o.status === 'won').length, uo.length)})`)}{cell(stale.filter((o) => o.owner_id === u.id).length)}{cell(ul.length, '', '!text-alert')}
-                  {cell(tg)}{cell(uw.length, eur(uw.reduce((t, o) => t + net(o), 0)))}{cell(tg ? uw.length - tg : '')}{cell(ul.length)}
+                  {cell(tg)}{cell(uw.length, moneyAll(sumByCur(uw), ''))}{cell(tg ? uw.length - tg : '')}{cell(ul.length)}
                 </tr>
               )
             })}
