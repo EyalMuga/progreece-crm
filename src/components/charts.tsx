@@ -78,3 +78,28 @@ export function hue(name: string) {
   return palette[h % palette.length]
 }
 export const eur = (n: number | null | undefined) => (n == null ? '' : '€' + Math.round(n).toLocaleString('en-US'))
+
+/** גרף קווים: כמה סדרות על אותו ציר */
+export function Lines({ labels, series, height = 190 }: { labels: string[]; series: { name: string; color: string; values: number[] }[]; height?: number }) {
+  const W = 700, H = height, L = 30, B = 22, T = 8
+  const max = Math.max(1, ...series.flatMap((s) => s.values))
+  const top = Math.ceil(max / 4) * 4 || 4
+  const x = (i: number) => L + (labels.length <= 1 ? 0 : (i / (labels.length - 1)) * (W - L - 8))
+  const y = (v: number) => T + (1 - v / top) * (H - T - B)
+  const every = Math.ceil(labels.length / 10)
+  return (
+    <div dir="ltr">
+      <div className="mb-1 flex flex-wrap gap-4 text-xs italic text-slate-600">{series.map((s) => <span key={s.name} className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full" style={{ background: s.color }} />{s.name}</span>)}</div>
+      <svg viewBox={`0 0 ${W} ${H}`} className="w-full" role="img" aria-label={series.map((s) => s.name).join(', ')}>
+        {[0, 1, 2, 3, 4].map((k) => { const v = (top / 4) * k; return <g key={k}><line x1={L} x2={W - 8} y1={y(v)} y2={y(v)} stroke="#e6eaef" /><text x={L - 6} y={y(v) + 3} textAnchor="end" fontSize="10" fill="#8795a1">{v}</text></g> })}
+        {series.map((s) => (
+          <g key={s.name}>
+            <polyline fill="none" stroke={s.color} strokeWidth="2.5" strokeLinejoin="round" points={s.values.map((v, i) => `${x(i)},${y(v)}`).join(' ')} />
+            {s.values.map((v, i) => <circle key={i} cx={x(i)} cy={y(v)} r="4.5" fill={s.color}><title>{`${labels[i]}: ${v} ${s.name}`}</title></circle>)}
+          </g>
+        ))}
+        {labels.map((l, i) => (i % every === 0 ? <text key={i} x={x(i)} y={H - 6} textAnchor="middle" fontSize="10" fill="#8795a1">{l}</text> : null))}
+      </svg>
+    </div>
+  )
+}
