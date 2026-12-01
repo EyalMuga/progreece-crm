@@ -223,6 +223,10 @@ export interface Api {
   listActivities(q: ActivityQuery & { contactId?: string }): Promise<Activity[]>
   createActivity(input: ActivityInput): Promise<Activity>
   updateActivity(id: string, patch: Partial<ActivityInput>): Promise<void>
+  /** מחיקת מתעניין עם כל מה ששייך לו (מנהלים בלבד) */
+  deleteContact(id: string): Promise<void>
+  /** מחיקת לידים. המתעניין נשאר */
+  deleteLeads(ids: string[]): Promise<number>
   /** מחיקת הערה, משימה או פגישה (נשמרת בלוג, לא מוצגת יותר) */
   deleteActivity(id: string): Promise<void>
   /** מחיקת הזדמנות מכירה / הצעת מחיר. יחידה ששויכה אליה חוזרת למלאי */

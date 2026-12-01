@@ -237,6 +237,8 @@ export function createSupabaseApi(url: string, anonKey: string): Api {
     async leadsByDay(from, to, projectId) {
       return check(await sb.rpc('leads_by_day', { p_from: from, p_to: to, p_project: projectId ?? null }).limit(20000)) as { day: string; media_id: string | null; leads: number }[]
     },
+    async deleteContact(id) { check(await sb.rpc('delete_contact', { p_contact: id })) },
+    async deleteLeads(ids) { return check(await sb.rpc('delete_leads', { p_ids: ids })) as number },
     async deleteActivity(id) {
       const r = check(await sb.from('activities').update({ deleted_at: new Date().toISOString() }).eq('id', id).select('id')) as unknown[]
       if (!r.length) throw new Error('אין הרשאה למחוק את הפעולה הזו. רק מי שיצר אותה, מי שאחראי עליה או מנהל.')

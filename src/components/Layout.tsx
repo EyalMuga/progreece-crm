@@ -87,7 +87,7 @@ export default function Layout({ children }: { children: ReactNode }) {
   const short: Record<string, string> = { '/leads': 'פרסום ושיווק', '/pipeline': 'מכירות', '/inventory': 'מלאי', '/team': 'אנשי מכירות' }
   const rail = (
     <nav aria-label="תפריט ראשי" className="flex h-full flex-col items-stretch overflow-y-auto bg-[linear-gradient(180deg,#44535e,#36434d)] [scrollbar-width:none]">
-      <div className="flex justify-center border-b border-black/10 py-3" title="Avelon CRM"><span className="flex h-11 w-11 items-center justify-center rounded-xl bg-white"><Mark size={22} /></span></div>
+      <div className="flex flex-col items-center gap-1.5 border-b border-black/15 pb-3 pt-4" title="Avelon CRM"><Mark size={30} /><span dir="ltr" className="text-[10px] font-semibold tracking-[0.14em] text-white/70" style={{ fontFamily: 'var(--font-brand)' }}>AVELON</span></div>
       {railItems.map((n) => (
         <NavLink key={n.to} to={n.to} end={n.end} title={n.label}
           className={({ isActive }) => `relative flex flex-col items-center gap-2 border-b border-black/10 px-1.5 py-[1.05rem] text-center text-[0.84rem] font-normal leading-tight transition-colors ${isActive ? 'bg-[#2c3842] text-brand' : n.to.startsWith('/soon') ? 'text-white/40 hover:text-white/75' : 'text-white hover:bg-[#4c5b66]'}`}>

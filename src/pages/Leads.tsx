@@ -5,7 +5,7 @@ import { api } from '../lib/api'
 import { useApp } from '../lib/store'
 import type { LeadQuery, LeadRow, LeadStatus, SavedView } from '../lib/types'
 import { addDays, downloadCsv, endOfDay, fmtDateTime, fmtDuration, leadStatusLabel, startOfDay, toDateInput, waLink } from '../lib/util'
-import { Badge, Btn, ContactLink, Empty, ErrorNote, Modal, Pager, Spinner } from '../components/ui'
+import { Badge, Btn, ContactLink, DeleteBtn, Empty, ErrorNote, Modal, Pager, Spinner } from '../components/ui'
 import { LeadTypeIcon } from '../components/icons'
 import { LeadFlag, LeadOriginButton, leadAnswers } from '../components/LeadOrigin'
 import { Donut, Gauge } from '../components/charts'
@@ -87,6 +87,7 @@ export default function Leads() {
   useEffect(() => { if (list.data) seen.current = new Set([...(seen.current ?? []), ...list.data.rows.map((r) => r.id)]) }, [list.data])
 
   const refresh = () => { void qc.invalidateQueries({ queryKey: ['leads'] }); void qc.invalidateQueries({ queryKey: ['summary'] }) }
+  const delLeads = useMutation({ mutationFn: () => api.deleteLeads([...sel]), onSuccess: () => { setSel(new Set()); refresh() } })
   const bulk = useMutation({ mutationFn: (patch: Parameters<typeof api.updateLeads>[1]) => api.updateLeads([...sel], patch), onSuccess: () => { setSel(new Set()); refresh() } })
   const one = useMutation({ mutationFn: ({ id, patch }: { id: string; patch: Parameters<typeof api.updateLead>[1] }) => api.updateLead(id, patch), onSuccess: refresh })
   // תצוגות שמורות: מסננים + עמודות, לכל משתמש
@@ -210,8 +211,9 @@ export default function Leads() {
                 <option value="">העברה לנציג…</option>{lookups.users.filter((u) => u.is_active).map((u) => <option key={u.id} value={u.id}>{u.full_name}</option>)}
               </select>
             )}
+            <DeleteBtn label={`מחיקת ${sel.size} לידים`} busy={delLeads.isPending} onDelete={() => delLeads.mutate()} />
             <Btn size="sm" variant="ghost" onClick={() => setSel(new Set())}>ביטול בחירה</Btn>
-            {bulk.error != null && <ErrorNote error={bulk.error} />}
+            {(bulk.error ?? delLeads.error) != null && <ErrorNote error={bulk.error ?? delLeads.error} />}
           </div>
         )}
 

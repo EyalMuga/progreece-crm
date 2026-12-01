@@ -199,3 +199,13 @@ select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-0000000000a2'
 do $$ begin update users set project_scope = '{}' where id = auth.uid(); exception when others then raise notice 'ok: blocked (%)', sqlerrm; end $$;
 reset role;
 select 'rep cannot clear own project scope', cardinality(project_scope) from users where id = '00000000-0000-0000-0000-0000000000a2';
+
+-- מחיקת ליד ומחיקת מתעניין
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-0000000000a3',false);
+set role authenticated;
+do $$ begin perform delete_contact((select id from contacts limit 1)); raise exception 'rep deleted a contact'; exception when insufficient_privilege then raise notice 'ok: rep cannot delete contact'; end $$;
+do $$ begin perform delete_leads(array(select id from leads where rep_id is distinct from auth.uid() limit 1)); raise exception 'rep deleted foreign lead'; exception when insufficient_privilege then raise notice 'ok: rep cannot delete other rep lead'; end $$;
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-0000000000a1',false);
+select 'admin deletes one lead', delete_leads(array(select id from leads order by created_at limit 1));
+select 'admin deletes contact', (delete_contact((select id from contacts where first_name = 'דנה')) ->> 'leads')::int >= 0;
+select 'deleted contact is gone from lists (0,0)', (select count(*) from contacts where first_name = 'דנה' and deleted_at is null), (select count(*) from leads_view where contact_name like 'דנה%');

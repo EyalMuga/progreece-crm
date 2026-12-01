@@ -485,6 +485,11 @@ export const demoApi: Api = {
     emit('activities', 'INSERT')
     return wait(a)
   },
+  async deleteContact(id) {
+    for (const list of [leads, activities, opportunities] as { contact_id?: string | null }[][]) for (let i = list.length - 1; i >= 0; i--) if (list[i].contact_id === id) list.splice(i, 1)
+    const i = contacts.findIndex((x) => x.id === id); if (i >= 0) contacts.splice(i, 1); emit('contacts', 'UPDATE')
+  },
+  async deleteLeads(ids) { let n = 0; for (let i = leads.length - 1; i >= 0; i--) if (ids.includes(leads[i].id)) { leads.splice(i, 1); n++ } emit('leads', 'UPDATE'); return n },
   async deleteActivity(id) { const i = activities.findIndex((x) => x.id === id); if (i >= 0) activities.splice(i, 1); emit('activities', 'UPDATE') },
   async deleteOpportunity(id) { const i = opportunities.findIndex((x) => x.id === id); if (i >= 0) opportunities.splice(i, 1) },
   async updateActivity(id, patch) {

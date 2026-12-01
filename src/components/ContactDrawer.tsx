@@ -10,7 +10,7 @@ import { api } from '../lib/api'
 import { useApp } from '../lib/store'
 import type { Activity, ActivityKind, Contact, ContactInput, Opportunity } from '../lib/types'
 import { contactHref, fmtDate, fmtDateTime, kindLabel, timeAgo, waLink } from '../lib/util'
-import { Badge, Btn, DeleteBtn, Empty, ErrorNote, Field, Spinner } from './ui'
+import { Badge, Btn, DeleteBtn, Empty, ErrorNote, Field, Modal, Spinner } from './ui'
 import { money } from './charts'
 
 type Tab = 'file' | 'calls' | 'persons' | 'docs' | 'details' | 'opps' | 'leads' | 'mailing' | 'log' | 'whatsapp'
@@ -22,11 +22,12 @@ const later: Partial<Record<Tab, [string, string]>> = {
 }
 
 export default function ContactDrawer({ id, onClose, page = false }: { id: string; onClose: () => void; page?: boolean }) {
-  const { lookups, userName, openActivity, openOpportunity } = useApp()
+  const { lookups, userName, openActivity, openOpportunity, isManager } = useApp()
   const qc = useQueryClient()
   const [tab, setTab] = useState<Tab>('file')
   const [full, setFull] = useState(false)
   const [kebab, setKebab] = useState(false)
+  const [askDel, setAskDel] = useState(false)
   const [tpl, setTpl] = useState(false)
   const [askNr, setAskNr] = useState(false)
   const srcs = useQuery({ queryKey: ['leads', 'contact', id], queryFn: () => api.contactLeads(id) })
@@ -39,6 +40,10 @@ export default function ContactDrawer({ id, onClose, page = false }: { id: strin
     window.addEventListener('keydown', h); return () => window.removeEventListener('keydown', h)
   }, [onClose, page])
   useEffect(() => { if (page && c) document.title = `${c.full_name} · כרטיס מתעניין` }, [page, c])
+  const delContact = useMutation({
+    mutationFn: () => api.deleteContact(id),
+    onSuccess: () => { void qc.invalidateQueries(); if (page) window.close(); onClose() },
+  })
   const patch = useMutation({
     mutationFn: (p: ContactInput) => api.updateContact(id, p),
     onSuccess: () => { for (const k of ['contacts', 'leads']) void qc.invalidateQueries({ queryKey: [k] }) },
@@ -55,6 +60,13 @@ export default function ContactDrawer({ id, onClose, page = false }: { id: strin
       {!page && <div className="absolute inset-0 bg-ink/40" onClick={onClose} />}
       {/* כרטיס מתעניין במבנה של Bmby: פאנל צד מימין, תוכן משמאל */}
       <aside role="dialog" aria-modal="true" data-drawer aria-label="כרטיס מתעניין" className={page ? 'relative flex min-h-screen w-full flex-col bg-sand lg:h-screen lg:flex-row' : `anim-drawer relative mr-auto flex h-full w-full flex-col bg-sand shadow-pop lg:flex-row ${full ? 'lg:w-[calc(100vw-98px)]' : 'lg:w-[min(1120px,calc(100vw-104px))]'}`}>
+        {askDel && c && (
+          <Modal title="מחיקת מתעניין" onClose={() => setAskDel(false)} footer={<><Btn onClick={() => setAskDel(false)}>ביטול</Btn><Btn variant="danger" disabled={delContact.isPending} onClick={() => delContact.mutate()}>{delContact.isPending ? 'מוחק…' : 'כן, למחוק'}</Btn></>}>
+            <p className="text-sm text-[#333c44]">למחוק את <b>{c.full_name || 'המתעניין'}</b>? יימחקו איתו הלידים, ההערות, המשימות, הפגישות והזדמנויות המכירה שלו. דירות ששויכו לעסקאות שלו יחזרו למלאי.</p>
+            <p className="mt-2 text-xs text-slate-500">המחיקה מסירה אותו מכל המסכים והדוחות. אם זו טעות, אפשר לבקש שחזור.</p>
+            {delContact.error != null && <div className="mt-3"><ErrorNote error={delContact.error} /></div>}
+          </Modal>
+        )}
         {askNr && c && <NotRelevantDialog title="למה המתעניין לא רלוונטי?" onClose={() => setAskNr(false)}
           onConfirm={(reason) => { patch.mutate({ not_relevant: true, objections: mergeReason(c.objections, reason) }); setAskNr(false) }} />}
         {!c ? (q.error ? <div className="p-5"><ErrorNote error={q.error} /></div> : <div className="flex-1"><Spinner /></div>) : (
@@ -75,6 +87,7 @@ export default function ContactDrawer({ id, onClose, page = false }: { id: strin
                         {([['עריכת פרטים', () => setTab('details')], ['מסמכי מתעניין', () => setTab('docs')], ['הזדמנות מכירה חדשה', () => openOpportunity({ contactId: c.id, contactName: c.full_name })],
                           [c.not_relevant ? 'סימון כרלוונטי' : 'סימון כלא רלוונטי', () => c.not_relevant ? patch.mutate({ not_relevant: false }) : setAskNr(true)], ['לוג שינויים', () => setTab('log')]] as [string, () => void][]).map(([l, fn]) => (
                           <button key={l} role="menuitem" onClick={() => { setKebab(false); fn() }} className="block w-full px-3 py-1.5 text-right text-[#333c44] hover:bg-[#e9f6fc]">{l}</button>))}
+                        {isManager && <button role="menuitem" onClick={() => { setKebab(false); setAskDel(true) }} className="block w-full border-t border-line px-3 py-1.5 text-right text-alert hover:bg-[#fde6f0]">מחיקת המתעניין</button>}
                       </div>
                     )}
                   </div>
@@ -175,6 +188,7 @@ function FileTab({ c, onPatch }: { c: Contact; onPatch: (p: ContactInput) => voi
   })
   const upd = useMutation({ mutationFn: ({ id, patch }: { id: string; patch: Partial<Activity> }) => api.updateActivity(id, patch), onSuccess: refresh })
   const delAct = useMutation({ mutationFn: (id: string) => api.deleteActivity(id), onSuccess: refresh })
+  const delLead = useMutation({ mutationFn: (id: string) => api.deleteLeads([id]), onSuccess: () => { refresh(); void qc.invalidateQueries({ queryKey: ['leads'] }) } })
   const updLead = useMutation({ mutationFn: ({ id, status }: { id: string; status: 'new' | 'not_relevant' }) => api.updateLead(id, { status }), onSuccess: refresh })
   const [askLead, setAskLead] = useState<string | null>(null)
   const [askContact, setAskContact] = useState(false)
@@ -307,7 +321,7 @@ function FileTab({ c, onPatch }: { c: Contact; onPatch: (p: ContactInput) => voi
             onKeyDown={(e) => { if (e.key === 'Enter' && note.trim()) add.mutate({ kind: 'note', body: note.trim() }) }} />
           <Btn size="sm" disabled={!note.trim() || add.isPending} onClick={() => add.mutate({ kind: 'note', body: note.trim() })}>הוספת הערה</Btn>
         </div>
-        {(add.error ?? delAct.error) != null && <div className="px-4 pt-2"><ErrorNote error={add.error ?? delAct.error} /></div>}
+        {(add.error ?? delAct.error ?? delLead.error) != null && <div className="px-4 pt-2"><ErrorNote error={add.error ?? delAct.error ?? delLead.error} /></div>}
         {acts.isLoading ? <Spinner /> : timeline.length === 0 ? <Empty title="אין פעילות עדיין" hint="הערה, משימה או פגישה ראשונה יסמנו את הליד כמטופל." /> : (
           <div className="overflow-x-auto">
             <table className="w-full border-collapse text-[14px]">
@@ -326,7 +340,8 @@ function FileTab({ c, onPatch }: { c: Contact; onPatch: (p: ContactInput) => voi
                         <td><b className="font-semibold">{l.is_returning ? 'ליד חוזר' : 'ליד'}</b> · {lookups.media.find((m) => m.id === l.media_id)?.name ?? 'ללא מדיה'}{l.campaign || l.utm_campaign ? ` · ${l.campaign ?? l.utm_campaign}` : ''}{l.ad ? ` · ${l.ad}` : ''}{l.content ? ` · ${l.content}` : ''} <LeadOriginButton lead={l} label="מודעה ותשובות" className={`text-xs ${fresh ? '!text-white underline' : ''}`} />
                           <label className="mr-3 inline-flex items-center gap-1 whitespace-nowrap text-[13px]"><input type="checkbox" aria-label="לא רלוונטי" checked={l.status === 'not_relevant'} onChange={(e) => e.target.checked ? setAskLead(l.id) : updLead.mutate({ id: l.id, status: 'new' })} />לא רלוונטי{l.status === 'not_relevant' && l.custom?.not_relevant_reason ? `: ${l.custom.not_relevant_reason}` : ''}</label></td>
                         <td className="num whitespace-nowrap">{fresh ? <span className="font-semibold" dir="ltr">To Contact</span> : fmtDateTime(l.handled_at ?? l.created_at)}</td>
-                        <td /><td />
+                        <td />
+                        <td><DeleteBtn label="מחיקת הליד" icon={<Trash2 size={14} />} className="!text-current opacity-60 hover:opacity-100" busy={delLead.isPending} onDelete={() => delLead.mutate(l.id)} /></td>
                       </tr>
                     ) }
                   const a = it.act!
