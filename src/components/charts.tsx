@@ -1,14 +1,20 @@
 // גרפים קלים ב-SVG, בלי ספרייה
-export function Donut({ parts, size = 132, label, sub }: { parts: { value: number; color: string; name: string }[]; size?: number; label: string; sub?: string }) {
+export function Donut({ parts, size = 132, label, sub, showPct = false }: { parts: { value: number; color: string; name: string }[]; size?: number; label: string; sub?: string; showPct?: boolean }) {
   const total = parts.reduce((s, p) => s + p.value, 0) || 1
   const r = 46, c = 2 * Math.PI * r
   let off = 0
   return (
     <svg width={size} height={size} viewBox="0 0 120 120" role="img" aria-label={parts.map((p) => `${p.name} ${p.value}`).join(', ')}>
-      <circle cx="60" cy="60" r={r} fill="none" stroke="#edf0f4" strokeWidth="13" />
+      <circle cx="60" cy="60" r={r} fill="none" stroke="#edf0f4" strokeWidth={showPct ? 20 : 13} />
       {parts.map((p) => {
         const len = (p.value / total) * c
-        const el = <circle key={p.name} cx="60" cy="60" r={r} fill="none" stroke={p.color} strokeWidth="13" strokeDasharray={`${Math.max(0, len - 1.5)} ${c}`} strokeDashoffset={-off} transform="rotate(-90 60 60)" />
+        // אחוז על הפלח, כמו בעוגת המדיה של Bmby (רק בפלחים מעל 6%)
+        const mid = ((off + len / 2) / c) * 2 * Math.PI - Math.PI / 2
+        const pct = Math.round((p.value / total) * 100)
+        const el = <g key={p.name}>
+          <circle cx="60" cy="60" r={r} fill="none" stroke={p.color} strokeWidth={showPct ? 20 : 13} strokeDasharray={`${Math.max(0, len - 1.5)} ${c}`} strokeDashoffset={-off} transform="rotate(-90 60 60)" />
+          {showPct && pct >= 6 && <text x={60 + r * Math.cos(mid)} y={60 + r * Math.sin(mid) + 3} textAnchor="middle" fontSize="8" fontWeight="700" fill="#fff">{pct}%</text>}
+        </g>
         off += len
         return el
       })}
@@ -100,6 +106,22 @@ export function Lines({ labels, series, height = 190 }: { labels: string[]; seri
         ))}
         {labels.map((l, i) => (i % every === 0 ? <text key={i} x={x(i)} y={H - 6} textAnchor="middle" fontSize="10" fill="#8795a1">{l}</text> : null))}
       </svg>
+    </div>
+  )
+}
+
+/** עמודות אנכיות צבעוניות עם ערך מעל, כמו "מוצרים מובילים" ב-Bmby */
+export function Columns({ rows, height = 180, palette = ['#a763c9', '#29abe2', '#8cc63f', '#f5a623', '#ed1e79', '#1b75bc', '#5f9a17', '#7b8a97'] }: { rows: { label: string; value: number }[]; height?: number; palette?: string[] }) {
+  const max = Math.max(1, ...rows.map((r) => r.value))
+  return (
+    <div className="flex items-end justify-center gap-3 overflow-x-auto px-2" style={{ height: height + 44 }}>
+      {rows.map((r, i) => (
+        <div key={r.label} className="flex w-16 shrink-0 flex-col items-center justify-end" style={{ height: height + 44 }} title={`${r.label}: ${r.value}`}>
+          <span className="mb-1 text-sm font-bold text-[#3a454e]">{r.value}</span>
+          <div className="w-11" style={{ height: Math.max(r.value ? 4 : 1, (r.value / max) * height), background: r.value ? palette[i % palette.length] : '#dfe3e8' }} />
+          <span className="mt-1.5 line-clamp-2 h-8 w-full text-center text-[11px] leading-tight text-[#5b6770]">{r.label}</span>
+        </div>
+      ))}
     </div>
   )
 }

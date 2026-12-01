@@ -59,13 +59,13 @@ export default function Dashboard() {
       <div className="grid gap-4 lg:grid-cols-3">
         <section className="card p-5 lg:col-span-2">
           <div className="mb-4 flex items-baseline justify-between">
-            <h2 className="text-sm font-semibold text-ink">לידים לפי יום</h2>
+            <h2 className="text-[1.05rem] font-normal text-[#2f3a43]">לידים לפי יום</h2>
             <span className="text-xs text-slate-500">{d ? `${d.meetings} פגישות · ${d.new_contacts} מתעניינים חדשים · זמן תגובה ${d.avg_response_min == null ? '—' : d.avg_response_min < 60 ? `${Math.round(d.avg_response_min)} דק׳` : `${(d.avg_response_min / 60).toFixed(1)} שע׳`}` : ''}</span>
           </div>
           {byDay.isLoading ? <Spinner /> : <Bars data={days} />}
         </section>
         <section className="card p-5">
-          <h2 className="mb-4 text-sm font-semibold text-ink">יעדי החודש</h2>
+          <h2 className="mb-4 text-[1.05rem] font-normal text-[#2f3a43]">יעדי החודש</h2>
           {monthGoals.length === 0 ? <p className="text-sm text-slate-500">לא הוגדרו יעדים לחודש הזה. <Link to="/settings" className="text-brand hover:underline">הגדרת יעדים</Link></p> : (
             <ul className="space-y-4">
               {monthGoals.map((g) => {
@@ -82,11 +82,11 @@ export default function Dashboard() {
           )}
         </section>
         <section className="card p-5">
-          <h2 className="mb-4 text-sm font-semibold text-ink">לידים לפי מדיה</h2>
+          <h2 className="mb-4 text-[1.05rem] font-normal text-[#2f3a43]">לידים לפי מדיה</h2>
           {byMedia.isLoading ? <Spinner /> : <HBars rows={(byMedia.data ?? []).slice(0, 7).map((r) => ({ label: r.key, value: r.leads, hint: `${r.meetings} פגישות` }))} />}
         </section>
         <section className="card overflow-hidden lg:col-span-2">
-          <h2 className="px-5 pt-5 text-sm font-semibold text-ink">נציגים</h2>
+          <h2 className="px-5 pt-5 text-[1.05rem] font-normal text-[#2f3a43]">נציגים</h2>
           <div className="overflow-x-auto">
             <table className="tbl mt-2"><thead><tr><th>נציג</th><th>לידים</th><th>טופלו</th><th>לא טופלו</th><th>פגישות</th><th>מכירות</th><th>זמן תגובה ממוצע</th></tr></thead>
               <tbody>{(byRep.data ?? []).map((r) => (

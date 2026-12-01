@@ -56,7 +56,7 @@ export default function Inventory() {
               const floors = [...new Set(inB.map((u) => u.floor ?? 0))].sort((x, y) => y - x)
               return (
                 <section key={b} className="card p-4">
-                  <h2 className="mb-3 text-sm font-semibold text-ink">{b ? `בניין ${b}` : 'ללא בניין'}</h2>
+                  <h2 className="mb-3 text-[1.05rem] font-normal text-[#2f3a43]">{b ? `בניין ${b}` : 'ללא בניין'}</h2>
                   <div className="space-y-1.5">
                     {floors.map((fl) => (
                       <div key={fl} className="flex items-stretch gap-1.5">
@@ -64,7 +64,7 @@ export default function Inventory() {
                         {inB.filter((u) => (u.floor ?? 0) === fl).sort((x, y) => x.unit_number.localeCompare(y.unit_number)).map((u) => (
                           <button key={u.id} onClick={() => setEdit({ ...u })} title={`${st[u.status][0]} · ${eur(u.list_price)}`}
                             className="min-w-0 flex-1 rounded-lg border px-2 py-2 text-right transition-transform hover:-translate-y-0.5" style={{ background: st[u.status][2], borderColor: st[u.status][1] + '55' }}>
-                            <div className="flex items-center justify-between gap-1"><span className="text-sm font-semibold text-ink">{u.unit_number}</span><span className="h-2 w-2 rounded-full" style={{ background: st[u.status][1] }} /></div>
+                            <div className="flex items-center justify-between gap-1"><span className="text-[1.05rem] font-normal text-[#2f3a43]">{u.unit_number}</span><span className="h-2 w-2 rounded-full" style={{ background: st[u.status][1] }} /></div>
                             <div className="truncate text-[11px] text-slate-600">{u.unit_type}{u.sqm ? ` · ${u.sqm} מ"ר` : ''}</div>
                             <div className="text-[11px] font-medium text-slate-700">{eur(u.list_price)}</div>
                           </button>

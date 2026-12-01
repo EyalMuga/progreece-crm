@@ -201,7 +201,7 @@ function InterfaceLinks() {
   const rows = q.data ?? []
   return (
     <div className="mt-6 space-y-4">
-      <h2 className="text-[15px] font-semibold text-ink">קישורי קליטת לידים</h2>
+      <h2 className="text-[1.12rem] font-normal text-[#2f3a43]">קישורי קליטת לידים</h2>
       {api.mode === 'demo' && <p className="rounded-lg bg-[#fdf2d8] px-3 py-2 text-xs text-[#7a5a10]">במצב הדגמה הקישור הוא דוגמה בלבד. קישור אמיתי ייווצר אחרי חיבור בסיס הנתונים. "ליד בדיקה" עובד כבר עכשיו ומראה את כל המסלול.</p>}
       {rows.map((i) => (
         <div key={i.id} className="card p-4">

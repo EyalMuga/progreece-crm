@@ -704,7 +704,7 @@ create view leads_view with (security_invoker = true) as
 select l.*,
        c.full_name as contact_name, c.phone as contact_phone, c.phone_e164 as contact_phone_e164,
        c.email as contact_email, c.status_id as contact_status_id, c.owner_id as contact_owner_id,
-       c.objections as contact_objections, m.name as media_name
+       c.objections as contact_objections, m.name as media_name, c.phone_work as contact_phone_work
   from leads l join contacts c on c.id = l.contact_id
   left join media_sources m on m.id = l.media_id
  where l.deleted_at is null and c.deleted_at is null;

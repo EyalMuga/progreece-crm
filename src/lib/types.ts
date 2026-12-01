@@ -52,7 +52,7 @@ export interface Lead {
 }
 export interface LeadRow extends Lead {
   contact_name: string; contact_phone: string | null; contact_email: string | null
-  contact_status_id: string | null; contact_owner_id: string | null; contact_objections?: string | null; media_name?: string | null
+  contact_status_id: string | null; contact_owner_id: string | null; contact_objections?: string | null; media_name?: string | null; contact_phone_work?: string | null
 }
 
 export interface Activity {

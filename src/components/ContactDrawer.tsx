@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Ban, CalendarPlus, Check, HandCoins, ListPlus, Mail, MessageCircle, MessageSquare, Phone, Pin, Sparkles, StickyNote, Trash2, X } from 'lucide-react'
+import { Ban, CalendarPlus, Check, HandCoins, ListPlus, Mail, Maximize2, MessageCircle, MessageSquare, Minimize2, MoreVertical, Pencil, Phone, Pin, Printer, Sparkles, StickyNote, Table2, Trash2, X } from 'lucide-react'
+import { KindIcon } from './icons'
 import { api } from '../lib/api'
 import { useApp } from '../lib/store'
 import type { Activity, ActivityKind, Contact, ContactInput } from '../lib/types'
@@ -22,6 +23,8 @@ export default function ContactDrawer({ id, onClose }: { id: string; onClose: ()
   const { lookups, userName, openActivity, openOpportunity } = useApp()
   const qc = useQueryClient()
   const [tab, setTab] = useState<Tab>('file')
+  const [full, setFull] = useState(false)
+  const [kebab, setKebab] = useState(false)
   const [tpl, setTpl] = useState(false)
   const srcs = useQuery({ queryKey: ['leads', 'contact', id], queryFn: () => api.contactLeads(id) })
   const opps = useQuery({ queryKey: ['opportunities', 'contact', id], queryFn: () => api.listOpportunities({ contactId: id }) })
@@ -46,16 +49,33 @@ export default function ContactDrawer({ id, onClose }: { id: string; onClose: ()
     <div className="fixed inset-0 z-40 flex justify-end" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div className="absolute inset-0 bg-ink/40" onClick={onClose} />
       {/* כרטיס מתעניין במבנה של Bmby: פאנל צד מימין, תוכן משמאל */}
-      <aside role="dialog" aria-modal="true" data-drawer aria-label="כרטיס מתעניין" className="anim-drawer relative mr-auto flex h-full w-full flex-col bg-sand shadow-pop lg:w-[min(1120px,calc(100vw-84px))] lg:flex-row">
+      <aside role="dialog" aria-modal="true" data-drawer aria-label="כרטיס מתעניין" className={`anim-drawer relative mr-auto flex h-full w-full flex-col bg-sand shadow-pop lg:flex-row ${full ? 'lg:w-[calc(100vw-78px)]' : 'lg:w-[min(1120px,calc(100vw-84px))]'}`}>
         {!c ? (q.error ? <div className="p-5"><ErrorNote error={q.error} /></div> : <div className="flex-1"><Spinner /></div>) : (
           <>
             <div className="flex shrink-0 flex-col border-line bg-white lg:w-[270px] lg:border-l lg:shadow-card">
-              <div className="relative bg-[linear-gradient(135deg,#29abe2_0%,#5cc6d0_100%)] px-4 pb-4 pt-5 text-white">
-                <button onClick={onClose} aria-label="סגירה" className="absolute left-2 top-2 rounded-full p-1.5 text-white/90 hover:bg-white/20"><X size={18} /></button>
-                <div className="flex items-center gap-3">
-                  <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-white/12 text-xl font-semibold text-white ring-2 ring-white/25">{c.full_name.trim().split(/\s+/).slice(0, 2).map((w) => w[0]).join('') || '?'}</span>
-                  <div className="min-w-0"><h2 className="truncate text-[19px] font-semibold leading-tight">{c.full_name || 'ללא שם'}</h2>
-                    <div className="mt-0.5 inline-block rounded-full bg-white/15 px-2 py-0.5 text-[11px] text-white/95">שלב מכירה: {stage}</div></div>
+              <div className="relative border-b border-line px-4 pb-3 pt-3">
+                <div className="mb-2 flex items-center gap-0.5 text-[#7b8a97]">
+                  <button onClick={onClose} aria-label="סגירה" title="סגירה" className="rounded p-1 hover:bg-slate-100"><X size={18} /></button>
+                  <button onClick={() => setFull(!full)} aria-label={full ? 'חלון צד' : 'מסך מלא'} title={full ? 'חלון צד' : 'מסך מלא'} className="hidden rounded p-1 hover:bg-slate-100 lg:block">{full ? <Minimize2 size={16} /> : <Maximize2 size={16} />}</button>
+                  <span className="flex-1" />
+                  <button onClick={() => window.print()} aria-label="הדפסה" title="הדפסה" className="rounded p-1 hover:bg-slate-100"><Printer size={17} /></button>
+                  <button onClick={() => setTab('details')} aria-label="כל הפרטים" title="כל הפרטים" className="rounded p-1 hover:bg-slate-100"><Table2 size={17} /></button>
+                  <div className="relative">
+                    <button onClick={() => setKebab(!kebab)} aria-label="פעולות נוספות" aria-haspopup="menu" className="rounded p-1 hover:bg-slate-100"><MoreVertical size={17} /></button>
+                    {kebab && (
+                      <div role="menu" onMouseLeave={() => setKebab(false)} className="anim-pop absolute left-0 top-full z-30 mt-1 w-48 rounded-[3px] border border-line bg-white py-1 text-sm shadow-pop">
+                        {([['עריכת פרטים', () => setTab('details')], ['מסמכי מתעניין', () => setTab('docs')], ['הזדמנות מכירה חדשה', () => openOpportunity({ contactId: c.id, contactName: c.full_name })],
+                          [c.not_relevant ? 'סימון כרלוונטי' : 'סימון כלא רלוונטי', () => patch.mutate({ not_relevant: !c.not_relevant })], ['לוג שינויים', () => setTab('log')]] as [string, () => void][]).map(([l, fn]) => (
+                          <button key={l} role="menuitem" onClick={() => { setKebab(false); fn() }} className="block w-full px-3 py-1.5 text-right text-[#333c44] hover:bg-[#e9f6fc]">{l}</button>))}
+                      </div>
+                    )}
+                  </div>
+                </div>
+                <div className="flex flex-col items-center text-center">
+                  <span className="flex h-16 w-16 items-center justify-center rounded-full bg-[#dfe4e8] text-2xl text-[#7b8a97]">{c.full_name.trim().split(/\s+/).slice(0, 2).map((w) => w[0]).join('') || '?'}</span>
+                  <div className="mt-2 flex items-center gap-1.5"><h2 className="text-[1.3rem] font-bold leading-tight text-[#2f3a43]">{c.full_name || 'ללא שם'}</h2>
+                    <button onClick={() => setTab('details')} aria-label="עריכת שם ופרטים" title="עריכה" className="rounded p-0.5 text-[#7b8a97] hover:text-brand"><Pencil size={14} /></button></div>
+                  <div className="mt-0.5 text-[0.95rem] text-[#5b6770]">שלב מכירה: <b className="font-semibold text-brand">{stage}</b></div>
                 </div>
               </div>
               <div className="space-y-2.5 px-4 py-3">
@@ -131,10 +151,6 @@ export default function ContactDrawer({ id, onClose }: { id: string; onClose: ()
 }
 
 /* ── תיק מתעניין: פרטים עיקריים + הערות/פגישות/משימות, במבנה של Bmby ── */
-const kindIcon: Record<ActivityKind, [string, string]> = {
-  task: ['⚑', '#ed1e79'], meeting: ['▦', '#7aa800'], note: ['✎', '#0f9aa8'], call: ['✆', '#29abe2'], email: ['✉', '#64748b'],
-  service: ['◍', '#7c3aed'], lead: ['♛', '#29abe2'], sms: ['✉', '#29abe2'], whatsapp: ['✆', '#8cc63f'],
-}
 function FileTab({ c, onPatch }: { c: Contact; onPatch: (p: ContactInput) => void }) {
   const { userName, openActivity, openOpportunity, user, lookups } = useApp()
   const qc = useQueryClient()
@@ -148,6 +164,7 @@ function FileTab({ c, onPatch }: { c: Contact; onPatch: (p: ContactInput) => voi
     onSuccess: () => { setNote(''); refresh() },
   })
   const upd = useMutation({ mutationFn: ({ id, patch }: { id: string; patch: Partial<Activity> }) => api.updateActivity(id, patch), onSuccess: refresh })
+  const updLead = useMutation({ mutationFn: ({ id, status }: { id: string; status: 'new' | 'not_relevant' }) => api.updateLead(id, { status }), onSuccess: refresh })
   const all = acts.data ?? []
   const rows = all.filter((a) => (!kind || a.kind === kind) && (!rep || (a.owner_id ?? a.created_by) === rep))
     .sort((a, b) => Number(!!b.is_pinned) - Number(!!a.is_pinned))
@@ -227,16 +244,16 @@ function FileTab({ c, onPatch }: { c: Contact; onPatch: (p: ContactInput) => voi
           <div className="relative">
             <Btn size="sm" variant="primary" onClick={() => setMenu(!menu)}>הוספה ▾</Btn>
             {menu && (
-              <div role="menu" className="anim-pop absolute left-0 top-full z-20 mt-1 w-44 overflow-hidden rounded-xl border border-line bg-white py-1 shadow-pop" onMouseLeave={() => setMenu(false)}>
-                {([['הוספת משימה', () => openActivity({ kind: 'task', contactId: c.id, contactName: c.full_name })], ['הוספת פגישה', () => openActivity({ kind: 'meeting', contactId: c.id, contactName: c.full_name })],
-                  ['הוספת הערה', () => openActivity({ kind: 'note', contactId: c.id, contactName: c.full_name })], ['אין מענה', () => add.mutate({ kind: 'call', subject: 'אין מענה' })]] as [string, () => void][]).map(([l, fn]) => (
-                  <button key={l} role="menuitem" onClick={() => { setMenu(false); fn() }} className="block w-full px-4 py-2 text-right text-sm text-slate-700 hover:bg-slate-50">{l}</button>
+              <div role="menu" className="anim-pop absolute left-0 top-full z-20 mt-1 w-48 overflow-hidden rounded-[3px] border border-line bg-white py-1 shadow-pop" onMouseLeave={() => setMenu(false)}>
+                {([['הוספת משימה', 'task', () => openActivity({ kind: 'task', contactId: c.id, contactName: c.full_name })], ['הוספת פגישה', 'meeting', () => openActivity({ kind: 'meeting', contactId: c.id, contactName: c.full_name })],
+                  ['הוספת הערה', 'note', () => openActivity({ kind: 'note', contactId: c.id, contactName: c.full_name })], ['אין מענה', 'noanswer', () => add.mutate({ kind: 'call', subject: 'אין מענה' })]] as [string, Parameters<typeof KindIcon>[0]['kind'], () => void][]).map(([l, k, fn]) => (
+                  <button key={l} role="menuitem" onClick={() => { setMenu(false); fn() }} className="flex w-full items-center gap-2.5 px-4 py-2 text-right text-sm text-[#333c44] hover:bg-[#e9f6fc]"><KindIcon kind={k} size={18} />{l}</button>
                 ))}
               </div>
             )}
           </div>
         </div>
-        {acts.isLoading ? <Spinner /> : rows.length === 0 ? <div className="card"><Empty title="אין פעילות עדיין" hint="הערה, משימה או פגישה ראשונה יסמנו את הליד כמטופל." /></div> : (
+        {acts.isLoading ? <Spinner /> : rows.length === 0 && (kind || rep || (leads.data ?? []).length === 0) ? <div className="card"><Empty title="אין פעילות עדיין" hint="הערה, משימה או פגישה ראשונה יסמנו את הליד כמטופל." /></div> : (
           <div className="card overflow-x-auto">
             <table className="tbl !min-w-0">
               <thead><tr><th className="w-8">#</th><th className="w-8" /><th>תאריך</th><th>סוג</th><th>נציג</th><th className="w-full">תוכן</th><th>תאריך יעד</th><th className="w-8" /></tr></thead>
@@ -244,15 +261,14 @@ function FileTab({ c, onPatch }: { c: Contact; onPatch: (p: ContactInput) => voi
                 {rows.map((a, i) => {
                   const actionable = (a.kind === 'task' || a.kind === 'meeting') && a.status !== 'cancelled'
                   const overdue = actionable && a.status === 'open' && !!a.start_at && new Date(a.start_at) < new Date()
-                  const [ic, col] = kindIcon[a.kind]
                   return (
-                    <tr key={a.id} className={overdue ? '[&>td]:!text-alert' : ''}>
+                    <tr key={a.id} className={overdue ? '[&>td]:!bg-[#fde3ee]' : ''}>
                       <td className="!text-slate-400">{i + 1}</td>
                       <td>{actionable
                         ? <input type="checkbox" aria-label="בוצע" checked={a.status === 'done'} onChange={() => upd.mutate({ id: a.id, patch: { status: a.status === 'done' ? 'open' : 'done' } })} />
                         : <Check size={15} className="text-ok" />}</td>
                       <td>{fmtDate(a.created_at)}</td>
-                      <td><span title={kindLabel[a.kind]} aria-label={kindLabel[a.kind]} className="text-base leading-none" style={{ color: col }}>{ic}</span></td>
+                      <td><KindIcon kind={a.kind === 'call' && a.subject === 'אין מענה' ? 'noanswer' : a.kind} title={kindLabel[a.kind]} /></td>
                       <td>{userName(a.owner_id ?? a.created_by)}</td>
                       <td className="!whitespace-normal">
                         {actionable ? <button className="text-right hover:text-brand" onClick={() => openActivity({ activity: { ...a, contact_name: c.full_name } })}><b className="font-medium">{a.subject}</b>{a.body ? ` · ${a.body}` : ''}{a.location ? ` (${a.location})` : ''}</button>
@@ -264,11 +280,24 @@ function FileTab({ c, onPatch }: { c: Contact; onPatch: (p: ContactInput) => voi
                     </tr>
                   )
                 })}
+                {!kind && !rep && (leads.data ?? []).map((l, i) => (
+                  <tr key={l.id}>
+                    <td className="!text-slate-400">{rows.length + i + 1}</td>
+                    <td><input type="checkbox" aria-label="לא רלוונטי" title="לא רלוונטי" checked={l.status === 'not_relevant'} onChange={(e) => updLead.mutate({ id: l.id, status: e.target.checked ? 'not_relevant' : 'new' })} /></td>
+                    <td>{fmtDate(l.created_at)}</td>
+                    <td><KindIcon kind="lead" title="ליד" /></td>
+                    <td>{userName(l.rep_id)}</td>
+                    <td className="!whitespace-normal"><b className="font-semibold">ליד</b> · {lookups.media.find((m) => m.id === l.media_id)?.name ?? 'ללא מדיה'}{l.campaign || l.utm_campaign ? ` · ${l.campaign ?? l.utm_campaign}` : ''}{l.content ? ` · ${l.content}` : ''}</td>
+                    <td>{l.status === 'new' ? <span className="font-semibold text-alert" dir="ltr">To Contact</span> : <span className="text-slate-500">{leadStatusLabel[l.status]}</span>}</td>
+                    <td />
+                  </tr>
+                ))}
               </tbody>
             </table>
           </div>
         )}
         {upd.error != null && <ErrorNote error={upd.error} />}
+        {updLead.error != null && <ErrorNote error={updLead.error} />}
       </div>
     </div>
   )

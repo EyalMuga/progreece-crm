@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
-import { Phone } from 'lucide-react'
+import { ChevronDown, ChevronUp, Phone, Printer, RefreshCw, Settings2, UserRound } from 'lucide-react'
 import { api } from '../lib/api'
 import { useApp } from '../lib/store'
 import type { Activity } from '../lib/types'
@@ -17,11 +17,19 @@ export default function Agenda() {
   const now = new Date()
   const from = startOfDay(now).toISOString(), to = endOfDay(now).toISOString()
   const [scope, setScope] = useState<'mine' | 'all'>('mine')
-  const [callTab, setCallTab] = useState<'none' | 'in' | 'out'>('none')
+  const [callTab, setCallTab] = useState<'none' | 'in' | 'out' | 'callme'>('none')
   const [sFrom, setSFrom] = useState(toDateInput(addDays(now, -30))); const [sTo, setSTo] = useState(toDateInput(now))
   // סינון נציגים לפאנלים של פגישות ומשימות (כמו ב-Bmby: הכל / ברירת מחדל / בחירה)
   const [reps, setReps] = useState<string[]>([user.id]); const [draft, setDraft] = useState<string[]>([user.id]); const [repOpen, setRepOpen] = useState(false)
   const [goalMode, setGoalMode] = useState<'money' | 'items'>('money')
+  // התאמה אישית: אילו פאנלים מוצגים ואילו מכווצים (נשמר בדפדפן)
+  const panelIds: [string, string][] = [['meetings', 'פגישות'], ['tasks', 'משימות'], ['stats', 'סטטיסטיקה מהירה'], ['calls', 'שיחות'], ['incoming', 'לידים נכנסים'], ['leadsChart', 'דוח לידים'], ['media', 'דו"ח מדיה'], ['goals', 'מכירות לפי יעדים']]
+  const load = (k: string): string[] => { try { return JSON.parse(localStorage.getItem(k) ?? '[]') } catch { return [] } }
+  const [hidden, setHidden] = useState<string[]>(() => load('agenda.hidden'))
+  const [folded, setFolded] = useState<string[]>(() => load('agenda.folded'))
+  const [custom, setCustom] = useState(false)
+  const persist = (k: string, v: string[]) => { try { localStorage.setItem(k, JSON.stringify(v)) } catch { /* אין אחסון בדפדפן */ } }
+  const toggle = (list: string[], set: (v: string[]) => void, key: string, id: string) => { const v = list.includes(id) ? list.filter((x) => x !== id) : [...list, id]; set(v); persist(key, v) }
   const mine = { ownerIds: reps.length ? reps : undefined }
   const repKey = reps.join(',')
   const today = useQuery({ queryKey: ['activities', 'today', repKey, from], queryFn: () => api.listActivities({ ...mine, kinds: ['task', 'meeting'], from, to, status: 'all' }) })
@@ -48,9 +56,9 @@ export default function Agenda() {
   const counts = (list: Activity[], lateN: number) => `מתוכנן להיום: ${list.length} | בוצע: ${list.filter((a) => a.status === 'done').length} | לא בוצע: ${list.filter((a) => a.status === 'open').length + lateN}`
 
   const item = (a: Activity, isLate = false) => (
-    <li key={a.id} className={`flex gap-3 px-4 py-3 ${a.status === 'done' ? 'opacity-55' : ''}`}>
+    <li key={a.id} className={`flex gap-3 px-3 py-2.5 ${a.status === 'done' ? 'opacity-55' : ''}`}>
       <input type="checkbox" className="mt-1" aria-label="בוצע" checked={a.status === 'done'} onChange={() => done.mutate(a)} />
-      <div className={`num w-14 shrink-0 text-right text-xs leading-5 ${isLate ? 'font-semibold text-alert' : 'text-brand'}`}>
+      <div className={`num w-[4.2rem] shrink-0 text-right text-[0.9rem] leading-5 ${isLate ? 'font-semibold text-alert' : 'font-semibold text-brand'}`}>
         {isLate ? fmtDate(a.start_at) : <>{fmtTime(a.start_at)}<br />{fmtTime(a.end_at)}</>}
       </div>
       <div className="min-w-0 flex-1">
@@ -59,22 +67,35 @@ export default function Agenda() {
           {a.contact_id && <button className="text-sm text-slate-500 hover:text-brand hover:underline" onClick={() => openContact(a.contact_id!)}>{a.contact_name}</button>}
         </div>
         {(a.body || a.location) && <p className="mt-0.5 truncate text-sm text-slate-600">{[a.body, a.location].filter(Boolean).join(' · ')}</p>}
-        {a.contact_phone && <a href={`tel:${a.contact_phone}`} className="num mt-1.5 inline-flex items-center gap-1.5 rounded-full border border-line px-2.5 py-0.5 text-xs text-slate-700 hover:border-brand hover:text-brand"><Phone size={11} />{a.contact_phone}</a>}
+        {a.contact_phone && <a href={`tel:${a.contact_phone}`} className="num mt-1 inline-flex items-center gap-1.5 text-[0.9rem] text-[#5b6770] hover:text-brand"><Phone size={12} />{a.contact_phone}</a>}
       </div>
+      <span title={userName(a.owner_id)} aria-label={`נציג: ${userName(a.owner_id)}`} className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#dfe4e8] text-[#7b8a97]"><UserRound size={16} /></span>
     </li>
   )
-  const panel = (title: string, sub: string, action: ReactNode, body: ReactNode) => (
-    <section className="card min-w-0 overflow-hidden">
-      <header className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-line px-4 py-3">
-        <h2 className="text-[15px] font-semibold text-ink">{title}</h2><span className="text-xs text-slate-500">{sub}</span><div className="mr-auto min-w-0 max-w-full">{action}</div>
+  // פאנל בסגנון Bmby: כותרת, שורת סיכום, וסרגל כלים (רענון, הדפסה, כיווץ) בצד
+  const tool = (label: string, node: ReactNode, fn: () => void) => <button onClick={fn} aria-label={label} title={label} className="rounded p-1 text-[#9aa5ae] hover:bg-slate-100 hover:text-[#3b4a55]">{node}</button>
+  const panel = (id: string, title: string, sub: string, action: ReactNode, body: ReactNode, keys: string[] = ['activities']) => hidden.includes(id) ? null : (
+    <section className="card min-w-0 overflow-hidden" data-panel={id}>
+      <header className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-line px-3 py-2">
+        <h2 className="text-[1.12rem] font-normal text-[#2f3a43]">{title}</h2><span className="text-[0.9rem] text-[#5b6770]">{sub}</span>
+        <div className="mr-auto flex min-w-0 max-w-full items-center gap-2">{action}
+          <span className="flex items-center print:hidden">
+            {tool('רענון', <RefreshCw size={14} />, () => { for (const k of keys) void qc.invalidateQueries({ queryKey: [k] }) })}
+            {tool('הדפסה', <Printer size={14} />, () => window.print())}
+            {tool(folded.includes(id) ? 'הרחבה' : 'כיווץ', folded.includes(id) ? <ChevronDown size={15} /> : <ChevronUp size={15} />, () => toggle(folded, setFolded, 'agenda.folded', id))}
+          </span>
+        </div>
       </header>
-      {body}
+      {!folded.includes(id) && body}
     </section>
   )
-  const group = (label: string, tone = '') => <div className={`border-b border-line bg-[#fafbfc] px-4 py-1.5 text-xs font-medium ${tone || 'text-slate-500'}`}>{label}</div>
+  const group = (label: string, tone = '') => <div className={`border-b border-line bg-[#f5f6f8] px-3 py-1 text-[0.9rem] font-semibold ${tone || 'text-[#5b6770]'}`}>{label}</div>
+  const radios = <T extends string>(name: string, value: T, set: (v: T) => void, opts: [T, string][]) => (
+    <span role="radiogroup" aria-label={name} className="flex items-center gap-3 text-[0.9rem]">{opts.map(([k, l]) => <label key={k} className="flex cursor-pointer items-center gap-1"><input type="radio" name={name} checked={value === k} onChange={() => set(k)} />{l}</label>)}</span>
+  )
   const stages = lookups.stages.filter((s) => s.is_active)
   const projRows = lookups.projects.map((p) => ({ p, list: (opps.data ?? []).filter((o) => o.project_id === p.id) })).filter((r) => r.list.length)
-  const callRows = (calls.data ?? []).filter((a) => callTab === 'none' ? a.subject === 'אין מענה' : callTab === 'in' ? a.subject === 'שיחה נכנסת' : a.subject !== 'שיחה נכנסת' && a.subject !== 'אין מענה').slice(0, 8)
+  const callRows = (calls.data ?? []).filter((a) => callTab === 'none' ? a.subject === 'אין מענה' : callTab === 'in' ? a.subject === 'שיחה נכנסת' : callTab === 'callme' ? a.subject === 'Call Me' : a.subject !== 'שיחה נכנסת' && a.subject !== 'אין מענה' && a.subject !== 'Call Me').slice(0, 8)
   const s = sum.data
   const dayLabels: string[] = []; const dayTotal: number[] = []; const dayUnique: number[] = []
   const dmap = new Map((byDay.data ?? []).map((r) => [r.key, r]))
@@ -110,19 +131,29 @@ export default function Agenda() {
   return (
     <div className="space-y-4 p-4 sm:p-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
-        <div><h1 className="page-title">סדר יום</h1><p className="mt-0.5 text-sm text-slate-600">{fmtDay(now)} · {user.full_name}</p></div>
+        <div className="flex items-center gap-2"><h1 className="page-title">סדר יום</h1>
+          <div className="relative">
+            <button onClick={() => setCustom(!custom)} aria-label="התאמה אישית של סדר היום" title="התאמה אישית" aria-haspopup="menu" className="rounded p-1 text-[#7b8a97] hover:bg-white hover:text-brand"><Settings2 size={19} /></button>
+            {custom && (
+              <div role="menu" onMouseLeave={() => setCustom(false)} className="anim-pop absolute right-0 top-full z-20 mt-1 w-56 rounded-[3px] border border-line bg-white p-2 text-sm shadow-pop">
+                <div className="mb-1 px-1 text-xs text-slate-500">פאנלים בסדר היום</div>
+                {panelIds.map(([id, l]) => <label key={id} className="flex items-center gap-2 rounded px-1 py-1 hover:bg-[#e9f6fc]"><input type="checkbox" checked={!hidden.includes(id)} onChange={() => toggle(hidden, setHidden, 'agenda.hidden', id)} />{l}</label>)}
+              </div>
+            )}
+          </div>
+          <span className="text-[0.95rem] text-[#5b6770]">{fmtDay(now)}</span></div>
         <div className="flex gap-2"><Btn onClick={() => openActivity({ kind: 'task' })}>משימה</Btn><Btn variant="primary" onClick={() => openActivity({ kind: 'meeting' })}>פגישה</Btn></div>
       </div>
 
       <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-2">
         <div className="min-w-0 space-y-4">
-          {panel('פגישות', counts(meetings, lateMeetings.length), repFilter, today.isLoading ? <Spinner /> : <>
+          {panel('meetings', 'פגישות', counts(meetings, lateMeetings.length), repFilter, today.isLoading ? <Spinner /> : <>
             {group('פגישות להיום')}
             {meetings.length ? <ul className="divide-y divide-line">{meetings.map((a) => item(a))}</ul> : <Empty title="אין פגישות להיום" action={<Btn size="sm" onClick={() => openActivity({ kind: 'meeting' })}>הוספת פגישה</Btn>} />}
             {lateMeetings.length > 0 && <>{group('פגישות שלא עודכנו', 'text-alert')}<ul className="divide-y divide-line">{lateMeetings.slice(0, 6).map((a) => item(a, true))}</ul></>}
           </>)}
 
-          {panel('סטטיסטיקה מהירה', '', <span className="flex flex-wrap items-center gap-1 text-xs"><input type="date" aria-label="מתאריך" className="field !w-auto !px-2 !py-1 text-xs" value={sFrom} max={sTo} onChange={(e) => setSFrom(e.target.value)} /><input type="date" aria-label="עד תאריך" className="field !w-auto !px-2 !py-1 text-xs" value={sTo} min={sFrom} onChange={(e) => setSTo(e.target.value)} /></span>, <>
+          {panel('stats', 'סטטיסטיקה מהירה', '', <span className="flex flex-wrap items-center gap-1 text-xs"><input type="date" aria-label="מתאריך" className="field !w-auto !px-2 !py-1 text-xs" value={sFrom} max={sTo} onChange={(e) => setSFrom(e.target.value)} /><input type="date" aria-label="עד תאריך" className="field !w-auto !px-2 !py-1 text-xs" value={sTo} min={sFrom} onChange={(e) => setSTo(e.target.value)} /></span>, <>
             <div className="grid grid-cols-5 divide-x divide-x-reverse divide-line border-b border-line text-center">
               {([['לידים', s?.leads], ['בתהליך', s?.opps_open], ['עסקאות', s?.won], ['לא מטופלים', s?.unhandled], ['פעילים', active.data?.total]] as [string, number | undefined][]).map(([l, v]) => (
                 <div key={l} className="px-1 py-3"><div className="text-xs text-slate-500">{l}</div><div className={`mt-1 text-xl font-bold ${l === 'לא מטופלים' && v ? 'text-alert' : 'text-ink'}`}>{v?.toLocaleString() ?? '…'}</div></div>
@@ -138,15 +169,15 @@ export default function Agenda() {
                 </tbody>
               </table>
             </div>
-          </>)}
+          </>, ['summary', 'contacts', 'opportunities'])}
 
-          {panel('שיחות', '7 ימים אחרונים', <div className="seg">{([['none', 'לא טופל'], ['in', 'שיחות נכנסות'], ['out', 'יוצאות']] as [typeof callTab, string][]).map(([k, l]) => <button key={k} data-on={callTab === k} onClick={() => setCallTab(k)}>{l}</button>)}</div>,
+          {panel('calls', 'שיחות', '7 ימים אחרונים', <div className="seg">{([['none', 'לא טופל'], ['in', 'שיחות נכנסות'], ['out', 'יוצאות'], ['callme', 'Call Me']] as [typeof callTab, string][]).map(([k, l]) => <button key={k} data-on={callTab === k} onClick={() => setCallTab(k)}>{l}</button>)}</div>,
             callRows.length ? (
               <table className="tbl tbl-bar !min-w-0"><thead><tr><th>תאריך</th><th>שעה</th><th>מאת (מתעניין)</th><th>אל (נציג)</th></tr></thead>
                 <tbody>{callRows.map((a) => <tr key={a.id} className="cursor-pointer" onClick={() => a.contact_id && openContact(a.contact_id)}><td>{fmtDate(a.start_at ?? a.created_at)}</td><td>{fmtTime(a.start_at ?? a.created_at)}</td><td className="font-medium !text-ink">{a.contact_name}</td><td>{userName(a.owner_id)}</td></tr>)}</tbody></table>
             ) : <p className="px-4 py-6 text-center text-sm text-slate-500">{callTab === 'none' ? 'אין שיחות שלא נענו. "אין מענה" נרשם מכרטיס המתעניין.' : 'אין שיחות להצגה. יומן שיחות מלא יגיע עם חיבור המרכזיה.'}</p>)}
 
-          {panel('לידים נכנסים', '7 ימים אחרונים', <div className="flex items-center gap-3"><div className="seg"><button data-on={scope === 'mine'} onClick={() => setScope('mine')}>שלי</button><button data-on={scope === 'all'} onClick={() => setScope('all')}>הכל</button></div><Link to="/leads" className="text-xs text-brand hover:underline">לכל הלידים</Link></div>,
+          {panel('incoming', 'לידים נכנסים', '7 ימים אחרונים', <div className="flex items-center gap-3">{radios('לידים', scope, setScope, [['mine', 'שלי'], ['all', 'הכל']])}<Link to="/leads" className="text-xs text-brand hover:underline">לכל הלידים</Link></div>,
             incoming.isLoading ? <Spinner /> : incoming.data?.rows.length ? (
               <div className="overflow-x-auto"><table className="tbl tbl-bar !min-w-0"><thead><tr><th>תאריך</th><th>שם</th><th>מקור הגעה</th><th>נציג</th><th>טופל</th></tr></thead>
                 <tbody>{incoming.data.rows.map((l) => (
@@ -155,10 +186,10 @@ export default function Agenda() {
                     <td><Badge color={l.status === 'new' ? '#ed1e79' : l.status === 'handled' ? '#8cc63f' : '#94a3b8'}>{leadStatusLabel[l.status]}</Badge></td>
                   </tr>
                 ))}</tbody></table></div>
-            ) : <Empty title="לא נכנסו לידים ב-7 הימים האחרונים" />)}
+            ) : <Empty title="לא נכנסו לידים ב-7 הימים האחרונים" />, ['leads'])}
         </div>
 
-        {panel('משימות', counts(tasks, lateTasks.length), <span className="text-xs text-slate-500">{reps.length === 0 ? 'כל הנציגים' : reps.map((r) => userName(r)).join(', ')}</span>, today.isLoading || overdue.isLoading ? <Spinner /> : <>
+        {panel('tasks', 'משימות', counts(tasks, lateTasks.length), <span className="text-xs text-slate-500">{reps.length === 0 ? 'כל הנציגים' : reps.map((r) => userName(r)).join(', ')}</span>, today.isLoading || overdue.isLoading ? <Spinner /> : <>
           {group('משימות להיום')}
           {tasks.length ? <ul className="divide-y divide-line">{tasks.map((a) => item(a))}</ul> : <Empty title="אין משימות להיום" action={<Btn size="sm" onClick={() => openActivity({ kind: 'task' })}>הוספת משימה</Btn>} />}
           {lateTasks.length > 0 && <>{group(`משימות שלא עודכנו (${lateTasks.length})`, 'text-alert')}<ul className="divide-y divide-line">{lateTasks.slice(0, 30).map((a) => item(a, true))}</ul></>}
@@ -166,11 +197,11 @@ export default function Agenda() {
       </div>
 
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
-        {panel('דוח לידים', `${fmtDate(sf)} – ${fmtDate(st)}`, null, <div className="p-4">{byDay.isLoading ? <Spinner /> : <Lines labels={dayLabels} series={[{ name: 'סה"כ לידים', color: '#8cc63f', values: dayTotal }, { name: 'לידים יחודיים', color: '#29abe2', values: dayUnique }]} />}</div>)}
-        {panel('דו"ח מדיה', `${fmtDate(sf)} – ${fmtDate(st)}`, null, byMedia.isLoading ? <Spinner /> : mediaRows.length === 0 ? <Empty title="אין לידים בתקופה" /> : (
+        {panel('leadsChart', 'דוח לידים', `${fmtDate(sf)} – ${fmtDate(st)}`, null, <div className="p-4">{byDay.isLoading ? <Spinner /> : <Lines labels={dayLabels} series={[{ name: 'סה"כ לידים', color: '#8cc63f', values: dayTotal }, { name: 'לידים יחודיים', color: '#29abe2', values: dayUnique }]} />}</div>, ['leads'])}
+        {panel('media', 'דו"ח מדיה', `${fmtDate(sf)} – ${fmtDate(st)}`, null, byMedia.isLoading ? <Spinner /> : mediaRows.length === 0 ? <Empty title="אין לידים בתקופה" /> : (
           <div className="flex flex-col items-center gap-4 p-4 md:flex-row md:items-start">
             <div className="shrink-0 text-center">
-              <Donut size={150} label={String(mTot.leads)} sub="לידים" parts={mediaRows.map((r, i) => ({ name: r.key, value: r.leads, color: pal[i % pal.length] }))} />
+              <Donut size={150} showPct label={String(mTot.leads)} sub="לידים" parts={mediaRows.map((r, i) => ({ name: r.key, value: r.leads, color: pal[i % pal.length] }))} />
               <div className="mt-1 flex max-w-44 flex-wrap justify-center gap-x-2 gap-y-0.5 text-[10px] italic text-slate-600">{mediaRows.map((r, i) => <span key={r.key} className="flex items-center gap-1"><span className="h-2 w-2 rounded-full" style={{ background: pal[i % pal.length] }} />{r.key}</span>)}</div>
             </div>
             <div className="min-w-0 flex-1 overflow-x-auto">
@@ -181,8 +212,8 @@ export default function Agenda() {
                 </tbody></table>
             </div>
           </div>
-        ))}
-        {panel('מכירות לפי יעדים', `${month.slice(5)}/${month.slice(0, 4)}`, <div className="seg"><button data-on={goalMode === 'money'} onClick={() => setGoalMode('money')}>כסף (€)</button><button data-on={goalMode === 'items'} onClick={() => setGoalMode('items')}>פריטים</button></div>, (
+        ), ['leads'])}
+        {panel('goals', 'מכירות לפי יעדים', `${month.slice(5)}/${month.slice(0, 4)}`, radios('יעד', goalMode, setGoalMode, [['money', 'כסף (€)'], ['items', 'פריטים']]), (
           <div className="p-4">
             {goal ? <>
               <div className="mb-1.5 flex items-baseline justify-between text-sm"><span className="text-slate-600">כמות בפועל</span><span className="text-xl font-semibold text-[#33434f]">{goalMode === 'money' ? eur(actual) || '€0' : actual} <span className="text-sm font-normal text-slate-400">/ {goalMode === 'money' ? eur(Number(goal.target)) : goal.target}</span></span></div>
@@ -190,7 +221,7 @@ export default function Agenda() {
               <p className="mt-1.5 text-xs text-slate-500">{Math.round((actual / (Number(goal.target) || 1)) * 100)}% מהיעד, לפי עסקאות שנסגרו בתקופת הסטטיסטיקה.</p>
             </> : <p className="text-sm text-slate-500">לא הוגדר יעד {goalMode === 'money' ? 'כספי' : 'בפריטים'} לחודש הזה. <Link to="/settings" className="text-brand hover:underline">הגדרת יעדים</Link></p>}
           </div>
-        ))}
+        ), ['goals', 'summary'])}
       </div>
     </div>
   )

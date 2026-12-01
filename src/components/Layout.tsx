@@ -3,13 +3,14 @@ import { NavLink, useNavigate } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import {
   BarChart3, Bell, Building2, HelpCircle, CalendarDays, ClipboardList, Gauge as GaugeIcon, HandCoins, LogOut, Mail, Megaphone, Menu, MessageCircle,
-  MoreHorizontal, PhoneCall, Plus, Search, Send, Settings as Cog, UserCheck, Users, X, type LucideIcon,
+  MoreHorizontal, PhoneCall, Plus, PlusCircle, Search, Send, Settings as Cog, UserCheck, Users, X, type LucideIcon,
 } from 'lucide-react'
 import { api } from '../lib/api'
 import { useApp } from '../lib/store'
 import { endOfDay, roleLabel, startOfDay, timeAgo } from '../lib/util'
 import { Badge } from './ui'
 import { Avatar } from './charts'
+import { KindIcon } from './icons'
 
 type Item = { to: string; label: string; icon: LucideIcon; end?: boolean }
 // סדר ושמות התפריט כמו ב-Bmby
@@ -82,12 +83,11 @@ export default function Layout({ children }: { children: ReactNode }) {
   const railItems: Item[] = [...groups.flatMap((g) => g.items), ...later, { to: '/settings', label: 'הגדרות', icon: Cog }]
   const short: Record<string, string> = { '/leads': 'פרסום ושיווק', '/pipeline': 'מכירות', '/inventory': 'מלאי', '/team': 'אנשי מכירות' }
   const rail = (
-    <nav aria-label="תפריט ראשי" className="flex h-full flex-col items-stretch gap-0.5 overflow-y-auto bg-ink py-3">
-      <div className="mx-auto mb-1.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white text-base font-bold text-ink">{account.name.slice(0, 1)}</div>
+    <nav aria-label="תפריט ראשי" className="flex h-full flex-col items-stretch overflow-y-auto bg-ink pt-1">
       {railItems.map((n) => (
         <NavLink key={n.to} to={n.to} end={n.end} title={n.label}
-          className={({ isActive }) => `group mx-2 flex flex-col items-center gap-0.5 rounded-xl px-1 py-1.5 text-center text-[10.5px] font-medium leading-tight transition-colors ${isActive ? 'bg-white/10 text-white' : n.to.startsWith('/soon') ? 'text-white/35 hover:text-white/70' : 'text-white/65 hover:bg-white/5 hover:text-white'}`}>
-          {({ isActive }) => <><span className={`flex h-8 w-8 items-center justify-center rounded-lg transition-colors ${isActive ? 'bg-brand text-white shadow-[0_4px_12px_rgb(41_171_226/0.5)]' : ''}`}><n.icon size={19} strokeWidth={1.7} /></span>{short[n.to] ?? n.label}</>}
+          className={({ isActive }) => `relative flex flex-col items-center gap-1 px-1 py-[0.6rem] text-center text-[0.8rem] font-semibold leading-tight transition-colors ${isActive ? 'bg-[#2c3842] text-brand' : n.to.startsWith('/soon') ? 'text-white/40 hover:text-white/75' : 'text-white hover:bg-[#46555f]'}`}>
+          {({ isActive }) => <>{isActive && <span className="absolute inset-y-0 right-0 w-[3px] bg-brand" />}<n.icon size={26} strokeWidth={1.6} />{short[n.to] ?? n.label}</>}
         </NavLink>
       ))}
     </nav>
@@ -95,7 +95,7 @@ export default function Layout({ children }: { children: ReactNode }) {
 
   return (
     <div className="flex h-full">
-      <aside className="hidden w-[88px] shrink-0 lg:block">{rail}</aside>
+      <aside className="hidden w-[78px] shrink-0 lg:block">{rail}</aside>
       {menu && (
         <div className="fixed inset-0 z-40 lg:hidden" onClick={() => setMenu(false)}>
           <div className="absolute inset-0 bg-ink/50" />
@@ -106,19 +106,21 @@ export default function Layout({ children }: { children: ReactNode }) {
         {api.mode === 'demo' && (
           <div className="bg-[#fdf3d7] px-4 py-1 text-center text-[11px] text-[#7a5a10]">מצב הדגמה: נתוני דוגמה, שום דבר לא נשמר. ליד חדש נכנס בערך כל דקה.</div>
         )}
-        <header className="flex items-center gap-2 border-b border-line bg-white/90 px-3 py-2.5 backdrop-blur sm:px-6">
+        <header className="flex items-center gap-2 bg-white px-3 py-1.5 shadow-[0_1px_4px_rgb(59_74_85/0.12)] sm:px-4">
           <button className="rounded-lg p-2 text-slate-600 hover:bg-slate-100 lg:hidden" aria-label="תפריט" onClick={() => setMenu(true)}><Menu size={20} /></button>
-          <div className="hidden items-center gap-3 lg:flex lg:w-56">
-            <span className="flex h-9 w-9 items-center justify-center rounded-full bg-brand-soft text-sm font-semibold text-brand">{user.full_name.slice(0, 1)}</span>
-            <span className="min-w-0 leading-tight"><span className="block truncate text-sm font-medium text-ink">{user.full_name}</span><span className="block truncate text-xs text-slate-500">{account.name}</span></span>
+          <div className="hidden shrink-0 items-center gap-3 lg:flex lg:min-w-56">
+            <span title={user.full_name} className="flex h-9 w-9 items-center justify-center rounded-full bg-[#5d4037] text-[1.1rem] text-white">{user.full_name.slice(0, 1)}</span>
+            <span className="truncate text-[1.05rem] text-[#5b6770]">{account.name}</span>
           </div>
           <div className="flex min-w-0 flex-1 justify-center"><GlobalSearch /></div>
-          <div className="flex items-center justify-end gap-0.5 sm:gap-1 lg:w-56">
-            <NavLink to="/soon/whatsapp" aria-label="וואטסאפ" title="וואטסאפ" className="hidden rounded-full p-2 text-slate-600 hover:bg-slate-100 sm:block"><MessageCircle size={19} strokeWidth={1.75} /></NavLink>
-            <Notifications />
-            <NavLink to="/soon/help" aria-label="עזרה" title="עזרה" className="hidden rounded-full p-2 text-slate-600 hover:bg-slate-100 sm:block"><HelpCircle size={19} strokeWidth={1.75} /></NavLink>
-            <NavLink to="/settings" aria-label="הגדרות" title="הגדרות" className="hidden rounded-full p-2 text-slate-600 hover:bg-slate-100 sm:block"><Cog size={19} strokeWidth={1.75} /></NavLink>
+          <div className="flex shrink-0 items-center justify-end gap-0.5 sm:gap-1 lg:min-w-56">
+            {/* סדר כמו ב-Bmby: הגדרות, עזרה, חדש, התראות, וואטסאפ, לוגו */}
+            <NavLink to="/settings" aria-label="הגדרות" title="הגדרות" className="hidden rounded-full p-1.5 text-[#222] hover:bg-slate-100 sm:block"><Cog size={21} strokeWidth={1.8} /></NavLink>
+            <NavLink to="/soon/help" aria-label="עזרה" title="עזרה" className="hidden rounded-full p-1.5 text-[#222] hover:bg-slate-100 sm:block"><HelpCircle size={21} strokeWidth={1.8} /></NavLink>
             <AddMenu />
+            <Notifications />
+            <NavLink to="/soon/whatsapp" aria-label="וואטסאפ" title="וואטסאפ" className="hidden rounded-full p-1.5 text-[#222] hover:bg-slate-100 sm:block"><MessageCircle size={21} strokeWidth={1.8} /></NavLink>
+            <span className="mr-2 hidden h-8 w-8 shrink-0 items-center justify-center rounded-[6px] bg-brand text-base font-bold text-white sm:flex" title={account.name}>{account.name.slice(0, 1)}</span>
           </div>
         </header>
         <main className="min-h-0 flex-1 overflow-y-auto pb-16 lg:pb-0">{children}</main>
@@ -160,9 +162,9 @@ function Notifications() {
   const count = (leads.data?.total ?? 0) + (late.data?.length ?? 0) + (isManager ? stuck.data?.rows.filter((l) => l.rep_id !== user.id).length ?? 0 : 0)
   return (
     <div ref={ref} className="relative">
-      <button onClick={() => setOpen(!open)} aria-label={`התראות: ${count}`} className="relative rounded-full p-2 text-slate-600 hover:bg-slate-100">
-        <Bell size={19} strokeWidth={1.75} />
-        {count > 0 && <span className="num absolute -left-0.5 -top-0.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-[#ed1e79] px-1 text-[10px] font-bold text-white">{count > 99 ? '99+' : count}</span>}
+      <button onClick={() => setOpen(!open)} aria-label={`התראות: ${count}`} className="relative rounded-full p-1.5 text-[#222] hover:bg-slate-100">
+        <Bell size={21} strokeWidth={1.8} />
+        {count > 0 && <span className="num absolute -left-0.5 -top-0.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-[#5b5fe3] px-1 text-[10px] font-bold text-white">{count > 99 ? '99+' : count}</span>}
       </button>
       {open && (
         <div className="anim-pop absolute left-0 top-full z-40 mt-2 w-80 max-w-[calc(100vw-1.5rem)] overflow-hidden rounded-2xl border border-line bg-white shadow-pop">
@@ -231,7 +233,7 @@ function GlobalSearch() {
           if (e.key === 'Enter' && rows[active]) go(rows[active].id, rows[active].full_name)
           if (e.key === 'Escape') { setOpen(false); input.current?.blur() }
         }}
-        placeholder="חיפוש מתעניין או חברה" className="field !rounded-full !border-transparent !bg-sand !pr-10 !pl-14 focus:!border-brand focus:!bg-white" />
+        placeholder="חפש מתעניין או חברה..." className="field !py-2 !pr-10 !pl-14" />
       {q ? <button aria-label="ניקוי" onClick={() => setQ('')} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"><X size={15} /></button>
         : <kbd className="pointer-events-none absolute left-3 top-1/2 hidden -translate-y-1/2 rounded border border-line bg-white px-1.5 text-[10px] text-slate-400 sm:block">Ctrl K</kbd>}
       {open && (searching || recent.length > 0) && (
@@ -262,27 +264,29 @@ function AddMenu() {
   const { openActivity, openNewContact, openOpportunity } = useApp()
   const [open, setOpen] = useState(false)
   const ref = useOutside(() => setOpen(false))
-  const item = (label: string, hint: string, fn: () => void) => (
-    <button key={label} role="menuitem" onClick={() => { setOpen(false); fn() }} className="block w-full px-4 py-2 text-right hover:bg-slate-50">
-      <span className="block text-sm font-medium text-ink">{label}</span><span className="block text-xs text-slate-500">{hint}</span>
+  const item = (label: string, hint: string, kind: Parameters<typeof KindIcon>[0]['kind'], fn: () => void) => (
+    <button key={label} role="menuitem" onClick={() => { setOpen(false); fn() }} className="flex w-full items-center gap-3 px-4 py-2 text-right hover:bg-[#e9f6fc]">
+      <KindIcon kind={kind} size={20} />
+      <span className="min-w-0"><span className="block text-sm text-[#333c44]">{label}</span><span className="block text-[11px] text-slate-500">{hint}</span></span>
     </button>
   )
+
   return (
     <div ref={ref} className="relative">
       <button onClick={() => setOpen(!open)} aria-haspopup="menu" aria-expanded={open}
-        className="mr-1 flex items-center gap-1.5 rounded-full bg-brand py-2 pl-4 pr-3 text-sm font-medium text-white shadow-[0_2px_8px_rgb(41_171_226/0.35)] hover:bg-ink-2">
-        <Plus size={17} /><span className="hidden sm:inline">חדש</span>
+        title="חדש" className="flex h-9 w-9 items-center justify-center rounded-full text-[#222] hover:bg-slate-100 max-sm:bg-brand max-sm:text-white">
+        <PlusCircle size={22} strokeWidth={1.8} className="max-sm:hidden" /><Plus size={20} className="sm:hidden" />
       </button>
       {open && (
         <div role="menu" className="anim-pop absolute left-0 top-full z-40 mt-2 w-60 overflow-hidden rounded-2xl border border-line bg-white py-1.5 shadow-pop">
-          {item('מתעניין', 'כרטיס חדש, עם בדיקת כפילות', () => openNewContact(true))}
-          {item('מטלפן', 'רישום מהיר משיחה נכנסת', () => openNewContact('caller'))}
+          {item('הוספת מתעניין', 'כרטיס חדש, עם בדיקת כפילות', 'contact', () => openNewContact(true))}
+          {item('הוספת מטלפן', 'רישום מהיר משיחה נכנסת', 'caller', () => openNewContact('caller'))}
           <div className="my-1 border-t border-line" />
-          {item('משימה', 'תזכורת לטיפול', () => openActivity({ kind: 'task' }))}
-          {item('פגישה', 'נכנסת ליומן', () => openActivity({ kind: 'meeting' }))}
-          {item('הערה', 'תיעוד קצר', () => openActivity({ kind: 'note' }))}
+          {item('הוספת משימה', 'תזכורת לטיפול', 'task', () => openActivity({ kind: 'task' }))}
+          {item('הוספת פגישה', 'נכנסת ליומן', 'meeting', () => openActivity({ kind: 'meeting' }))}
+          {item('הוספת הערה', 'תיעוד קצר', 'note', () => openActivity({ kind: 'note' }))}
           <div className="my-1 border-t border-line" />
-          {item('הזדמנות מכירה', 'פרויקט, דירה ומחיר', () => openOpportunity({}))}
+          {item('הזדמנות מכירה', 'פרויקט, דירה ומחיר', 'opp', () => openOpportunity({}))}
         </div>
       )}
     </div>

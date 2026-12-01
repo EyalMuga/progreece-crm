@@ -22,7 +22,7 @@ export default function Contacts() {
   const rows = list.data?.rows ?? []
   const lq = { page, pageSize: 50, from: addDays(new Date(), -30).toISOString(), repIds: ownerId ? [ownerId] : undefined, search: deb }
   const fresh = useQuery({ queryKey: ['leads', 'newContacts', lq], queryFn: () => api.listLeads(lq), enabled: view === 'new', placeholderData: keepPreviousData })
-  const yn = (ok: boolean) => <span className={`inline-flex h-5 w-5 items-center justify-center rounded-full text-[11px] font-bold ${ok ? 'bg-[#eff8e2] text-[#5f9a17]' : 'bg-[#fde6f0] text-alert'}`} aria-label={ok ? 'כן' : 'לא'}>{ok ? '✓' : '✕'}</span>
+  const yn = (ok: boolean) => <span className={`text-base ${ok ? 'yes' : 'no'}`} aria-label={ok ? 'כן' : 'לא'}>{ok ? '✔' : '✖'}</span>
 
   return (
     <div className="space-y-4 p-4 sm:p-6">
@@ -46,12 +46,12 @@ export default function Contacts() {
           <>
             <div className="flex items-center justify-between border-b border-line px-4 py-2 text-xs text-slate-500">
               <span>{fresh.data?.total.toLocaleString()} רשומות נמצאו ב-30 הימים האחרונים, עמוד {page + 1} מתוך {Math.max(1, Math.ceil((fresh.data?.total ?? 0) / 50))}</span>
-              <button className="text-brand hover:underline" onClick={() => downloadCsv('new-contacts.csv', [['איש מכירות', 'שם המתעניין', 'מקור הגעה', 'מוצר', 'סטטוס', 'סלולרי', 'תאריך ליד', 'טופל', 'רלוונטי'],
-                ...(fresh.data?.rows ?? []).map((l) => [userName(l.contact_owner_id ?? l.rep_id), l.contact_name, lookups.media.find((m) => m.id === l.media_id)?.name, lookups.projects.find((x) => x.id === l.project_id)?.name, lookups.statuses.find((x) => x.id === l.contact_status_id)?.name, l.contact_phone, fmtDateTime(l.created_at), l.status !== 'new' ? 'כן' : 'לא', l.status !== 'not_relevant' ? 'כן' : 'לא'])])}>ייצוא ל-Excel</button>
+              <button className="text-brand hover:underline" onClick={() => downloadCsv('new-contacts.csv', [['איש מכירות', 'שם המתעניין', 'מקור הגעה', 'מוצר', 'סטטוס', 'טלפון', 'סלולרי', 'תאריך ליד', 'טופל', 'רלוונטי'],
+                ...(fresh.data?.rows ?? []).map((l) => [userName(l.contact_owner_id ?? l.rep_id), l.contact_name, lookups.media.find((m) => m.id === l.media_id)?.name, lookups.projects.find((x) => x.id === l.project_id)?.name, lookups.statuses.find((x) => x.id === l.contact_status_id)?.name, l.contact_phone_work, l.contact_phone, fmtDateTime(l.created_at), l.status !== 'new' ? 'כן' : 'לא', l.status !== 'not_relevant' ? 'כן' : 'לא'])])}>ייצוא ל-Excel</button>
             </div>
             <div className={`overflow-x-auto ${fresh.isPlaceholderData ? 'opacity-60' : ''}`}>
               <table className="tbl tbl-center">
-                <thead><tr>{['#', 'איש מכירות', 'שם המתעניין', 'מקור הגעה', 'מוצר', 'סטטוס', 'סלולרי', 'תאריך ליד', 'טופל', 'רלוונטי'].map((h) => <th key={h}>{h}</th>)}</tr></thead>
+                <thead><tr>{['#', 'איש מכירות', 'שם המתעניין', 'מקור הגעה', 'מוצר', 'סטטוס', 'טלפון', 'סלולרי', 'תאריך ליד', 'טופל', 'רלוונטי'].map((h) => <th key={h}>{h}</th>)}</tr></thead>
                 <tbody>
                   {(fresh.data?.rows ?? []).map((l, i) => {
                     const st = lookups.statuses.find((x) => x.id === l.contact_status_id)
@@ -63,6 +63,7 @@ export default function Contacts() {
                         <td>{lookups.media.find((m) => m.id === l.media_id)?.name}</td>
                         <td>{lookups.projects.find((x) => x.id === l.project_id)?.name}</td>
                         <td>{st && <Badge color={st.color}>{st.name}</Badge>}</td>
+                        <td><span className="num">{l.contact_phone_work}</span></td>
                         <td><span className="num">{l.contact_phone}</span></td>
                         <td>{fmtDateTime(l.created_at)}</td>
                         <td>{yn(l.status !== 'new')}</td><td>{yn(l.status !== 'not_relevant')}</td>

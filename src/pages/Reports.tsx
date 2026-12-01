@@ -6,7 +6,7 @@ import type { Opportunity, ReportDim, ReportRow } from '../lib/types'
 import { useApp } from '../lib/store'
 import { downloadCsv, leadStatusLabel } from '../lib/util'
 import RangeBar, { initialRange, rangeIso } from '../components/RangeBar'
-import { HBars, Lines, eur } from '../components/charts'
+import { Columns, HBars, Lines, eur } from '../components/charts'
 import { fmtDateTime } from '../lib/util'
 import { Btn, Empty, ErrorNote, Spinner } from '../components/ui'
 
@@ -154,12 +154,12 @@ function SalesBoard({ from, to, reps }: { from: string; to: string; reps: string
       </section>
       <div className="grid gap-4 xl:grid-cols-2">
         <section className="card p-5">
-          <h2 className="mb-3 text-[15px] font-semibold text-ink">לוח תוצאות</h2>
+          <h2 className="mb-3 text-[1.12rem] font-normal text-[#2f3a43]">לוח תוצאות</h2>
           <div className="grid grid-cols-2 gap-y-5 sm:grid-cols-4 sm:divide-x sm:divide-x-reverse sm:divide-line">
             {board.map(([t, n, sub, a, b, c]) => (
               <div key={t} className="px-3 text-center">
                 <div className="text-sm text-slate-700">{t}</div>
-                <div className="digits my-1 text-[44px] leading-none" style={{ color: c }}>{n}</div>
+                <div className="digits my-2 text-[40px] leading-none" style={{ color: c }}>{n}</div>
                 <div className="text-xs text-slate-600">{sub}</div>
                 <div className="mt-2 text-[11px] text-slate-500">{a}</div>
                 <div className="mt-1.5 border-t border-dotted border-line pt-1.5 text-[11px] text-alert">{b}</div>
@@ -168,18 +168,18 @@ function SalesBoard({ from, to, reps }: { from: string; to: string; reps: string
           </div>
         </section>
         <section className="card grid grid-cols-2 gap-x-6 p-5">
-          <h2 className="col-span-2 mb-1 text-[15px] font-semibold text-ink">סטטיסטיקה</h2>
+          <h2 className="col-span-2 mb-1 text-[1.12rem] font-normal text-[#2f3a43]">סטטיסטיקה</h2>
           <div>{stat('זמן ממוצע לעסקה', days == null ? '—' : `${days} ימים`, 'מפתיחת ההזדמנות ועד סגירה')}{stat('עסקה ממוצעת', won.length ? eur(wonVal / won.length) : '—')}</div>
           <div>{stat('אחוז סגירת עסקאות מפגישות', pct(won.length, ms.length))}{stat('הפרש מיעד מכירות', teamTarget ? `${won.length - teamTarget > 0 ? '+' : ''}${won.length - teamTarget}` : 'לא הוגדרו יעדים', teamTarget ? `יעד ${teamTarget} עסקאות` : 'מגדירים בהגדרות ← הגדרת יעדים')}</div>
         </section>
       </div>
       <section className="card p-5">
-        <div className="mb-3 flex items-center justify-between"><h2 className="text-[15px] font-semibold text-ink">מוצרים מובילים</h2>
+        <div className="mb-3 flex items-center justify-between"><h2 className="text-[1.12rem] font-normal text-[#2f3a43]">מוצרים מובילים</h2>
           <div className="seg"><button data-on={top === 'won'} onClick={() => setTop('won')}>עסקאות</button><button data-on={top === 'opps'} onClick={() => setTop('opps')}>הזדמנויות</button></div></div>
-        <HBars rows={projects} color="#a763c9" />
+        <Columns rows={projects.slice(0, 10)} />
       </section>
       <section className="card p-5">
-        <h2 className="mb-3 text-[15px] font-semibold text-ink">סקירת מכירות</h2>
+        <h2 className="mb-3 text-[1.12rem] font-normal text-[#2f3a43]">סקירת מכירות</h2>
         {(() => {
           // התקופה מחולקת ל-6 מקטעים; קו שני מציג את התקופה הקודמת באותו אורך
           const a = new Date(from).getTime(), b = new Date(to).getTime(), step = (b - a) / 6
@@ -192,7 +192,7 @@ function SalesBoard({ from, to, reps }: { from: string; to: string; reps: string
         })()}
       </section>
       <section className="card overflow-x-auto">
-        <h2 className="px-5 pt-4 text-[15px] font-semibold text-ink">לוח תוצאות לפי נציגים</h2>
+        <h2 className="px-5 pt-4 text-[1.12rem] font-normal text-[#2f3a43]">לוח תוצאות לפי נציגים</h2>
         <table className="tbl mt-3">
           <thead>
             <tr><th rowSpan={2}>שם הנציג</th>

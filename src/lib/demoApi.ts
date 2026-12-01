@@ -118,6 +118,7 @@ for (let i = 0; i < 180; i++) {
   const phone = `05${Math.floor(rnd() * 9)}-${String(Math.floor(1000000 + rnd() * 8999999))}`
   const c: Contact = {
     id: uid(), first_name: fn, last_name: ln, full_name: `${fn} ${ln}`, phone, phone_e164: '+972' + phone.replace(/\D/g, '').slice(1),
+    phone_work: rnd() < 0.25 ? `0${pick(['3', '9', '8', '4'])}-${String(Math.floor(5000000 + rnd() * 4999999))}` : null,
     email: rnd() < 0.7 ? `user${i}@example.com` : null, city: pick(cities), country: 'ישראל', party_type: 'buyer',
     status_id: st.id, owner_id: owner.id, is_public: false, registered_at: iso(created), not_relevant: st.name === 'לא רלוונטי',
     notes: rnd() < 0.3 ? 'תקציב עד 180 אלף אירו, מעדיף נכס מניב.' : null, objections: rnd() < 0.2 ? 'חושש מניהול מרחוק' : null,
@@ -207,7 +208,7 @@ function matchContact(c: Contact, s: string) {
 }
 const toRow = (l: Lead): LeadRow => {
   const c = findC(l.contact_id)
-  return { ...l, contact_name: c.full_name, contact_phone: c.phone, contact_email: c.email, contact_status_id: c.status_id, contact_owner_id: c.owner_id, contact_objections: c.objections }
+  return { ...l, contact_name: c.full_name, contact_phone: c.phone, contact_email: c.email, contact_status_id: c.status_id, contact_owner_id: c.owner_id, contact_objections: c.objections, contact_phone_work: c.phone_work }
 }
 function filterLeads(q: LeadQuery, withStatus = true) {
   return leads.filter((l) => {

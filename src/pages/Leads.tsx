@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { ArrowDown, ArrowUp, Columns3, Crown, Download, FileSpreadsheet, MessageCircle, MessageSquare, Phone, Printer } from 'lucide-react'
+import { ArrowDown, ArrowUp, Columns3, Crown, Download, FileSpreadsheet, MessageCircle, MessageSquare, MessagesSquare, Phone, Printer } from 'lucide-react'
 import { api } from '../lib/api'
 import { useApp } from '../lib/store'
 import type { LeadQuery, LeadRow, LeadStatus, SavedView } from '../lib/types'
 import { addDays, downloadCsv, endOfDay, fmtDateTime, fmtDuration, leadStatusLabel, startOfDay, toDateInput, waLink } from '../lib/util'
-import { Badge, Btn, Empty, ErrorNote, Pager, Spinner } from '../components/ui'
+import { Badge, Btn, Empty, ErrorNote, Modal, Pager, Spinner } from '../components/ui'
 import { Donut, Gauge } from '../components/charts'
 
 const statusColor: Record<LeadStatus, string> = { new: '#ed1e79', handled: '#8cc63f', not_relevant: '#94a3b8' }
@@ -14,7 +14,7 @@ type Col = { key: string; label: string; sort?: string; on: boolean; render: (l:
 const media = (l: LeadRow, x: App) => x.lookups.media.find((m) => m.id === l.media_id)?.name ?? ''
 const t = (f: (l: LeadRow, x: App) => string | null | undefined) => ({ render: (l: LeadRow, x: App) => f(l, x) ?? '', text: (l: LeadRow, x: App) => f(l, x) ?? '' })
 const cstatus = (l: LeadRow, x: App) => x.lookups.statuses.find((s) => s.id === l.contact_status_id)
-const yn = (ok: boolean) => <span className={`inline-flex h-5 w-5 items-center justify-center rounded-full text-[11px] font-bold ${ok ? 'bg-[#eff8e2] text-[#5f9a17]' : 'bg-[#fde6f0] text-alert'}`} aria-label={ok ? 'כן' : 'לא'}>{ok ? '✓' : '✕'}</span>
+const yn = (ok: boolean) => <span className={`text-base ${ok ? 'yes' : 'no'}`} aria-label={ok ? 'כן' : 'לא'}>{ok ? '✔' : '✖'}</span>
 // ברירת המחדל: העמודות והסדר של טבלת "מתעניינים חדשים" ב-Bmby. שאר העמודות ב"בחירת עמודות".
 const allCols: Col[] = [
   { key: 'owner', label: 'איש מכירות', on: true, ...t((l, x) => x.userName(l.contact_owner_id ?? l.rep_id)) },
@@ -22,6 +22,7 @@ const allCols: Col[] = [
   { key: 'media', label: 'מקור הגעה', on: true, ...t(media) },
   { key: 'project', label: 'מוצר', on: true, ...t((l, x) => x.lookups.projects.find((p) => p.id === l.project_id)?.name) },
   { key: 'cstatus', label: 'סטטוס', on: true, ...t((l, x) => cstatus(l, x)?.name) },
+  { key: 'phone_work', label: 'טלפון', on: true, render: (l) => <span className="num">{l.contact_phone_work}</span>, text: (l) => l.contact_phone_work ?? '' },
   { key: 'phone', label: 'סלולרי', on: true, render: (l) => <span className="num">{l.contact_phone}</span>, text: (l) => l.contact_phone ?? '' },
   { key: 'created_at', label: 'תאריך ליד', sort: 'created_at', on: true, render: (l) => <span className="num">{fmtDateTime(l.created_at)}</span>, text: (l) => fmtDateTime(l.created_at) },
   { key: 'handled', label: 'טופל', sort: 'status', on: true, render: (l) => yn(l.status !== 'new'), text: (l) => (l.status !== 'new' ? 'כן' : 'לא') },
@@ -54,6 +55,7 @@ export default function Leads() {
   const [search, setSearch] = useState(''); const [deb, setDeb] = useState('')
   const [page, setPage] = useState(0); const [sort, setSort] = useState<LeadQuery['sort']>({ col: 'created_at', dir: 'desc' })
   const [sel, setSel] = useState<Set<string>>(new Set())
+  const [sms, setSms] = useState(false)
   const [colsOpen, setColsOpen] = useState(false)
   const [on, setOn] = useState<Set<string>>(() => {
     try { const s = localStorage.getItem('leads.cols.v3'); if (s) return new Set(JSON.parse(s) as string[]) } catch { /* אין אחסון */ }
@@ -226,7 +228,8 @@ export default function Leads() {
             </ul>
             <div className="hidden items-center gap-3 border-b border-line px-4 py-2 text-xs text-slate-500 sm:flex">
               <span>{list.data?.total.toLocaleString()} רשומות נמצאו, מראה את עמוד מספר {page + 1} מתוך {Math.max(1, Math.ceil((list.data?.total ?? 0) / 50))}</span>
-              <button onClick={exportCsv} title="ייצוא ל-Excel" aria-label="ייצוא ל-Excel" className="mr-auto rounded p-1 text-[#5f9a17] hover:bg-slate-100"><FileSpreadsheet size={18} /></button>
+              <button onClick={() => setSms(true)} title="SMS מרובה" aria-label="SMS מרובה" className="mr-auto rounded p-1 text-brand hover:bg-slate-100"><MessagesSquare size={18} /></button>
+              <button onClick={exportCsv} title="ייצוא ל-Excel" aria-label="ייצוא ל-Excel" className="rounded p-1 text-[#5f9a17] hover:bg-slate-100"><FileSpreadsheet size={18} /></button>
               <button onClick={() => window.print()} title="הדפסה" aria-label="הדפסה" className="rounded p-1 text-slate-500 hover:bg-slate-100"><Printer size={18} /></button>
             </div>
             <div id="print-area" className={`hidden max-h-[70vh] overflow-auto sm:block ${list.isPlaceholderData ? 'opacity-60' : ''}`}>
@@ -288,7 +291,27 @@ export default function Leads() {
         {list.data && <Pager page={page} pageSize={50} total={list.data.total} onPage={setPage} />}
       </div>
       {one.error != null && <ErrorNote error={one.error} />}
+      {sms && <BulkSms rows={(list.data?.rows ?? []).filter((r) => sel.size === 0 || sel.has(r.id))} onClose={() => setSms(false)} />}
       <p className="text-xs text-slate-500">מחובר כ-{user.full_name}. {isManager ? 'מוצגים כל הלידים בחשבון.' : 'מוצגים הלידים שלך ולידים לא משויכים.'}</p>
     </div>
+  )
+}
+
+/** SMS מרובה: הנמענים המסומנים (או כל העמוד), תבנית ותצוגה מקדימה. השליחה תופעל עם חיבור ספק ה-SMS. */
+function BulkSms({ rows, onClose }: { rows: LeadRow[]; onClose: () => void }) {
+  const { lookups } = useApp()
+  const phones = [...new Set(rows.map((r) => r.contact_phone).filter(Boolean))] as string[]
+  const [tpl, setTpl] = useState(lookups.templates.find((t) => t.is_active)?.id ?? '')
+  const body = lookups.templates.find((t) => t.id === tpl)?.body ?? ''
+  const [copied, setCopied] = useState(false)
+  return (
+    <Modal title="SMS מרובה" onClose={onClose} footer={<><Btn onClick={onClose}>סגירה</Btn><Btn variant="primary" disabled title="יופעל עם חיבור ספק ה-SMS">שליחה ל-{phones.length}</Btn></>}>
+      <div className="space-y-3 text-sm">
+        <p>{phones.length} נמענים {rows.length && phones.length < rows.length ? `(ל-${rows.length - phones.length} אין סלולרי)` : ''}. השליחה עצמה תופעל אחרי חיבור ספק ה-SMS.</p>
+        <select aria-label="תבנית" className="field" value={tpl} onChange={(e) => setTpl(e.target.value)}><option value="">ללא תבנית</option>{lookups.templates.filter((t) => t.is_active).map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}</select>
+        {body && <p className="whitespace-pre-wrap rounded-[3px] bg-[#e9ecef] p-3">{body}</p>}
+        <Btn size="sm" onClick={() => { void navigator.clipboard?.writeText(phones.join(', ')).then(() => setCopied(true)) }}>{copied ? 'הועתק' : 'העתקת המספרים'}</Btn>
+      </div>
+    </Modal>
   )
 }
