@@ -3,22 +3,22 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tansta
 import { ArrowDown, ArrowUp, Columns3, Crown, Download, FileSpreadsheet, MessageCircle, MessageSquare, Phone, Printer } from 'lucide-react'
 import { api } from '../lib/api'
 import { useApp } from '../lib/store'
-import type { LeadQuery, LeadRow, LeadStatus } from '../lib/types'
+import type { LeadQuery, LeadRow, LeadStatus, SavedView } from '../lib/types'
 import { addDays, downloadCsv, endOfDay, fmtDateTime, fmtDuration, leadStatusLabel, startOfDay, toDateInput, waLink } from '../lib/util'
 import { Badge, Btn, Empty, ErrorNote, Pager, Spinner } from '../components/ui'
 import { Donut, Gauge } from '../components/charts'
 
-const statusColor: Record<LeadStatus, string> = { new: '#ed1e79', handled: '#8cc63f', not_relevant: '#94a3b8' }
+const statusColor: Record<LeadStatus, string> = { new: '#e0424a', handled: '#109c5f', not_relevant: '#94a3b8' }
 type App = ReturnType<typeof useApp>
 type Col = { key: string; label: string; sort?: string; on: boolean; render: (l: LeadRow, x: App) => ReactNode; text: (l: LeadRow, x: App) => string }
 const media = (l: LeadRow, x: App) => x.lookups.media.find((m) => m.id === l.media_id)?.name ?? ''
 const t = (f: (l: LeadRow, x: App) => string | null | undefined) => ({ render: (l: LeadRow, x: App) => f(l, x) ?? '', text: (l: LeadRow, x: App) => f(l, x) ?? '' })
 const cstatus = (l: LeadRow, x: App) => x.lookups.statuses.find((s) => s.id === l.contact_status_id)
-const yn = (ok: boolean) => <span className={`text-base font-bold ${ok ? 'text-ok' : 'text-alert'}`} aria-label={ok ? 'כן' : 'לא'}>{ok ? '✓' : '✕'}</span>
+const yn = (ok: boolean) => <span className={`inline-flex h-5 w-5 items-center justify-center rounded-full text-[11px] font-bold ${ok ? 'bg-[#e6f5ee] text-[#0c8551]' : 'bg-[#fdecec] text-alert'}`} aria-label={ok ? 'כן' : 'לא'}>{ok ? '✓' : '✕'}</span>
 // ברירת המחדל: העמודות והסדר של טבלת "מתעניינים חדשים" ב-Bmby. שאר העמודות ב"בחירת עמודות".
 const allCols: Col[] = [
   { key: 'owner', label: 'איש מכירות', on: true, ...t((l, x) => x.userName(l.contact_owner_id ?? l.rep_id)) },
-  { key: 'name', label: 'שם המתעניין', on: true, render: (l, x) => <button className="font-semibold text-[#2f3a43] hover:text-brand hover:underline" onClick={() => x.openContact(l.contact_id)}>{l.contact_name || 'ללא שם'}{l.is_returning && <span className="mr-1.5 text-[11px] font-normal text-violet">חוזר</span>}</button>, text: (l) => l.contact_name },
+  { key: 'name', label: 'שם המתעניין', on: true, render: (l, x) => <button className="font-semibold text-[#0f172a] hover:text-brand hover:underline" onClick={() => x.openContact(l.contact_id)}>{l.contact_name || 'ללא שם'}{l.is_returning && <span className="mr-1.5 text-[11px] font-normal text-violet">חוזר</span>}</button>, text: (l) => l.contact_name },
   { key: 'media', label: 'מקור הגעה', on: true, ...t(media) },
   { key: 'project', label: 'מוצר', on: true, ...t((l, x) => x.lookups.projects.find((p) => p.id === l.project_id)?.name) },
   { key: 'cstatus', label: 'סטטוס', on: true, ...t((l, x) => cstatus(l, x)?.name) },
@@ -81,6 +81,20 @@ export default function Leads() {
   const refresh = () => { void qc.invalidateQueries({ queryKey: ['leads'] }); void qc.invalidateQueries({ queryKey: ['summary'] }) }
   const bulk = useMutation({ mutationFn: (patch: Parameters<typeof api.updateLeads>[1]) => api.updateLeads([...sel], patch), onSuccess: () => { setSel(new Set()); refresh() } })
   const one = useMutation({ mutationFn: ({ id, patch }: { id: string; patch: Parameters<typeof api.updateLead>[1] }) => api.updateLead(id, patch), onSuccess: refresh })
+  // תצוגות שמורות: מסננים + עמודות, לכל משתמש
+  const views = useQuery({ queryKey: ['rows', 'saved_views', 'leads'], queryFn: () => api.listRows<SavedView>('saved_views', { screen: 'leads' }) })
+  const [viewName, setViewName] = useState<string | null>(null)
+  const saveView = useMutation({
+    mutationFn: () => api.saveSetting('saved_views', { screen: 'leads', name: viewName!.trim(), filters: { days, status, rep, mediaId, search }, columns: [...on] }),
+    onSuccess: () => { setViewName(null); void qc.invalidateQueries({ queryKey: ['rows', 'saved_views'] }) },
+  })
+  const delView = useMutation({ mutationFn: (id: string) => api.deleteSetting('saved_views', id), onSuccess: () => qc.invalidateQueries({ queryKey: ['rows', 'saved_views'] }) })
+  const applyView = (v: SavedView) => {
+    const f = v.filters as { days?: number; status?: LeadStatus | ''; rep?: string; mediaId?: string; search?: string }
+    if (typeof f.days === 'number' && f.days >= 0) setRange(f.days)
+    setStatus(f.status ?? ''); setRep(f.rep ?? ''); setMediaId(f.mediaId ?? ''); setSearch(f.search ?? '')
+    if (v.columns?.length) setOn(new Set(v.columns))
+  }
   const cols = allCols.filter((c) => on.has(c.key))
   const s = stats.data
   const notRel = nr.data?.total ?? 0
@@ -142,7 +156,21 @@ export default function Leads() {
             <option value="">כל המקורות</option>{lookups.media.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
           </select>
           <input className="field !w-44 !py-1.5 text-xs" placeholder="חיפוש חופשי" value={search} onChange={(e) => setSearch(e.target.value)} />
-          <div className="relative mr-auto">
+          <div className="mr-auto flex flex-wrap items-center gap-1.5">
+            {(views.data ?? []).map((v) => (
+              <span key={v.id} className="inline-flex items-center rounded-full border border-line bg-white text-xs text-slate-700">
+                <button className="rounded-r-full py-1 pl-1.5 pr-3 hover:text-brand" onClick={() => applyView(v)}>{v.name}</button>
+                <button aria-label={`מחיקת התצוגה ${v.name}`} className="rounded-l-full py-1 pl-2 pr-1 text-slate-400 hover:text-alert" onClick={() => delView.mutate(v.id)}>×</button>
+              </span>
+            ))}
+            {viewName == null ? <Btn size="sm" variant="ghost" onClick={() => setViewName('')}>שמירת תצוגה</Btn> : (
+              <form className="flex items-center gap-1" onSubmit={(e) => { e.preventDefault(); if (viewName.trim()) saveView.mutate() }}>
+                <input autoFocus className="field !w-32 !py-1 text-xs" placeholder="שם התצוגה" value={viewName} onChange={(e) => setViewName(e.target.value)} onKeyDown={(e) => e.key === 'Escape' && setViewName(null)} />
+                <Btn size="sm" variant="primary" type="submit" disabled={!viewName.trim() || saveView.isPending}>שמירה</Btn>
+              </form>
+            )}
+          </div>
+          <div className="relative">
             <Btn size="sm" onClick={() => setColsOpen(!colsOpen)}><Columns3 size={14} />בחירת עמודות ({cols.length})</Btn>
             {colsOpen && (
               <div className="anim-pop absolute left-0 top-full z-20 mt-1 max-h-80 w-64 overflow-y-auto rounded-2xl border border-line bg-white p-2 shadow-pop" onMouseLeave={() => setColsOpen(false)}>
@@ -196,9 +224,9 @@ export default function Leads() {
                 )
               })}
             </ul>
-            <div className="hidden items-center gap-3 border-b border-line px-4 py-2 text-xs italic text-slate-500 sm:flex">
+            <div className="hidden items-center gap-3 border-b border-line px-4 py-2 text-xs text-slate-500 sm:flex">
               <span>{list.data?.total.toLocaleString()} רשומות נמצאו, מראה את עמוד מספר {page + 1} מתוך {Math.max(1, Math.ceil((list.data?.total ?? 0) / 50))}</span>
-              <button onClick={exportCsv} title="ייצוא ל-Excel" aria-label="ייצוא ל-Excel" className="mr-auto rounded p-1 text-[#7ab317] hover:bg-slate-100"><FileSpreadsheet size={18} /></button>
+              <button onClick={exportCsv} title="ייצוא ל-Excel" aria-label="ייצוא ל-Excel" className="mr-auto rounded p-1 text-[#0c8551] hover:bg-slate-100"><FileSpreadsheet size={18} /></button>
               <button onClick={() => window.print()} title="הדפסה" aria-label="הדפסה" className="rounded p-1 text-slate-500 hover:bg-slate-100"><Printer size={18} /></button>
             </div>
             <div id="print-area" className={`hidden max-h-[70vh] overflow-auto sm:block ${list.isPlaceholderData ? 'opacity-60' : ''}`}>
@@ -210,7 +238,7 @@ export default function Leads() {
                     {cols.map((c) => (
                       <th key={c.key}>
                         {c.sort ? (
-                          <button className="inline-flex items-center gap-1 font-bold italic hover:text-brand" onClick={() => { setPage(0); setSort({ col: c.sort!, dir: sort?.col === c.sort && sort?.dir === 'desc' ? 'asc' : 'desc' }) }}>
+                          <button className="inline-flex items-center gap-1 hover:text-ink" onClick={() => { setPage(0); setSort({ col: c.sort!, dir: sort?.col === c.sort && sort?.dir === 'desc' ? 'asc' : 'desc' }) }}>
                             {c.label}{sort?.col === c.sort && (sort.dir === 'desc' ? <ArrowDown size={12} /> : <ArrowUp size={12} />)}
                           </button>
                         ) : c.label}
@@ -226,7 +254,7 @@ export default function Leads() {
                       <tr key={l.id} className={fresh.has(l.id) ? 'row-new' : ''}>
                         <td><input type="checkbox" aria-label={`בחירת ${l.contact_name}`} checked={sel.has(l.id)} onChange={() => toggle(l.id)} /></td>
                         <td className="!text-slate-400">{page * 50 + i + 1}</td>
-                        <td title={wa ? 'ליד וואטסאפ' : 'ליד'}>{wa ? <MessageCircle size={16} className="mx-auto text-[#25d366]" /> : <Crown size={16} className="mx-auto text-[#1a8fe3]" />}</td>
+                        <td title={wa ? 'ליד וואטסאפ' : 'ליד'}>{wa ? <MessageCircle size={16} className="mx-auto text-[#25d366]" /> : <Crown size={16} className="mx-auto text-[#2166e0]" />}</td>
                         {cols.map((c) => <td key={c.key}>{c.render(l, app)}</td>)}
                         <td>
                           <div className="flex items-center justify-center gap-0.5 text-slate-400">

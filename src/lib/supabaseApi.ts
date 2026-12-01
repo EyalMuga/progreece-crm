@@ -189,6 +189,7 @@ export function createSupabaseApi(url: string, anonKey: string): Api {
 
     async saveSetting(table, row) {
       const { id, ...rest } = row
+      if (table === 'saved_views' && !id) rest.user_id = (await sb.auth.getUser()).data.user?.id
       if (id) check(await sb.from(table).update(rest).eq('id', id).select('id'))
       else check(await sb.from(table).insert(rest).select('id'))
     },
@@ -218,6 +219,9 @@ export function createSupabaseApi(url: string, anonKey: string): Api {
       let qb = sb.from(table).select('*').is('deleted_at', null)
       for (const [k, v] of Object.entries(eq ?? {})) qb = qb.eq(k, v)
       return check(await qb.order('created_at').limit(2000)) as T[]
+    },
+    async auditLog(from, to) {
+      return check(await sb.from('audit_log').select('*').gte('created_at', from).lte('created_at', to).order('created_at', { ascending: false }).limit(500)) as (AuditEntry & { contact_id: string | null })[]
     },
     async listOpportunities(q) {
       let qb = sb.from('opportunities_view').select('*')

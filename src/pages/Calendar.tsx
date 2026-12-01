@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { useQuery } from '@tanstack/react-query'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { api } from '../lib/api'
 import { useApp } from '../lib/store'
@@ -38,8 +38,18 @@ export default function Calendar() {
   const title = view === 'month' ? monthFmt.format(cursor) : view === 'day' ? `יום ${dayNames[cursor.getDay()]}, ${shortFmt.format(cursor)}` : `${shortFmt.format(from)} – ${shortFmt.format(to)}`
   const today = new Date()
 
+  // גרירה לשינוי מועד: שומרים על משך האירוע
+  const qc = useQueryClient()
+  const [drag, setDrag] = useState<Activity | null>(null)
+  const move = useMutation({
+    mutationFn: ({ a, start }: { a: Activity; start: Date }) => {
+      const dur = a.end_at && a.start_at ? new Date(a.end_at).getTime() - new Date(a.start_at).getTime() : 30 * 6e4
+      return api.updateActivity(a.id, { start_at: start.toISOString(), end_at: new Date(start.getTime() + dur).toISOString() })
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['activities'] }),
+  })
   const chip = (a: Activity, compact = false) => (
-    <button key={a.id} onClick={(e) => { e.stopPropagation(); openActivity({ activity: a }) }} title={`${a.subject ?? ''} ${a.contact_name ?? ''}`}
+    <button key={a.id} draggable onDragStart={() => setDrag(a)} onDragEnd={() => setDrag(null)} onClick={(e) => { e.stopPropagation(); openActivity({ activity: a }) }} title={`${a.subject ?? ''} ${a.contact_name ?? ''}`}
       className={`block w-full truncate rounded px-1.5 py-0.5 text-right text-[11px] leading-tight text-white ${a.status === 'done' ? 'opacity-45 line-through' : ''}`} style={{ background: color(a) }}>
       {!compact && <span className="num">{fmtTime(a.start_at)} </span>}{a.subject || kindLabel[a.kind]}{a.contact_name ? ` · ${a.contact_name}` : ''}
     </button>
@@ -69,7 +79,7 @@ export default function Calendar() {
           <option value="all">הכול</option><option value="open">פתוחים</option><option value="done">בוצעו</option>
         </select>
       </div>
-      {q.error != null && <ErrorNote error={q.error} />}
+      {(q.error ?? move.error) != null && <ErrorNote error={q.error ?? move.error} />}
 
       {(view === 'week' || view === 'day') && (
         <div className="card min-h-0 flex-1 overflow-auto">
@@ -87,6 +97,12 @@ export default function Calendar() {
               const list = events.filter((a) => a.start_at && sameDay(new Date(a.start_at), d))
               return (
                 <div key={d.toISOString()} className={`relative border-r border-line ${sameDay(d, today) ? 'bg-brand-soft/40' : ''}`} style={{ height: (H1 - H0) * HOUR }}
+                  onDragOver={(e) => { if (drag) e.preventDefault() }}
+                  onDrop={(e) => {
+                    if (!drag) return
+                    const r = e.currentTarget.getBoundingClientRect(); const mins = Math.max(0, Math.round(((e.clientY - r.top) / HOUR) * 4) * 15 - 15)
+                    move.mutate({ a: drag, start: new Date(d.getFullYear(), d.getMonth(), d.getDate(), H0, mins) }); setDrag(null)
+                  }}
                   onClick={(e) => {
                     const r = e.currentTarget.getBoundingClientRect(); const mins = Math.floor(((e.clientY - r.top) / HOUR) * 2) * 30
                     openActivity({ kind: 'meeting', start: new Date(d.getFullYear(), d.getMonth(), d.getDate(), H0, mins) })
@@ -100,7 +116,7 @@ export default function Calendar() {
                     const overlap = list.filter((b) => b.start_at! < (a.end_at ?? a.start_at!) && (b.end_at ?? b.start_at!) > a.start_at!)
                     const idx = overlap.indexOf(a); const w = 100 / overlap.length
                     return (
-                      <button key={a.id} onClick={(ev) => { ev.stopPropagation(); openActivity({ activity: a }) }}
+                      <button key={a.id} draggable onDragStart={() => setDrag(a)} onDragEnd={() => setDrag(null)} title="גרירה לשינוי מועד" onClick={(ev) => { ev.stopPropagation(); openActivity({ activity: a }) }}
                         className={`absolute overflow-hidden rounded-md px-1.5 py-0.5 text-right text-[11px] leading-tight text-white shadow-sm ${a.status === 'done' ? 'opacity-45' : ''}`}
                         style={{ top, height, right: `calc(${idx * w}% + 2px)`, width: `calc(${w}% - 4px)`, background: color(a), zIndex: i + 1 }}>
                         <div className="num text-right opacity-90">{fmtTime(a.start_at)}</div>
@@ -123,6 +139,8 @@ export default function Calendar() {
             const list = events.filter((a) => a.start_at && sameDay(new Date(a.start_at), d))
             return (
               <div key={d.toISOString()} onClick={() => { setCursor(d); setView('day') }}
+                onDragOver={(e) => { if (drag) e.preventDefault() }}
+                onDrop={() => { if (!drag?.start_at) return; const t = new Date(drag.start_at); move.mutate({ a: drag, start: new Date(d.getFullYear(), d.getMonth(), d.getDate(), t.getHours(), t.getMinutes()) }); setDrag(null) }}
                 className={`min-h-24 cursor-pointer space-y-0.5 border-b border-r border-line p-1 ${d.getMonth() !== cursor.getMonth() ? 'bg-slate-50/70 text-slate-400' : ''}`}>
                 <div className={`num text-right text-xs ${sameDay(d, today) ? 'font-bold text-brand' : ''}`}>{d.getDate()}</div>
                 {list.slice(0, 3).map((a) => chip(a))}

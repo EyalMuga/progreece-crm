@@ -96,7 +96,7 @@ export interface Paged<T> { rows: T[]; total: number }
 export interface LeadStats { total: number; handled: number; unhandled: number; meetings: number; avgResponseMin: number | null }
 
 export type SettingsTable = 'contact_statuses' | 'pipeline_stages' | 'media_sources' | 'sms_templates' | 'custom_field_defs' | 'projects'
-  | 'units' | 'interfaces' | 'goals' | 'opportunities'
+  | 'units' | 'interfaces' | 'goals' | 'opportunities' | 'saved_views'
 
 export interface Unit {
   id: string; project_id: string; building: string | null; floor: number | null; unit_number: string; unit_type: string | null
@@ -114,6 +114,7 @@ export interface Interface {
   id: string; name: string; kind: 'form' | 'api' | 'webhook'; default_media_id: string | null; default_rep_id: string | null
   project_id: string | null; landing_url: string | null; is_active: boolean; last_lead_at: string | null
 }
+export interface SavedView { id: string; screen: string; name: string; filters: Record<string, unknown>; columns: string[] }
 export interface Goal { id: string; user_id: string | null; month: string; metric: string; target: number }
 export interface Summary {
   leads: number; unhandled: number; avg_response_min: number | null; new_contacts: number; meetings: number
@@ -180,7 +181,8 @@ export interface Api {
 
   summary(from: string, to: string, repIds?: string[]): Promise<Summary>
   report(dim: ReportDim, from: string, to: string, repIds?: string[]): Promise<ReportRow[]>
-  listRows<T>(table: 'units' | 'interfaces' | 'goals', eq?: Record<string, string>): Promise<T[]>
+  listRows<T>(table: 'units' | 'interfaces' | 'goals' | 'saved_views', eq?: Record<string, string>): Promise<T[]>
+  auditLog(from: string, to: string): Promise<(AuditEntry & { contact_id: string | null })[]>
   listOpportunities(q: { status?: Opportunity['status']; ownerIds?: string[]; contactId?: string }): Promise<Opportunity[]>
 
   /** עדכוני זמן אמת: נקרא כשיש שינוי בטבלה */

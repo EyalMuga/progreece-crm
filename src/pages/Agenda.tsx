@@ -66,12 +66,12 @@ export default function Agenda() {
   const panel = (title: string, sub: string, action: ReactNode, body: ReactNode) => (
     <section className="card min-w-0 overflow-hidden">
       <header className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-line px-4 py-3">
-        <h2 className="text-[17px] font-normal text-[#2f3a43]">{title}</h2><span className="text-xs text-slate-500">{sub}</span><div className="mr-auto min-w-0 max-w-full">{action}</div>
+        <h2 className="text-[15px] font-semibold text-ink">{title}</h2><span className="text-xs text-slate-500">{sub}</span><div className="mr-auto min-w-0 max-w-full">{action}</div>
       </header>
       {body}
     </section>
   )
-  const group = (label: string, tone = '') => <div className={`border-b border-line border-r-[3px] border-r-brand bg-white px-4 py-1.5 text-[13px] italic ${tone || 'text-slate-600'}`}>{label}</div>
+  const group = (label: string, tone = '') => <div className={`border-b border-line bg-[#fafbfc] px-4 py-1.5 text-xs font-medium ${tone || 'text-slate-500'}`}>{label}</div>
   const stages = lookups.stages.filter((s) => s.is_active)
   const projRows = lookups.projects.map((p) => ({ p, list: (opps.data ?? []).filter((o) => o.project_id === p.id) })).filter((r) => r.list.length)
   const callRows = (calls.data ?? []).filter((a) => callTab === 'none' ? a.subject === 'אין מענה' : callTab === 'in' ? a.subject === 'שיחה נכנסת' : a.subject !== 'שיחה נכנסת' && a.subject !== 'אין מענה').slice(0, 8)
@@ -82,7 +82,7 @@ export default function Agenda() {
     const r = dmap.get(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`)
     dayLabels.push(`${d.getDate()}.${d.getMonth() + 1}`); dayTotal.push(r?.leads ?? 0); dayUnique.push(r ? r.leads - r.returning_leads : 0)
   }
-  const pal = ['#8cc63f', '#29abe2', '#ed1e79', '#f5a623', '#a763c9', '#1b75bc', '#f15a24', '#5e9a14']
+  const pal = ['#109c5f', '#2166e0', '#e0424a', '#e39a12', '#6d55e8', '#1b75bc', '#e0424a', '#0c8551']
   const mediaRows = byMedia.data ?? []
   const mTot = mediaRows.reduce((t, r) => ({ leads: t.leads + r.leads, ret: t.ret + r.returning_leads }), { leads: 0, ret: 0 })
   const month = sTo.slice(0, 7)
@@ -91,13 +91,13 @@ export default function Agenda() {
   const goal = goalMode === 'money' ? gMoney : gItems; const actual = goalMode === 'money' ? s?.won_value ?? 0 : s?.won ?? 0
   const repFilter = isManager ? (
     <div className="relative">
-      <button onClick={() => { setDraft(reps); setRepOpen(!repOpen) }} className="rounded-[3px] border border-[#c9d3dc] bg-white px-2 py-1 text-xs text-slate-600 hover:border-brand">{reps.length === 0 ? 'כל הנציגים' : reps.length === 1 ? userName(reps[0]) : `${reps.length} נציגים`} ▾</button>
+      <button onClick={() => { setDraft(reps); setRepOpen(!repOpen) }} className="rounded-lg border border-[#d7dbe3] bg-white px-2.5 py-1 text-xs text-slate-600 hover:border-brand">{reps.length === 0 ? 'כל הנציגים' : reps.length === 1 ? userName(reps[0]) : `${reps.length} נציגים`} ▾</button>
       {repOpen && (
         <div className="anim-pop absolute left-0 top-full z-20 mt-1 w-64 rounded border border-line bg-white p-2 text-[13px] shadow-pop">
           <div className="mb-2 flex items-center gap-3 border-b border-line pb-2">
             <label className="flex items-center gap-1.5"><input type="checkbox" checked={draft.length === 0} onChange={() => setDraft([])} />הכל</label>
             <label className="flex items-center gap-1.5"><input type="checkbox" checked={draft.length === 1 && draft[0] === user.id} onChange={() => setDraft([user.id])} />ברירת מחדל</label>
-            <button className="mr-auto rounded-[3px] bg-[#5b5fe3] px-3 py-1 text-xs font-semibold text-white" onClick={() => { setReps(draft); setRepOpen(false) }}>אישור</button>
+            <button className="mr-auto rounded-md bg-brand px-3 py-1 text-xs font-medium text-white" onClick={() => { setReps(draft); setRepOpen(false) }}>אישור</button>
           </div>
           <div className="grid grid-cols-2 gap-1">
             {lookups.users.filter((u) => u.is_active).map((u) => <label key={u.id} className="flex items-center gap-1.5 truncate"><input type="checkbox" checked={draft.includes(u.id)} onChange={() => setDraft(draft.includes(u.id) ? draft.filter((x) => x !== u.id) : [...draft, u.id])} />{u.full_name}</label>)}
@@ -152,7 +152,7 @@ export default function Agenda() {
                 <tbody>{incoming.data.rows.map((l) => (
                   <tr key={l.id} className="cursor-pointer" onClick={() => openContact(l.contact_id)}>
                     <td>{fmtDate(l.created_at)}</td><td className="font-medium !text-ink">{l.contact_name}</td><td>{lookups.media.find((m) => m.id === l.media_id)?.name}</td><td>{userName(l.rep_id)}</td>
-                    <td><Badge color={l.status === 'new' ? '#ed1e79' : l.status === 'handled' ? '#8cc63f' : '#94a3b8'}>{leadStatusLabel[l.status]}</Badge></td>
+                    <td><Badge color={l.status === 'new' ? '#e0424a' : l.status === 'handled' ? '#109c5f' : '#94a3b8'}>{leadStatusLabel[l.status]}</Badge></td>
                   </tr>
                 ))}</tbody></table></div>
             ) : <Empty title="לא נכנסו לידים ב-7 הימים האחרונים" />)}
@@ -166,7 +166,7 @@ export default function Agenda() {
       </div>
 
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
-        {panel('דוח לידים', `${fmtDate(sf)} – ${fmtDate(st)}`, null, <div className="p-4">{byDay.isLoading ? <Spinner /> : <Lines labels={dayLabels} series={[{ name: 'סה"כ לידים', color: '#8cc63f', values: dayTotal }, { name: 'לידים יחודיים', color: '#29abe2', values: dayUnique }]} />}</div>)}
+        {panel('דוח לידים', `${fmtDate(sf)} – ${fmtDate(st)}`, null, <div className="p-4">{byDay.isLoading ? <Spinner /> : <Lines labels={dayLabels} series={[{ name: 'סה"כ לידים', color: '#109c5f', values: dayTotal }, { name: 'לידים יחודיים', color: '#2166e0', values: dayUnique }]} />}</div>)}
         {panel('דו"ח מדיה', `${fmtDate(sf)} – ${fmtDate(st)}`, null, byMedia.isLoading ? <Spinner /> : mediaRows.length === 0 ? <Empty title="אין לידים בתקופה" /> : (
           <div className="flex flex-col items-center gap-4 p-4 md:flex-row md:items-start">
             <div className="shrink-0 text-center">
@@ -174,10 +174,10 @@ export default function Agenda() {
               <div className="mt-1 flex max-w-44 flex-wrap justify-center gap-x-2 gap-y-0.5 text-[10px] italic text-slate-600">{mediaRows.map((r, i) => <span key={r.key} className="flex items-center gap-1"><span className="h-2 w-2 rounded-full" style={{ background: pal[i % pal.length] }} />{r.key}</span>)}</div>
             </div>
             <div className="min-w-0 flex-1 overflow-x-auto">
-              <table className="tbl tbl-bar !min-w-0 [&_td]:!py-1.5"><thead><tr><th className="!bg-white !text-[#3a454e]">מדיה</th><th className="!bg-white !text-[#3a454e]">לידים חדשים</th><th className="!bg-white !text-[#3a454e]">לידים חוזרים</th><th className="!bg-white !text-[#3a454e]">סה"כ לידים</th></tr></thead>
+              <table className="tbl tbl-bar !min-w-0 [&_td]:!py-1.5"><thead><tr><th>מדיה</th><th>לידים חדשים</th><th>לידים חוזרים</th><th>סה"כ לידים</th></tr></thead>
                 <tbody>
                   {mediaRows.map((r) => <tr key={r.key}><td>{r.key}</td><td>{r.leads - r.returning_leads}</td><td>{r.returning_leads}</td><td>{r.leads}</td></tr>)}
-                  <tr className="[&>td]:!border-t-2 [&>td]:!border-t-[#3a454e] [&>td]:!font-semibold"><td>סה"כ</td><td>{mTot.leads - mTot.ret}</td><td>{mTot.ret}</td><td>{mTot.leads}</td></tr>
+                  <tr className="total"><td>סה"כ</td><td>{mTot.leads - mTot.ret}</td><td>{mTot.ret}</td><td>{mTot.leads}</td></tr>
                 </tbody></table>
             </div>
           </div>
@@ -185,7 +185,7 @@ export default function Agenda() {
         {panel('מכירות לפי יעדים', `${month.slice(5)}/${month.slice(0, 4)}`, <div className="seg"><button data-on={goalMode === 'money'} onClick={() => setGoalMode('money')}>כסף (€)</button><button data-on={goalMode === 'items'} onClick={() => setGoalMode('items')}>פריטים</button></div>, (
           <div className="p-4">
             {goal ? <>
-              <div className="mb-1.5 flex items-baseline justify-between text-sm"><span className="text-slate-600">כמות בפועל</span><span className="text-xl font-semibold text-[#2f3a43]">{goalMode === 'money' ? eur(actual) || '€0' : actual} <span className="text-sm font-normal text-slate-400">/ {goalMode === 'money' ? eur(Number(goal.target)) : goal.target}</span></span></div>
+              <div className="mb-1.5 flex items-baseline justify-between text-sm"><span className="text-slate-600">כמות בפועל</span><span className="text-xl font-semibold text-[#0f172a]">{goalMode === 'money' ? eur(actual) || '€0' : actual} <span className="text-sm font-normal text-slate-400">/ {goalMode === 'money' ? eur(Number(goal.target)) : goal.target}</span></span></div>
               <div className="h-3 overflow-hidden rounded-full bg-slate-100"><div className="h-full rounded-full bg-ok transition-all" style={{ width: `${Math.min(100, (actual / (Number(goal.target) || 1)) * 100)}%` }} /></div>
               <p className="mt-1.5 text-xs text-slate-500">{Math.round((actual / (Number(goal.target) || 1)) * 100)}% מהיעד, לפי עסקאות שנסגרו בתקופת הסטטיסטיקה.</p>
             </> : <p className="text-sm text-slate-500">לא הוגדר יעד {goalMode === 'money' ? 'כספי' : 'בפריטים'} לחודש הזה. <Link to="/settings" className="text-brand hover:underline">הגדרת יעדים</Link></p>}

@@ -15,7 +15,7 @@ const wait = <T,>(v: T) => new Promise<T>((r) => setTimeout(() => r(structuredCl
 
 const account: Account = { id: 'acc', name: 'פרו גריס', timezone: 'Asia/Jerusalem', default_country_code: '972' }
 const users: User[] = [
-  { id: 'u1', account_id: 'acc', full_name: 'מוגה', email: 'muga@example.com', role: 'admin', color: '#29abe2', is_active: true },
+  { id: 'u1', account_id: 'acc', full_name: 'מוגה', email: 'muga@example.com', role: 'admin', color: '#2166e0', is_active: true },
   { id: 'u2', account_id: 'acc', full_name: 'נועם שחר', email: 'noam@example.com', role: 'rep', color: '#0f766e', is_active: true },
   { id: 'u3', account_id: 'acc', full_name: 'מאיה רון', email: 'maya@example.com', role: 'rep', color: '#b45309', is_active: true },
   { id: 'u4', account_id: 'acc', full_name: 'עידו בר', email: 'ido@example.com', role: 'manager', color: '#7c3aed', is_active: true },
@@ -76,7 +76,7 @@ const goals: Goal[] = [
 ]
 const tables: Record<SettingsTable, { id: string }[]> = {
   contact_statuses: statuses, pipeline_stages: stages, media_sources: media, sms_templates: templates,
-  custom_field_defs: customFields, projects, units, interfaces, goals, opportunities,
+  custom_field_defs: customFields, projects, units, interfaces, goals, opportunities, saved_views: [],
 }
 
 const firstNames = ['דנה', 'יוסי', 'מיכל', 'אבי', 'רונית', 'עומר', 'שירה', 'איתן', 'נועה', 'גיל', 'טל', 'אורי', 'הילה', 'רועי', 'ליאת', 'משה', 'יעל', 'אלון', 'קרן', 'דור']
@@ -450,7 +450,8 @@ export const demoApi: Api = {
       cost: dim === 'media' ? ((c) => (c == null ? null : Math.round(c * months)))(media.find((m) => m.name === r.key)?.monthly_cost) : null,
     })).sort((a, b) => b.leads - a.leads))
   },
-  async listRows<T>(table: 'units' | 'interfaces' | 'goals', eq?: Record<string, string>) {
+  auditLog: (from, to) => wait(audit.filter((a) => a.created_at >= from && a.created_at <= to).sort((a, b) => (a.created_at < b.created_at ? 1 : -1)).slice(0, 500)),
+  async listRows<T>(table: 'units' | 'interfaces' | 'goals' | 'saved_views', eq?: Record<string, string>) {
     const rows = (tables[table] as unknown as Record<string, unknown>[]).filter((r) => Object.entries(eq ?? {}).every(([k, v]) => r[k] === v))
     return wait(rows) as Promise<T[]>
   },

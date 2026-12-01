@@ -6,7 +6,8 @@ import type { Opportunity, ReportDim, ReportRow } from '../lib/types'
 import { useApp } from '../lib/store'
 import { downloadCsv, leadStatusLabel } from '../lib/util'
 import RangeBar, { initialRange, rangeIso } from '../components/RangeBar'
-import { HBars, eur } from '../components/charts'
+import { HBars, Lines, eur } from '../components/charts'
+import { fmtDateTime } from '../lib/util'
 import { Btn, Empty, ErrorNote, Spinner } from '../components/ui'
 
 // כל דוח = קיבוץ של הלידים לפי ממד אחד. שמות הדוחות כמו ב-Bmby.
@@ -80,6 +81,26 @@ function ExtraReport({ id, from, to, reps }: { id: string; from: string; to: str
   )
 }
 
+/** דוח אבטחה: כל שינוי במערכת, מי ומתי (למנהלים) */
+function SecurityReport({ from, to }: { from: string; to: string }) {
+  const { userName } = useApp()
+  const q = useQuery({ queryKey: ['contacts', 'audit', from, to], queryFn: () => api.auditLog(from, to) })
+  const ent: Record<string, string> = { contacts: 'מתעניין', leads: 'ליד', activities: 'פעילות', opportunities: 'הזדמנות מכירה' }
+  const act: Record<string, string> = { create: 'יצירה', update: 'עדכון', delete: 'מחיקה' }
+  if (q.isLoading) return <Spinner />
+  if (q.error != null) return <ErrorNote error={q.error} />
+  const rows = q.data ?? []
+  if (!rows.length) return <div className="card"><Empty title="אין פעולות בתקופה שנבחרה" /></div>
+  return (
+    <>
+      <div className="flex items-center justify-between text-xs text-slate-500"><span>{rows.length === 500 ? '500 הפעולות האחרונות בתקופה' : `${rows.length} פעולות`}</span>
+        <Btn size="sm" onClick={() => downloadCsv('security.csv', [['זמן', 'משתמש', 'ישות', 'פעולה', 'שדות'], ...rows.map((r) => [fmtDateTime(r.created_at), userName(r.user_id) || 'מערכת', ent[r.entity] ?? r.entity, act[r.action] ?? r.action, Object.keys(r.after ?? {}).join(' ')])])}><Download size={14} />ייצוא ל-Excel</Btn></div>
+      <div className="card max-h-[70vh] overflow-auto"><table className="tbl"><thead><tr><th>זמן</th><th>משתמש</th><th>ישות</th><th>פעולה</th><th>שדות שהשתנו</th></tr></thead>
+        <tbody>{rows.map((r) => <tr key={r.id}><td><span className="num">{fmtDateTime(r.created_at)}</span></td><td className="font-medium !text-ink">{userName(r.user_id) || 'מערכת'}</td><td>{ent[r.entity] ?? r.entity}</td><td>{act[r.action] ?? r.action}</td><td dir="ltr" className="!text-right !text-slate-500">{Object.keys(r.after ?? {}).join(', ')}</td></tr>)}</tbody></table></div>
+    </>
+  )
+}
+
 const pct = (a: number, b: number) => (b ? `${Math.round((a / b) * 100)}%` : '—')
 const mins = (m: number | null) => (m == null ? '—' : m < 60 ? `${Math.round(m)} דק׳` : `${(m / 60).toFixed(1)} שע׳`)
 const days = ['', 'ראשון', 'שני', 'שלישי', 'רביעי', 'חמישי', 'שישי', 'שבת']
@@ -112,14 +133,14 @@ function SalesBoard({ from, to, reps }: { from: string; to: string; reps: string
   const target = (uid: string | null) => (goals.data ?? []).filter((g) => g.metric === 'won' && months.has(g.month.slice(0, 7)) && (uid ? g.user_id === uid : !g.user_id)).reduce((t, g) => t + Number(g.target), 0)
   const teamTarget = target(null)
   const board: [string, number, string, string, string, string][] = [
-    ['מתעניינים', L.handled, 'טופלו בתקופה', `${L.leads - L.ret} מתעניינים חדשים (${pct(L.leads - L.ret, L.leads)})`, `${L.nr} לא רלוונטי (${pct(L.nr, L.leads)})`, '#5bc0be'],
-    ['פגישות', ms.length, 'נקבעו בתקופה', `${again.length} פגישה 2+ (${pct(again.length, ms.length)})`, `${cancelledM} בוטלו (${pct(cancelledM, ms.length + cancelledM)})`, '#e6c229'],
-    ['הזדמנויות מכירה', opened.length, 'נפתחו בתקופה', `${opened.filter((o) => o.status === 'won').length} הפכו לעסקה (${pct(opened.filter((o) => o.status === 'won').length, opened.length)})`, `${lost.length} לא רלוונטי (${pct(lost.length, opened.length)})`, '#a763c9'],
-    ['עסקאות', won.length, 'נחתמו', eur(wonVal) || '€0', `${lost.length} בוטלו`, '#8cc63f'],
+    ['מתעניינים', L.handled, 'טופלו בתקופה', `${L.leads - L.ret} מתעניינים חדשים (${pct(L.leads - L.ret, L.leads)})`, `${L.nr} לא רלוונטי (${pct(L.nr, L.leads)})`, '#2166e0'],
+    ['פגישות', ms.length, 'נקבעו בתקופה', `${again.length} פגישה 2+ (${pct(again.length, ms.length)})`, `${cancelledM} בוטלו (${pct(cancelledM, ms.length + cancelledM)})`, '#e39a12'],
+    ['הזדמנויות מכירה', opened.length, 'נפתחו בתקופה', `${opened.filter((o) => o.status === 'won').length} הפכו לעסקה (${pct(opened.filter((o) => o.status === 'won').length, opened.length)})`, `${lost.length} לא רלוונטי (${pct(lost.length, opened.length)})`, '#6d55e8'],
+    ['עסקאות', won.length, 'נחתמו', eur(wonVal) || '€0', `${lost.length} בוטלו`, '#109c5f'],
   ]
   const users = lookups.users.filter((u) => u.is_active && (!reps.length || reps.includes(u.id)))
   const projects = lookups.projects.map((p) => ({ label: p.name, value: (top === 'won' ? won : opened).filter((o) => o.project_id === p.id).length })).sort((a, b) => b.value - a.value)
-  const stat = (label: string, value: string, sub?: string) => <div className="border-b border-line py-3 last:border-0"><div className="text-xs text-slate-600">{label}</div><div className="mt-0.5 text-[26px] font-light leading-tight text-[#2f3a43]">{value}</div>{sub && <div className="text-[11px] text-slate-500">{sub}</div>}</div>
+  const stat = (label: string, value: string, sub?: string) => <div className="border-b border-line py-3 last:border-0"><div className="text-xs text-slate-600">{label}</div><div className="mt-0.5 text-2xl font-semibold leading-tight text-[#0f172a]">{value}</div>{sub && <div className="text-[11px] text-slate-500">{sub}</div>}</div>
   const cell = (n: number | string, sub?: string, tone = '') => <td className={`!text-center ${tone}`}>{n || ''}{sub && n ? <div className="text-[11px] text-slate-500">{sub}</div> : null}</td>
   const head2 = ['קיימים', 'חדשים', 'סה"כ בפרויקט', 'שתואמו', 'פגישה ראשונה', 'פגישה 2+', 'נפתחו', 'הפכו לעסקה', 'מוזנחות', 'לא רלוונטי', 'יעד', 'נחתמו', 'הפרש מיעד', 'בוטלו']
 
@@ -128,42 +149,55 @@ function SalesBoard({ from, to, reps }: { from: string; to: string; reps: string
       <section className="card grid gap-4 p-5 sm:grid-cols-3">
         {([[eur(wonVal) || '€0', `${won.length} עסקאות שנחתמו בתקופה`, 'text-ok'], [eur(all.filter((o) => o.status === 'open').reduce((t, o) => t + net(o), 0)) || '€0', `${all.filter((o) => o.status === 'open').length} הזדמנויות פתוחות`, 'text-brand'],
           [eur(lost.reduce((t, o) => t + net(o), 0)) || '€0', `${lost.length} עסקאות שבוטלו`, 'text-alert']] as [string, string, string][]).map(([v, l, c]) => (
-          <div key={l} className="text-center"><div className={`text-[30px] font-light ${c}`}>{v}</div><div className="text-sm text-slate-600">{l}</div></div>
+          <div key={l} className="text-center"><div className={`text-[28px] font-semibold ${c}`}>{v}</div><div className="text-sm text-slate-600">{l}</div></div>
         ))}
       </section>
       <div className="grid gap-4 xl:grid-cols-2">
         <section className="card p-5">
-          <h2 className="mb-3 text-[15px] text-[#2f3a43]">לוח תוצאות</h2>
+          <h2 className="mb-3 text-[15px] font-semibold text-ink">לוח תוצאות</h2>
           <div className="grid grid-cols-2 gap-y-5 sm:grid-cols-4 sm:divide-x sm:divide-x-reverse sm:divide-line">
             {board.map(([t, n, sub, a, b, c]) => (
               <div key={t} className="px-3 text-center">
                 <div className="text-sm text-slate-700">{t}</div>
                 <div className="digits my-1 text-[44px] leading-none" style={{ color: c }}>{n}</div>
                 <div className="text-xs text-slate-600">{sub}</div>
-                <div className="mt-2 text-[11px] italic text-slate-500">{a}</div>
-                <div className="mt-1.5 border-t border-dotted border-line pt-1.5 text-[11px] italic text-alert">{b}</div>
+                <div className="mt-2 text-[11px] text-slate-500">{a}</div>
+                <div className="mt-1.5 border-t border-dotted border-line pt-1.5 text-[11px] text-alert">{b}</div>
               </div>
             ))}
           </div>
         </section>
         <section className="card grid grid-cols-2 gap-x-6 p-5">
-          <h2 className="col-span-2 mb-1 text-[15px] text-[#2f3a43]">סטטיסטיקה</h2>
+          <h2 className="col-span-2 mb-1 text-[15px] font-semibold text-ink">סטטיסטיקה</h2>
           <div>{stat('זמן ממוצע לעסקה', days == null ? '—' : `${days} ימים`, 'מפתיחת ההזדמנות ועד סגירה')}{stat('עסקה ממוצעת', won.length ? eur(wonVal / won.length) : '—')}</div>
           <div>{stat('אחוז סגירת עסקאות מפגישות', pct(won.length, ms.length))}{stat('הפרש מיעד מכירות', teamTarget ? `${won.length - teamTarget > 0 ? '+' : ''}${won.length - teamTarget}` : 'לא הוגדרו יעדים', teamTarget ? `יעד ${teamTarget} עסקאות` : 'מגדירים בהגדרות ← הגדרת יעדים')}</div>
         </section>
       </div>
       <section className="card p-5">
-        <div className="mb-3 flex items-center justify-between"><h2 className="text-[15px] text-[#2f3a43]">מוצרים מובילים</h2>
+        <div className="mb-3 flex items-center justify-between"><h2 className="text-[15px] font-semibold text-ink">מוצרים מובילים</h2>
           <div className="seg"><button data-on={top === 'won'} onClick={() => setTop('won')}>עסקאות</button><button data-on={top === 'opps'} onClick={() => setTop('opps')}>הזדמנויות</button></div></div>
-        <HBars rows={projects} color="#a763c9" />
+        <HBars rows={projects} color="#6d55e8" />
+      </section>
+      <section className="card p-5">
+        <h2 className="mb-3 text-[15px] font-semibold text-ink">סקירת מכירות</h2>
+        {(() => {
+          // התקופה מחולקת ל-6 מקטעים; קו שני מציג את התקופה הקודמת באותו אורך
+          const a = new Date(from).getTime(), b = new Date(to).getTime(), step = (b - a) / 6
+          const sumIn = (x: number, y: number) => all.filter((o) => o.status === 'won' && o.closed_at && new Date(o.closed_at).getTime() >= x && new Date(o.closed_at).getTime() < y).reduce((t, o) => t + net(o), 0)
+          const labels = Array.from({ length: 6 }, (_, i) => { const d = new Date(a + i * step); return `${d.getDate()}.${d.getMonth() + 1}` })
+          return <Lines labels={labels} series={[
+            { name: 'התקופה הנמדדת (€ אלפים)', color: '#109c5f', values: labels.map((_, i) => Math.round(sumIn(a + i * step, a + (i + 1) * step + (i === 5 ? 1 : 0)) / 1000)) },
+            { name: 'התקופה הקודמת (€ אלפים)', color: '#2166e0', values: labels.map((_, i) => Math.round(sumIn(a - (b - a) + i * step, a - (b - a) + (i + 1) * step) / 1000)) },
+          ]} />
+        })()}
       </section>
       <section className="card overflow-x-auto">
-        <h2 className="px-5 pt-4 text-[15px] text-[#2f3a43]">לוח תוצאות לפי נציגים</h2>
+        <h2 className="px-5 pt-4 text-[15px] font-semibold text-ink">לוח תוצאות לפי נציגים</h2>
         <table className="tbl mt-3">
           <thead>
             <tr><th rowSpan={2}>שם הנציג</th>
-              {([['מתעניינים שטופלו', 3, '#5bc0be'], ['פגישות', 3, '#e6c229'], ['הזדמנויות מכירה', 4, '#a763c9'], ['עסקאות', 4, '#8cc63f']] as [string, number, string][]).map(([t, n, c]) => <th key={t} colSpan={n} className="!text-center !not-italic" style={{ borderBottom: `3px solid ${c}` }}>{t}</th>)}</tr>
-            <tr>{head2.map((h) => <th key={h} className="!text-center !text-xs !font-semibold !not-italic">{h}</th>)}</tr>
+              {([['מתעניינים שטופלו', 3, '#2166e0'], ['פגישות', 3, '#e39a12'], ['הזדמנויות מכירה', 4, '#6d55e8'], ['עסקאות', 4, '#109c5f']] as [string, number, string][]).map(([t, n, c]) => <th key={t} colSpan={n} className="!text-center !text-slate-700" style={{ borderBottom: `3px solid ${c}` }}>{t}</th>)}</tr>
+            <tr>{head2.map((h) => <th key={h} className="!text-center">{h}</th>)}</tr>
           </thead>
           <tbody>
             {users.map((u) => {
@@ -180,7 +214,7 @@ function SalesBoard({ from, to, reps }: { from: string; to: string; reps: string
                 </tr>
               )
             })}
-            <tr className="[&>td]:!bg-brand [&>td]:!font-bold [&>td]:!text-white"><td>סה"כ</td><td className="!text-center">{L.ret}</td><td className="!text-center">{L.leads - L.ret}</td><td className="!text-center">{L.handled}</td>
+            <tr className="[&>td]:!bg-[#f1f3f8] [&>td]:!font-semibold [&>td]:!text-ink"><td>סה"כ</td><td className="!text-center">{L.ret}</td><td className="!text-center">{L.leads - L.ret}</td><td className="!text-center">{L.handled}</td>
               <td className="!text-center">{ms.length}</td><td className="!text-center">{first.length}</td><td className="!text-center">{again.length}</td>
               <td className="!text-center">{opened.length}</td><td className="!text-center">{opened.filter((o) => o.status === 'won').length}</td><td className="!text-center">{stale.length}</td><td className="!text-center">{lost.length}</td>
               <td className="!text-center">{teamTarget || ''}</td><td className="!text-center">{won.length}</td><td className="!text-center">{teamTarget ? won.length - teamTarget : ''}</td><td className="!text-center">{lost.length}</td></tr>
@@ -195,7 +229,8 @@ export default function Reports() {
   const [id, setId] = useState('sales')
   const [range, setRange] = useState(initialRange('90'))
   const sales = id === 'sales'
-  const ex = sales ? { id: 'sales', name: 'דו"ח מכירות', about: 'מה קרה בתקופה הנבחרת: ריכוז וניתוח של פעילות המכירות.' } : extra.find((r) => r.id === id)
+  const security = id === 'security'
+  const ex = sales ? { id: 'sales', name: 'דו"ח מכירות', about: 'מה קרה בתקופה הנבחרת: ריכוז וניתוח של פעילות המכירות.' } : security ? { id: 'security', name: 'אבטחה', about: 'כל יצירה, עדכון ומחיקה במערכת: מי ביצע ומתי.' } : extra.find((r) => r.id === id)
   const rep = reports.find((r) => r.id === id) ?? reports[0]
   const { from, to } = rangeIso(range)
   const q = useQuery({ queryKey: ['leads', 'report', rep.dim, from, to, range.reps], queryFn: () => api.report(rep.dim, from, to, range.reps), enabled: !ex })
@@ -222,12 +257,12 @@ export default function Reports() {
       </div>
       <div className="grid gap-4 lg:grid-cols-[220px_1fr]">
         <nav className="flex gap-1 overflow-x-auto lg:flex-col" aria-label="רשימת דוחות">
-          {[{ id: 'sales', name: 'דו"ח מכירות' }, ...reports, ...extra].map((r) => <button key={r.id} onClick={() => setId(r.id)} className={`whitespace-nowrap rounded-lg px-3 py-2 text-right text-sm ${id === r.id ? 'bg-white font-medium text-brand shadow-card ring-1 ring-line' : 'text-slate-600 hover:bg-white/70'}`}>{r.name}</button>)}
+          {[{ id: 'sales', name: 'דו"ח מכירות' }, ...reports, ...extra, { id: 'security', name: 'אבטחה' }].map((r) => <button key={r.id} onClick={() => setId(r.id)} className={`whitespace-nowrap rounded-lg px-3 py-2 text-right text-sm ${id === r.id ? 'bg-white font-medium text-brand shadow-card ring-1 ring-line' : 'text-slate-600 hover:bg-white/70'}`}>{r.name}</button>)}
         </nav>
         <div className="min-w-0 space-y-4">
           <RangeBar value={range} onChange={setRange} />
           <p className="text-sm text-slate-600">{(ex ?? rep).about}</p>
-          {sales ? <SalesBoard from={from} to={to} reps={range.reps} /> : ex ? <ExtraReport id={ex.id} from={from} to={to} reps={range.reps} /> : q.error != null ? <ErrorNote error={q.error} /> : q.isLoading ? <Spinner /> : rows.length === 0 ? <div className="card"><Empty title="אין נתונים בתקופה שנבחרה" hint="אפשר להרחיב את טווח התאריכים." /></div> : <>
+          {sales ? <SalesBoard from={from} to={to} reps={range.reps} /> : security ? <SecurityReport from={from} to={to} /> : ex ? <ExtraReport id={ex.id} from={from} to={to} reps={range.reps} /> : q.error != null ? <ErrorNote error={q.error} /> : q.isLoading ? <Spinner /> : rows.length === 0 ? <div className="card"><Empty title="אין נתונים בתקופה שנבחרה" hint="אפשר להרחיב את טווח התאריכים." /></div> : <>
             {id === 'journey' || id === 'conversion' ? (
               <div className="card grid gap-3 p-5 sm:grid-cols-4">
                 {funnel.map(([l, v], i) => (

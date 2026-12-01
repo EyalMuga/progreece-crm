@@ -50,25 +50,25 @@ export default function ContactDrawer({ id, onClose }: { id: string; onClose: ()
         {!c ? (q.error ? <div className="p-5"><ErrorNote error={q.error} /></div> : <div className="flex-1"><Spinner /></div>) : (
           <>
             <div className="flex shrink-0 flex-col border-line bg-white lg:w-[270px] lg:border-l lg:shadow-card">
-              <div className="relative bg-[#6fc3cf] px-4 pb-3 pt-4 text-white">
+              <div className="relative bg-[linear-gradient(135deg,#0f172a_0%,#1b3a8a_100%)] px-4 pb-4 pt-5 text-white">
                 <button onClick={onClose} aria-label="סגירה" className="absolute left-2 top-2 rounded-full p-1.5 text-white/90 hover:bg-white/20"><X size={18} /></button>
                 <div className="flex items-center gap-3">
-                  <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-white/90 text-xl font-semibold text-[#6fc3cf]">{c.full_name.trim().split(/\s+/).slice(0, 2).map((w) => w[0]).join('') || '?'}</span>
+                  <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-white/12 text-xl font-semibold text-white ring-2 ring-white/25">{c.full_name.trim().split(/\s+/).slice(0, 2).map((w) => w[0]).join('') || '?'}</span>
                   <div className="min-w-0"><h2 className="truncate text-[19px] font-semibold leading-tight">{c.full_name || 'ללא שם'}</h2>
-                    <div className="text-xs text-white/90">שלב מכירה: {stage}</div></div>
+                    <div className="mt-0.5 inline-block rounded-full bg-white/15 px-2 py-0.5 text-[11px] text-white/95">שלב מכירה: {stage}</div></div>
                 </div>
               </div>
               <div className="space-y-2.5 px-4 py-3">
                 <div className="flex min-h-6 flex-wrap items-center justify-center gap-1.5">
                   {sources.map((m) => <span key={m} title={m} className="flex h-6 min-w-6 items-center justify-center rounded-full px-1.5 text-[11px] font-bold text-white" style={{ background: srcColor(m) }}>{/[a-z]/i.test(m[0]) ? m[0].toLowerCase() : m.slice(0, 2)}</span>)}
-                  {c.is_blocked && <span className="rounded bg-[#fde6f0] px-1.5 py-0.5 text-[11px] font-semibold text-alert">מספר חסום</span>}
+                  {c.is_blocked && <span className="rounded bg-[#fdecec] px-1.5 py-0.5 text-[11px] font-semibold text-alert">מספר חסום</span>}
                 </div>
                 <label className="flex items-center gap-2 text-[13px]"><span className="w-16 shrink-0 text-slate-500">סטטוס:</span>
-                  <select aria-label="סטטוס" value={c.status_id ?? ''} onChange={(e) => patch.mutate({ status_id: e.target.value || null })} className="min-w-0 flex-1 rounded-[3px] border border-transparent bg-transparent py-0.5 text-[13px] font-semibold text-[#2f3a43] hover:border-[#c9d3dc]">
+                  <select aria-label="סטטוס" value={c.status_id ?? ''} onChange={(e) => patch.mutate({ status_id: e.target.value || null })} className="min-w-0 flex-1 rounded-[3px] border border-transparent bg-transparent py-0.5 text-[13px] font-semibold text-[#0f172a] hover:border-[#d7dbe3]">
                     {lookups.statuses.filter((x) => x.is_active || x.id === c.status_id).map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
                   </select></label>
                 <label className="flex items-center gap-2 text-[13px]"><span className="w-16 shrink-0 text-slate-500">בטיפול של:</span>
-                  <select aria-label="בטיפול של" value={c.owner_id ?? ''} onChange={(e) => patch.mutate({ owner_id: e.target.value || null })} className="min-w-0 flex-1 rounded-[3px] border border-transparent bg-transparent py-0.5 text-[13px] font-semibold text-[#2f3a43] hover:border-[#c9d3dc]">
+                  <select aria-label="בטיפול של" value={c.owner_id ?? ''} onChange={(e) => patch.mutate({ owner_id: e.target.value || null })} className="min-w-0 flex-1 rounded-[3px] border border-transparent bg-transparent py-0.5 text-[13px] font-semibold text-[#0f172a] hover:border-[#d7dbe3]">
                     <option value="">לא משויך</option>{lookups.users.filter((u) => u.is_active).map((u) => <option key={u.id} value={u.id}>{u.full_name}</option>)}
                   </select></label>
                 <div className="relative flex items-center justify-between border-y border-line py-1.5">
@@ -78,16 +78,16 @@ export default function ContactDrawer({ id, onClose }: { id: string; onClose: ()
                   {c.phone && icon('הודעה מוכנה (SMS / וואטסאפ)', <MessageSquare size={22} />, undefined, () => setTpl(!tpl))}
                   {c.phone && icon('חיוג', <Phone size={22} />, `tel:${c.phone_e164 ?? c.phone}`)}
                   {c.email && icon('מייל', <Mail size={22} />, `mailto:${c.email}`)}
-                  {icon(c.is_blocked ? 'ביטול חסימת מספר' : 'חסימת מספר כליד', <Ban size={20} />, undefined, () => patch.mutate({ is_blocked: !c.is_blocked }), c.is_blocked ? '#ed1e79' : '#8fa1ae')}
+                  {icon(c.is_blocked ? 'ביטול חסימת מספר' : 'חסימת מספר כליד', <Ban size={20} />, undefined, () => patch.mutate({ is_blocked: !c.is_blocked }), c.is_blocked ? '#e0424a' : '#8fa1ae')}
                   {tpl && (
                     <div className="anim-pop absolute inset-x-0 top-full z-20 mt-1 overflow-hidden rounded border border-line bg-white shadow-pop" onMouseLeave={() => setTpl(false)}>
                       {lookups.templates.filter((t) => t.is_active).map((t) => {
                         const text = encodeURIComponent(t.body.replaceAll('{שם}', c.first_name ?? '').replaceAll('{waze}', ''))
                         return (
                           <div key={t.id} className="flex items-center gap-2 border-b border-line/70 px-3 py-2 last:border-0">
-                            <span className="min-w-0 flex-1 truncate text-[13px] text-[#2f3a43]" title={t.body}>{t.name}</span>
-                            <a onClick={() => setTpl(false)} href={`${waLink(c.phone_e164)}?text=${text}`} target="_blank" rel="noreferrer" className="rounded bg-[#eff8e2] px-1.5 py-1 text-[11px] font-semibold text-[#5e9a14]">וואטסאפ</a>
-                            <a onClick={() => setTpl(false)} href={`sms:${c.phone_e164 ?? c.phone}?&body=${text}`} className="rounded bg-brand-soft px-1.5 py-1 text-[11px] font-semibold text-[#1787b8]">SMS</a>
+                            <span className="min-w-0 flex-1 truncate text-[13px] text-[#0f172a]" title={t.body}>{t.name}</span>
+                            <a onClick={() => setTpl(false)} href={`${waLink(c.phone_e164)}?text=${text}`} target="_blank" rel="noreferrer" className="rounded bg-[#e6f5ee] px-1.5 py-1 text-[11px] font-semibold text-[#0c8551]">וואטסאפ</a>
+                            <a onClick={() => setTpl(false)} href={`sms:${c.phone_e164 ?? c.phone}?&body=${text}`} className="rounded bg-brand-soft px-1.5 py-1 text-[11px] font-semibold text-[#1a56c4]">SMS</a>
                           </div>
                         )
                       })}
@@ -100,7 +100,7 @@ export default function ContactDrawer({ id, onClose }: { id: string; onClose: ()
               <nav role="tablist" aria-label="לשוניות הכרטיס" className="flex gap-1 overflow-x-auto border-t border-line px-2 lg:flex-1 lg:flex-col lg:gap-0 lg:overflow-y-auto lg:border-t-0 lg:px-0">
                 {tabs.map(([k, l]) => (
                   <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)}
-                    className={`whitespace-nowrap px-3 py-2.5 text-right text-[14px] lg:border-r-[3px] lg:px-4 lg:py-2 ${tab === k ? 'border-b-2 border-brand font-semibold text-[#2f3a43] lg:border-b-0 lg:border-r-brand lg:bg-[#f3f9fc]' : 'border-b-2 border-transparent text-slate-600 hover:bg-slate-50 lg:border-b-0 lg:border-r-transparent'}`}>{l}</button>
+                    className={`whitespace-nowrap px-3 py-2.5 text-right text-[14px] lg:border-r-[3px] lg:px-4 lg:py-2 ${tab === k ? 'border-b-2 border-brand font-semibold text-[#0f172a] lg:border-b-0 lg:border-r-brand lg:bg-brand-soft lg:text-brand' : 'border-b-2 border-transparent text-slate-600 hover:bg-slate-50 lg:border-b-0 lg:border-r-transparent'}`}>{l}</button>
                 ))}
               </nav>
               <footer className="hidden border-t border-line px-4 py-2.5 text-[11px] leading-relaxed text-slate-500 lg:block">
@@ -110,7 +110,7 @@ export default function ContactDrawer({ id, onClose }: { id: string; onClose: ()
             </div>
             <div className="min-h-0 min-w-0 flex-1 overflow-y-auto p-3 sm:p-4">
               <div className="mb-3 hidden items-center gap-3 border-b border-line pb-2 lg:flex">
-                <h3 className="text-[19px] font-bold text-[#2f3a43]">{c.full_name}</h3>
+                <h3 className="text-[19px] font-bold text-[#0f172a]">{c.full_name}</h3>
                 <button className="text-xs text-brand hover:underline" onClick={() => setTab('details')}>עריכת פרטים</button>
                 <button className="mr-auto text-xs text-slate-500 hover:text-brand" onClick={() => openOpportunity({ contactId: c.id, contactName: c.full_name })}>+ הזדמנות מכירה</button>
               </div>
@@ -132,8 +132,8 @@ export default function ContactDrawer({ id, onClose }: { id: string; onClose: ()
 
 /* ── תיק מתעניין: פרטים עיקריים + הערות/פגישות/משימות, במבנה של Bmby ── */
 const kindIcon: Record<ActivityKind, [string, string]> = {
-  task: ['⚑', '#f15a24'], meeting: ['▦', '#7aa800'], note: ['✎', '#0f9aa8'], call: ['✆', '#29abe2'], email: ['✉', '#64748b'],
-  service: ['◍', '#7c3aed'], lead: ['♛', '#1a8fe3'], sms: ['✉', '#29abe2'], whatsapp: ['✆', '#8cc63f'],
+  task: ['⚑', '#e0424a'], meeting: ['▦', '#7aa800'], note: ['✎', '#0f9aa8'], call: ['✆', '#2166e0'], email: ['✉', '#64748b'],
+  service: ['◍', '#7c3aed'], lead: ['♛', '#2166e0'], sms: ['✉', '#2166e0'], whatsapp: ['✆', '#109c5f'],
 }
 function FileTab({ c, onPatch }: { c: Contact; onPatch: (p: ContactInput) => void }) {
   const { userName, openActivity, openOpportunity, user, lookups } = useApp()
@@ -154,15 +154,15 @@ function FileTab({ c, onPatch }: { c: Contact; onPatch: (p: ContactInput) => voi
   const last = leads.data?.[0]
   const sources = [...new Set((leads.data ?? []).map((l) => lookups.media.find((m) => m.id === l.media_id)?.name).filter(Boolean))].join(', ')
   const serious = lookups.customFields.find((d) => d.entity === 'contact' && d.key === 'seriousness' && d.is_active)
-  const row = (label: string, value: ReactNode) => <div className="flex gap-2 border-b border-dotted border-[#c9d3dc] py-1.5 text-[13px]"><span className="shrink-0 text-slate-500">{label}:</span><span className="min-w-0 flex-1 text-ink">{value}</span></div>
+  const row = (label: string, value: ReactNode) => <div className="flex gap-2 border-b border-[#eef0f4] py-2 text-[13.5px]"><span className="shrink-0 text-slate-500">{label}:</span><span className="min-w-0 flex-1 text-ink">{value}</span></div>
 
   return (
     <div className="space-y-4">
       <div className="card p-4">
         <div className="grid gap-x-8 sm:grid-cols-2">
-          <div className="border-r-2 border-brand pr-3">
+          <div>
             {row('טלפון', <span className="num">{c.phone2}</span>)}
-            {row('סלולרי', c.phone ? <a href={`tel:${c.phone_e164 ?? c.phone}`} className="num inline-flex items-center gap-1 rounded-full bg-ok px-2.5 py-0.5 text-xs font-semibold text-white"><Phone size={12} />{c.phone}</a> : '')}
+            {row('סלולרי', c.phone ? <a href={`tel:${c.phone_e164 ?? c.phone}`} className="num inline-flex items-center gap-1.5 rounded-full bg-[#e6f5ee] px-2.5 py-0.5 text-xs font-semibold text-[#0c8551] hover:bg-[#d5efe2]"><Phone size={12} />{c.phone}</a> : '')}
             {row('כתובת', [c.address, c.city].filter(Boolean).join(', '))}
             {row('לא רלוונטי', <input type="checkbox" aria-label="לא רלוונטי" checked={c.not_relevant} onChange={(e) => onPatch({ not_relevant: e.target.checked })} />)}
           </div>
