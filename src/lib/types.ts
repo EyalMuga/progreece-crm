@@ -226,6 +226,9 @@ export interface Api {
   adminUsers(action: 'create' | 'set_password' | 'set_active', body: Record<string, unknown>): Promise<{ ok: boolean; id?: string }>
   updateUser(id: string, patch: Partial<Pick<User, 'full_name' | 'phone' | 'role' | 'team' | 'color' | 'is_active'>>): Promise<void>
   updateAccount(patch: Partial<Pick<Account, 'name' | 'timezone' | 'auto_assign' | 'settings' | 'currency' | 'logo_url' | 'default_country_code'>>): Promise<void>
+  /** מסמכים וחתימות דיגיטליות של מתעניין */
+  contactDocs(contactId: string): Promise<ContactDoc[]>
+  saveContactDoc(d: Partial<ContactDoc> & { deleted_at?: string }): Promise<void>
   /** ייבוא מתעניינים מקובץ, עד 500 שורות בקריאה */
   importContacts(rows: Record<string, string>[]): Promise<{ created: number; duplicates: number; skipped: number }>
   /** חיבור עמוד פייסבוק לקבלת לידים (פונקציית הקצה facebook) */
@@ -262,3 +265,9 @@ export interface Api {
 
 export interface FbPage { page_id: string; name: string; subscribed: boolean; connected_at: string }
 export interface FbStatus { ready?: boolean; redirect?: string; url?: string; pages?: FbPage[] }
+
+export interface ContactDoc {
+  id: string; contact_id: string; name: string; doc_type?: string | null; file_path?: string | null
+  status: 'file' | 'sent' | 'viewed' | 'signed' | 'declined' | 'expired'; provider?: string | null; external_id?: string | null
+  sign_url?: string | null; signed_url?: string | null; sent_at?: string | null; signed_at?: string | null; created_at: string
+}

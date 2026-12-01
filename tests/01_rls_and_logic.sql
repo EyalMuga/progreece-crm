@@ -161,3 +161,13 @@ do $$ begin
 end $$;
 reset role;
 select 'phones', normalize_phone('052-123 4567'), normalize_phone('+30 697 123 4567'), normalize_phone('00306971234567'), normalize_phone('972521234567'), normalize_phone('521234567');
+
+-- חתימה דיגיטלית: Webhook מעדכן מסמך פתוח של הלקוח ומוסיף שורה לציר הזמן
+reset role;
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-0000000000a1',false);
+insert into documents(account_id, contact_id, name, doc_type, status, sent_at)
+  select account_id, id, 'בקשת הרשמה', 'signature', 'sent', now() from contacts where phone_e164 = '+972509998877';
+select 'signature webhook', r->>'ok', r->>'status' from (select ingest_signature_by_key(current_setting('test.key'), '{"status":"signed","name":"בקשת הרשמה","external_id":"d1","signer_phone":"050-9998877","signed_url":"https://x/y.pdf"}') r) x;
+select 'signature doc updated', status, external_id, signed_url is not null, (select count(*) from documents) from documents where external_id = 'd1';
+select 'signature repeat is idempotent', (ingest_signature_by_key(current_setting('test.key'), '{"status":"signed","external_id":"d1"}')->>'ok'), (select count(*) from documents), (select count(*) from activities where body like '%נחתם דיגיטלית%');
+select 'signature unknown signer', ingest_signature_by_key(current_setting('test.key'), '{"status":"signed","signer_phone":"0500000000"}')->>'reason';

@@ -253,8 +253,35 @@ function Users() {
   )
 }
 
+/** הודעה מוכנה לאיש הדיגיטל: הקישור של הממשק והוראות חיבור ל-Zapier ול-Make */
+function digitalGuide(company: string, url: string) {
+  return [
+    'שלום,',
+    `מצורפים פרטי הממשק הדיגיטלי לקליטת לידים ל-CRM של ${company}.`,
+    '',
+    'כתובת הממשק (Webhook):',
+    url,
+    'הכתובת כוללת מפתח אישי. לא לפרסם אותה ולא להעביר למי שלא צריך.',
+    '',
+    'Zapier',
+    '1. טריגר: Facebook Lead Ads, New Lead. בוחרים עמוד וטופס. אם כבר יש זאפ שמעביר את הלידים למערכת אחרת, מוסיפים לו צעד.',
+    '2. פעולה: Webhooks by Zapier, POST. ב-URL מדביקים את הכתובת שלמעלה. Payload Type: Form.',
+    '3. ב-Data: name, phone, email מהליד. media עם הערך facebook. campaign, ad_group, ad משמות הקמפיין, הסדרה והמודעה. לכל שאלת סינון בטופס שורה עם נוסח השאלה.',
+    '4. Test, ואז Publish.',
+    '',
+    'Make',
+    '1. מודול ראשון: Facebook Lead Ads, New Lead. מחברים את חשבון הפייסבוק ובוחרים עמוד וטופס.',
+    '2. מודול שני: HTTP, Make a request. URL: הכתובת שלמעלה. Method: POST. Body type: Application/x-www-form-urlencoded.',
+    '3. אותם שדות: name, phone, email, media, campaign, ad_group, ad, ושדה לכל שאלת סינון.',
+    '4. Run once עם ליד בדיקה, ואז מפעילים את התרחיש עם Scheduling: Immediately.',
+    '',
+    'שדות נוספים שהממשק מקבל: city, content, project, utm_source, utm_medium, utm_campaign, utm_content, utm_term, gclid, fbclid.',
+    'חובה טלפון או מייל בכל ליד. ליד של מתעניין קיים נכנס כליד חוזר ולא נכפל.',
+  ].join('\n')
+}
+
 function InterfaceLinks() {
-  const { lookups, isManager, userName, openContact } = useApp()
+  const { lookups, isManager, userName, openContact, account } = useApp()
   const qc = useQueryClient()
   const q = useQuery({ queryKey: ['rows', 'interfaces'], queryFn: () => api.listRows<Interface>('interfaces') })
   const [link, setLink] = useState<{ id: string; url: string; key: string } | null>(null)
@@ -294,6 +321,14 @@ function InterfaceLinks() {
               <p className="mb-1.5 text-xs font-medium text-[#1787b8]">הקישור מוצג פעם אחת. להעתיק ולשמור עכשיו.</p>
               <div className="flex gap-2"><input readOnly dir="ltr" className="field !bg-white text-xs" value={link.url} onFocus={(e) => e.target.select()} /><Btn size="sm" onClick={() => copy(link.url, 'url')}>{copied === 'url' ? 'הועתק' : 'העתקה'}</Btn></div>
               <div className="mt-2 flex gap-2"><input readOnly dir="ltr" aria-label="Verify token" className="field !bg-white text-xs" value={link.key} onFocus={(e) => e.target.select()} /><Btn size="sm" onClick={() => copy(link.key, 'key')}>{copied === 'key' ? 'הועתק' : 'Verify token'}</Btn></div>
+              <div className="mt-3 border-t border-brand/30 pt-3">
+                <p className="mb-1.5 text-xs text-slate-600">הוראות חיבור מוכנות לאיש הדיגיטל, עם הקישור בפנים (Zapier ו-Make):</p>
+                <div className="flex flex-wrap gap-2">
+                  <Btn size="sm" variant="primary" onClick={() => copy(digitalGuide(account.name, link.url), 'guide')}>{copied === 'guide' ? 'הועתק' : 'העתקת ההוראות'}</Btn>
+                  <a className="inline-flex items-center rounded-lg border border-[#d7dbe3] bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50" href={`mailto:?subject=${encodeURIComponent(`ממשק דיגיטלי: קליטת לידים ל-CRM של ${account.name}`)}&body=${encodeURIComponent(digitalGuide(account.name, link.url))}`}>שליחה במייל</a>
+                  <a className="inline-flex items-center rounded-lg border border-[#d7dbe3] bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50" target="_blank" rel="noreferrer" href={`https://wa.me/?text=${encodeURIComponent(digitalGuide(account.name, link.url))}`}>שליחה בוואטסאפ</a>
+                </div>
+              </div>
             </div>
           )}
           {test?.id === i.id && <p className="mt-3 rounded-lg bg-[#eff8e2] px-3 py-2 text-xs text-[#5f9a17]">{test.text} {test.contact && <button className="font-semibold underline" onClick={() => openContact(test.contact!)}>פתיחת הכרטיס</button>}</p>}

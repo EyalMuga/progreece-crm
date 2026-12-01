@@ -88,7 +88,7 @@ Content-Type: application/json
   "מה התקציב?": "200 אלף €"
 }`
 
-  const tabs: [string, string][] = [['site', 'אתר / דף נחיתה'], ['wp', 'WordPress'], ['code', 'Base44 / קוד'], ['fb', 'פייסבוק ואינסטגרם'], ['google', 'Google Ads'], ['zap', 'Zapier / Make'], ['api', 'בוט / API']]
+  const tabs: [string, string][] = [['site', 'אתר / דף נחיתה'], ['wp', 'WordPress'], ['code', 'Base44 / קוד'], ['fb', 'פייסבוק ואינסטגרם'], ['google', 'Google Ads'], ['zap', 'Zapier / Make'], ['sign', 'חתימה דיגיטלית'], ['api', 'בוט / API']]
   return (
     <div className="card overflow-hidden">
       <div className="border-b border-line bg-[#f5f6f8] px-4 py-2.5">
@@ -159,6 +159,14 @@ Content-Type: application/json
             'בכל זאפ / תרחיש קיים (טופס אתר, Typeform, Google Sheets, Monday...) מוסיפים צעד אחרון: Webhooks by Zapier ← POST (ב-Make: HTTP ← Make a request).',
             <>URL: <Url url={u} />, Payload Type: Form או JSON.</>,
             'שדות: name, phone, email, media, project, campaign, content, utm_source... וכל שאלה נוספת בשם שלה.',
+          ]} />
+        </>}
+        {tab === 'sign' && <>
+          <Steps items={[
+            <>ב-Sign-IL (חבילת Pro) ← הגדרות ← Webhooks, מוסיפים את הכתובת: <Url url={u.replace('/functions/v1/leads', '/functions/v1/sign')} /></>,
+            'בוחרים את האירועים: מסמך נשלח, נצפה, נחתם, נדחה.',
+            'כשלקוח חותם, המסמך מתעדכן ל"נחתם" בלשונית "מסמכי מתעניין" שבתיק הלקוח, ונוספת שורה בציר הזמן שלו. הלקוח מזוהה לפי הטלפון או המייל של החותם.',
+            'זו אותה כתובת של הממשק, עם sign במקום leads. המפתח נשאר אותו מפתח.',
           ]} />
         </>}
         {tab === 'api' && <>

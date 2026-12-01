@@ -1,5 +1,5 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
-import type { Api, SegmentRow, LatestLead, Account, Activity, AuditEntry, Contact, ContactPerson, Invite, Lead, LeadQuery, LeadRow, Lookups, Opportunity, ReportRow, Session, Summary, User, Message, WaChat, WaStatus } from './types'
+import type { Api, ContactDoc, SegmentRow, LatestLead, Account, Activity, AuditEntry, Contact, ContactPerson, Invite, Lead, LeadQuery, LeadRow, Lookups, Opportunity, ReportRow, Session, Summary, User, Message, WaChat, WaStatus } from './types'
 
 function check<T>(res: { data: T | null; error: { message: string } | null }): T {
   if (res.error) throw new Error(res.error.message)
@@ -233,6 +233,14 @@ export function createSupabaseApi(url: string, anonKey: string): Api {
       let qb = sb.from(table).select('*').is('deleted_at', null)
       for (const [k, v] of Object.entries(eq ?? {})) qb = qb.eq(k, v)
       return check(await qb.order('created_at').limit(2000)) as T[]
+    },
+    async contactDocs(contactId) {
+      return check(await sb.from('documents').select('*').eq('contact_id', contactId).is('deleted_at', null).order('created_at', { ascending: false }).limit(200)) as ContactDoc[]
+    },
+    async saveContactDoc(d) {
+      const { id, ...rest } = d
+      if (id) check(await sb.from('documents').update(rest).eq('id', id).select('id'))
+      else check(await sb.from('documents').insert(rest).select('id'))
     },
     async importContacts(rows) { return check(await sb.rpc('import_contacts', { p_rows: rows })) as { created: number; duplicates: number; skipped: number } },
     async facebook(action, pageId) {

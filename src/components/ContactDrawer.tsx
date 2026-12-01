@@ -5,6 +5,7 @@ import { KindIcon } from './icons'
 import WhatsAppChat from './WhatsAppChat'
 import { LeadOrigin, LeadOriginButton } from './LeadOrigin'
 import { NotRelevantDialog } from './NotRelevant'
+import ContactDocs from './ContactDocs'
 import { api } from '../lib/api'
 import { useApp } from '../lib/store'
 import type { Activity, ActivityKind, Contact, ContactInput, Opportunity } from '../lib/types'
@@ -17,7 +18,6 @@ type Tab = 'file' | 'calls' | 'persons' | 'docs' | 'details' | 'opps' | 'leads' 
 const tabs: [Tab, string][] = [['file', 'תיק מתעניין'], ['calls', 'שיחות'], ['persons', 'אנשי קשר'], ['docs', 'מסמכי מתעניין'], ['details', 'פרטי מתעניין'],
   ['opps', 'הזדמנויות מכירה'], ['leads', 'מקורות הגעה'], ['mailing', 'דיוור ישיר'], ['log', 'לוג'], ['whatsapp', 'וואטסאפ']]
 const later: Partial<Record<Tab, [string, string]>> = {
-  docs: ['מסמכי מתעניין', 'העלאת קבצים תיפתח עם חיבור אחסון הקבצים. בינתיים אפשר לצרף קישור לקובץ במשימה או בפגישה.'],
   mailing: ['דיוור ישיר', 'צירוף לרשימות דיוור ייפתח עם חיבור ספק הדיוור. אישור הדיוור של המתעניין נשמר כבר עכשיו בפרטי מתעניין.'],
 }
 
@@ -150,6 +150,7 @@ export default function ContactDrawer({ id, onClose, page = false }: { id: strin
               {tab === 'log' && <LogTab contactId={c.id} />}
               {tab === 'calls' && <CallsTab contactId={c.id} />}
               {tab === 'opps' && <OppsTab contactId={c.id} name={c.full_name} />}
+              {tab === 'docs' && <ContactDocs c={c} />}
               {later[tab] && <div className="card"><Empty title={later[tab]![0]} hint={later[tab]![1]} /></div>}
             </div>
           </>
