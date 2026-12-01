@@ -8,7 +8,7 @@ import { NotRelevantDialog } from './NotRelevant'
 import { api } from '../lib/api'
 import { useApp } from '../lib/store'
 import type { Activity, ActivityKind, Contact, ContactInput, Opportunity } from '../lib/types'
-import { contactHref, fmtDate, fmtDateTime, kindLabel, leadStatusLabel, timeAgo, waLink } from '../lib/util'
+import { contactHref, fmtDate, fmtDateTime, kindLabel, timeAgo, waLink } from '../lib/util'
 import { Badge, Btn, Empty, ErrorNote, Field, Spinner } from './ui'
 import { money } from './charts'
 
@@ -60,7 +60,7 @@ export default function ContactDrawer({ id, onClose, page = false }: { id: strin
         {!c ? (q.error ? <div className="p-5"><ErrorNote error={q.error} /></div> : <div className="flex-1"><Spinner /></div>) : (
           <>
             <div className="flex shrink-0 flex-col border-line bg-white lg:w-[270px] lg:border-l lg:shadow-card">
-              <div className="relative border-b border-line px-4 pb-3 pt-3">
+              <div className="relative border-b border-line px-4 pb-3 pt-3" style={{ background: `linear-gradient(180deg, ${lookups.statuses.find((x) => x.id === c.status_id)?.color ?? '#d9c85a'}40 0, ${lookups.statuses.find((x) => x.id === c.status_id)?.color ?? '#d9c85a'}40 92px, #fff 92px)` }}>
                 <div className="mb-2 flex items-center gap-0.5 text-[#7b8a97]">
                   <button onClick={onClose} aria-label="סגירה" title="סגירה" className="rounded p-1 hover:bg-slate-100"><X size={18} /></button>
                   {!page && <a href={contactHref(id)} target="_blank" rel="noreferrer" aria-label="פתיחה בכרטיסייה חדשה" title="פתיחה בכרטיסייה חדשה" className="hidden rounded p-1 hover:bg-slate-100 lg:block"><ExternalLink size={16} /></a>}
@@ -183,83 +183,112 @@ function FileTab({ c, onPatch }: { c: Contact; onPatch: (p: ContactInput) => voi
   const last = leads.data?.[0]
   const sources = [...new Set((leads.data ?? []).map((l) => lookups.media.find((m) => m.id === l.media_id)?.name).filter(Boolean))].join(', ')
   const serious = lookups.customFields.find((d) => d.entity === 'contact' && d.key === 'seriousness' && d.is_active)
-  const row = (label: string, value: ReactNode) => <div className="flex gap-2 border-b border-[#eef0f4] py-2 text-[13.5px]"><span className="shrink-0 text-slate-500">{label}:</span><span className="min-w-0 flex-1 text-ink">{value}</span></div>
+  const row = (label: string, value: ReactNode) => <div className="flex gap-2 border-b border-dotted border-[#c9d0d8] py-[9px] text-[14px]"><span className="shrink-0 text-[#5b6770]">{label}:</span><span className="min-w-0 flex-1 text-[#2f3a43]">{value}</span></div>
 
   const ai = useMutation({ mutationFn: () => api.aiSummary(c.id), onSuccess: () => qc.invalidateQueries({ queryKey: ['contacts', 'one', c.id] }) })
+  const opps = useQuery({ queryKey: ['opportunities', 'contact', c.id], queryFn: () => api.listOpportunities({ contactId: c.id }) })
+  const [editNotes, setEditNotes] = useState(false)
+
+  // ציר זמן אחד: לידים ופעולות יחד, מהחדש לישן (נעוצים למעלה)
+  type Item = { at: string; lead?: NonNullable<typeof leads.data>[number]; act?: Activity }
+  const timeline: Item[] = ([...rows.map((a) => ({ at: a.created_at, act: a })), ...(!kind && !rep ? (leads.data ?? []).map((l) => ({ at: l.created_at, lead: l })) : [])] as Item[])
+    .sort((a, b) => Number(!!b.act?.is_pinned) - Number(!!a.act?.is_pinned) || (a.at < b.at ? 1 : -1))
+
+  // תקציר: עובדות קצרות על המתעניין, מחושבות מהנתונים
+  const now = new Date()
+  const openActs = all.filter((a) => (a.kind === 'task' || a.kind === 'meeting') && a.status === 'open' && a.start_at).sort((a, b) => (a.start_at! < b.start_at! ? -1 : 1))
+  const next = openActs.find((a) => new Date(a.start_at!) >= now) ?? openActs[0]
+  const lastAct = [...all].filter((a) => a.status !== 'open').sort((a, b) => (a.created_at < b.created_at ? 1 : -1))[0]
+  const meetingsN = all.filter((a) => a.kind === 'meeting' && a.status !== 'cancelled').length
+  const wonOpps = (opps.data ?? []).filter((o) => o.status === 'won')
+  const st = lookups.statuses.find((x) => x.id === c.status_id)
+  const daysIn = Math.max(0, Math.round((Date.now() - new Date(c.registered_at).getTime()) / 864e5))
+  const fact = (label: string, value: ReactNode, tone = '') => <div className="min-w-0 rounded-lg bg-[#f6f7fb] px-3 py-2"><div className="text-[11px] text-slate-500">{label}</div><div className={`truncate text-[13.5px] font-semibold ${tone || 'text-ink'}`}>{value}</div></div>
 
   return (
     <div className="space-y-4">
       {askLead && <NotRelevantDialog onClose={() => setAskLead(null)} onConfirm={(reason) => nrLead.mutate({ id: askLead, reason })} pending={nrLead.isPending} error={nrLead.error} />}
       {askContact && <NotRelevantDialog title="למה המתעניין לא רלוונטי?" onClose={() => setAskContact(false)}
         onConfirm={(reason) => { onPatch({ not_relevant: true, objections: mergeReason(c.objections, reason) }); setAskContact(false) }} />}
-      <section className="card overflow-hidden border-violet/30">
-        <header className="flex items-center gap-2 bg-[linear-gradient(90deg,rgb(167_99_201/0.10),rgb(41_171_226/0.08))] px-4 py-2.5">
-          <Sparkles size={16} className="text-violet" /><h3 className="text-sm font-semibold text-ink">תקציר AI</h3>
-          {c.ai_summary_at && <span className="text-xs text-slate-500">עודכן {timeAgo(c.ai_summary_at)}</span>}
-          <Btn size="sm" className="mr-auto" disabled={ai.isPending} onClick={() => ai.mutate()}>{ai.isPending ? 'מסכם…' : c.ai_summary ? 'רענון' : 'יצירת תקציר'}</Btn>
-        </header>
-        <div className="px-4 py-3 text-[13.5px] leading-relaxed text-slate-700">
-          {c.ai_summary ? <>
-            <p>{c.ai_summary}</p>
-            {c.ai_next_step && <p className="mt-2 rounded-lg bg-[#eff8e2] px-3 py-2 text-[#4f8212]"><b>הצעד הבא:</b> {c.ai_next_step}</p>}
-          </> : <p className="text-slate-500">סיכום קצר של המתעניין מתוך הלידים, השיחות, הפגישות וההזדמנויות שלו, עם הצעה לצעד הבא.</p>}
-          {api.mode === 'demo' && c.ai_summary && <p className="mt-2 text-[11px] text-slate-400">בהדגמה התקציר מורכב אוטומטית מהנתונים, בלי מודל AI.</p>}
-          {ai.error != null && <div className="mt-2"><ErrorNote error={ai.error} /></div>}
+
+      {/* תקציר */}
+      <section className="card p-4">
+        <div className="mb-3 flex items-center gap-2">
+          <h3 className="text-[15px] font-bold text-ink">תקציר</h3>
+          {st && <Badge color={st.color}>{st.name}</Badge>}
+          {c.not_relevant && <span className="rounded bg-[#fde6f0] px-1.5 py-0.5 text-[12px] text-alert">לא רלוונטי{c.objections ? `: ${c.objections}` : ''}</span>}
+          <Btn size="sm" className="mr-auto" disabled={ai.isPending} onClick={() => ai.mutate()}><Sparkles size={13} className="text-violet" />{ai.isPending ? 'מסכם…' : c.ai_summary ? 'רענון תקציר AI' : 'תקציר AI'}</Btn>
         </div>
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-6">
+          {fact('במערכת', `${daysIn} ימים`)}
+          {fact('לידים', `${(leads.data ?? []).length}${sources ? ` · ${sources}` : ''}`)}
+          {fact('פגישות', meetingsN || 'אין')}
+          {fact('פעולה אחרונה', lastAct ? `${fmtDate(lastAct.created_at)} · ${kindLabel[lastAct.kind]}` : 'אין')}
+          {fact('הצעד הבא', next ? `${fmtDate(next.start_at)} · ${next.subject ?? kindLabel[next.kind]}` : 'לא נקבע', next ? (new Date(next.start_at!) < now ? '!text-alert' : '') : '!text-alert')}
+          {fact('רכישות', wonOpps.length ? `${wonOpps.length} · ${money(wonOpps.reduce((t, o) => t + (o.price ?? 0) - (o.discount ?? 0), 0), wonOpps[0].currency)}` : 'אין')}
+        </div>
+        {c.ai_summary && <div className="mt-3 rounded-lg border border-violet/25 bg-[linear-gradient(90deg,rgb(167_99_201/0.07),rgb(41_171_226/0.05))] px-3 py-2.5 text-[13.5px] leading-relaxed text-slate-700">
+          <p>{c.ai_summary}</p>
+          {c.ai_next_step && <p className="mt-1.5 text-[#4f8212]"><b>הצעד הבא:</b> {c.ai_next_step}</p>}
+          <p className="mt-1 text-[11px] text-slate-400">תקציר AI{c.ai_summary_at ? `, עודכן ${timeAgo(c.ai_summary_at)}` : ''}{api.mode === 'demo' ? ' (בהדגמה מורכב אוטומטית מהנתונים)' : ''}</p>
+        </div>}
+        {ai.error != null && <div className="mt-2"><ErrorNote error={ai.error} /></div>}
       </section>
-      <div className="card p-4">
-        <div className="grid gap-x-8 sm:grid-cols-2">
-          <div>
+
+      {/* פרטי המתעניין, במבנה של Bmby */}
+      <section className="card px-5 pb-4 pt-2">
+        <div className="grid gap-x-12 sm:grid-cols-2">
+          <div className="border-r-[3px] border-brand pr-3">
             {row('טלפון', <span className="num">{c.phone2}</span>)}
-            {row('סלולרי', c.phone ? <a href={`tel:${c.phone_e164 ?? c.phone}`} className="num inline-flex items-center gap-1.5 rounded-full bg-[#eff8e2] px-2.5 py-0.5 text-xs font-semibold text-[#5f9a17] hover:bg-[#e2f2c9]"><Phone size={12} />{c.phone}</a> : '')}
+            {row('סלולרי', c.phone ? <a href={`tel:${c.phone_e164 ?? c.phone}`} className="num inline-flex items-center gap-1.5 rounded-full bg-[#8cc63f] px-3 py-0.5 text-[13px] font-semibold text-white hover:bg-[#7ab317]"><Phone size={13} fill="currentColor" />{c.phone}</a> : '')}
             {row('כתובת', [c.address, c.city].filter(Boolean).join(', '))}
-            {row('לא רלוונטי', <span className="flex items-center gap-2"><input type="checkbox" aria-label="לא רלוונטי" checked={c.not_relevant} onChange={(e) => e.target.checked ? setAskContact(true) : onPatch({ not_relevant: false })} />{c.not_relevant && c.objections && <span className="text-[12.5px] text-slate-500">{c.objections}</span>}</span>)}
+            {row('לא רלוונטי', <input type="checkbox" aria-label="לא רלוונטי" checked={c.not_relevant} onChange={(e) => e.target.checked ? setAskContact(true) : onPatch({ not_relevant: false })} />)}
           </div>
           <div>
             {row('טלפון עבודה', <span className="num">{c.phone_work}</span>)}
             {row('דוא"ל', c.email ? <a className="text-brand hover:underline" href={`mailto:${c.email}`}>{c.email}</a> : '')}
             {serious && row(serious.label, (
-              <select aria-label={serious.label} className="w-full rounded border border-line bg-white px-1.5 py-0.5 text-sm" value={String(c.custom?.seriousness ?? '')} onChange={(e) => onPatch({ custom: { ...c.custom, seriousness: e.target.value } })}>
+              <select aria-label={serious.label} className="w-full max-w-56 rounded border border-line bg-white px-1.5 py-0.5 text-sm" value={String(c.custom?.seriousness ?? '')} onChange={(e) => onPatch({ custom: { ...c.custom, seriousness: e.target.value } })}>
                 <option value="" />{serious.options.map((o) => <option key={o}>{o}</option>)}
               </select>
             ))}
             {row('איש מכירות', userName(c.owner_id) || 'לא משויך')}
           </div>
         </div>
-        <button className="mt-2 text-xs text-slate-500 hover:text-brand" onClick={() => setMore(!more)}>{more ? '▾ סגור פרטים נוספים' : '▸ פרטים נוספים'}</button>
+        <div className="mt-1 border-b border-dotted border-[#c9d0d8] border-r-[3px] border-r-brand py-[9px] pr-3 text-[14px]">
+          <div className="flex items-start gap-2">
+            <span className="shrink-0 text-[#5b6770]">הערות:</span>
+            {editNotes
+              ? <textarea autoFocus rows={5} className="field flex-1" defaultValue={c.notes ?? ''} onBlur={(e) => { const v = e.target.value.trim() || null; if (v !== (c.notes ?? null)) onPatch({ notes: v }); setEditNotes(false) }} />
+              : <button title="לחיצה לעריכת ההערות" onClick={() => setEditNotes(true)} className="min-h-6 flex-1 whitespace-pre-line text-right leading-relaxed text-[#2f3a43] hover:bg-[#f6f7fb]">{c.notes || <span className="text-slate-400">הוספת הערות…</span>}</button>}
+          </div>
+        </div>
+        <button className="mt-2 text-[13px] text-[#5b6770] hover:text-brand" onClick={() => setMore(!more)}>{more ? '▾ סגור פרטים נוספים' : '▸ פרטים נוספים'}</button>
         {more && (
-          <div className="mt-1 grid gap-x-6 sm:grid-cols-2">
-            <div>{row('מקור הגעה', sources || String(c.custom?.bmby_media ?? ''))}{row('צורך הנכס', c.property_need)}</div>
+          <div className="grid gap-x-12 sm:grid-cols-2">
+            <div className="border-r-[3px] border-brand pr-3">{row('מקור הגעה', sources || String(c.custom?.bmby_media ?? ''))}{row('צורך הנכס', c.property_need)}</div>
             <div>{row('utm campaign', last?.utm_campaign ?? last?.campaign ?? (c.custom?.utm_campaign as string | undefined))}{row('התנגדויות', c.objections)}</div>
-            <Inline label="הערות" value={c.notes} onSave={(v) => onPatch({ notes: v })} className="mt-2 sm:col-span-2" />
           </div>
         )}
-        <div className="mt-3 flex justify-end"><Btn variant="primary" size="sm" onClick={() => openOpportunity({ contactId: c.id, contactName: c.full_name })}><HandCoins size={14} />צור הזדמנות מכירה</Btn></div>
-      </div>
+        <div className="mt-3 flex justify-end"><Btn variant="primary" onClick={() => openOpportunity({ contactId: c.id, contactName: c.full_name })}><HandCoins size={15} />צור הזדמנות מכירה</Btn></div>
+      </section>
 
       <DealsTable contactId={c.id} />
 
-      <div className="card p-3">
-        <textarea className="field min-h-14 !border-0 !p-1 focus:!ring-0" placeholder="הערה מהירה…" value={note} onChange={(e) => setNote(e.target.value)}
-          onKeyDown={(e) => { if ((e.ctrlKey || e.metaKey) && e.key === 'Enter' && note.trim()) add.mutate({ kind: 'note', body: note.trim() }) }} />
-        <div className="flex items-center justify-between">
-          <span className="text-[11px] text-slate-400">Ctrl+Enter לשמירה</span>
-          <Btn size="sm" variant="primary" disabled={!note.trim() || add.isPending} onClick={() => add.mutate({ kind: 'note', body: note.trim() })}><StickyNote size={14} />הוספת הערה</Btn>
-        </div>
-        {add.error != null && <ErrorNote error={add.error} />}
-      </div>
-
-      <div>
-        <div className="mb-2 flex flex-wrap items-center gap-2">
-          <h3 className="ml-auto text-sm font-bold text-ink">הערות / פגישות / משימות</h3>
-          <select aria-label="סוג" className="field !w-auto !py-1 text-xs" value={kind} onChange={(e) => setKind(e.target.value as ActivityKind | '')}>
+      {/* הערות / פגישות / משימות: ציר זמן אחד */}
+      <section className="card overflow-hidden">
+        <header className="flex flex-wrap items-center gap-2 border-b border-line px-4 py-3">
+          <h3 className="text-[16px] font-bold text-ink">הערות / פגישות / משימות</h3>
+          <span className="text-xs text-slate-500">{timeline.length} רשומות, מהחדש לישן</span>
+          <span className="mr-auto" />
+          <select aria-label="סוג" className="field !w-auto !py-1.5 text-xs" value={kind} onChange={(e) => setKind(e.target.value as ActivityKind | '')}>
             <option value="">כל הסוגים</option>{[...new Set(all.map((a) => a.kind))].map((k) => <option key={k} value={k}>{kindLabel[k]}</option>)}
           </select>
-          <select aria-label="נציג" className="field !w-auto !py-1 text-xs" value={rep} onChange={(e) => setRep(e.target.value)}>
+          <select aria-label="נציג" className="field !w-auto !py-1.5 text-xs" value={rep} onChange={(e) => setRep(e.target.value)}>
             <option value="">כל הנציגים</option>{[...new Set(all.map((a) => a.owner_id ?? a.created_by).filter(Boolean))].map((u) => <option key={u} value={u!}>{userName(u)}</option>)}
           </select>
           <div className="relative">
-            <Btn size="sm" variant="primary" onClick={() => setMenu(!menu)}>הוספה ▾</Btn>
+            <Btn variant="primary" onClick={() => setMenu(!menu)}>הוספה ▾</Btn>
             {menu && (
               <div role="menu" className="anim-pop absolute left-0 top-full z-20 mt-1 w-48 overflow-hidden rounded-[3px] border border-line bg-white py-1 shadow-pop" onMouseLeave={() => setMenu(false)}>
                 {([['הוספת משימה', 'task', () => openActivity({ kind: 'task', contactId: c.id, contactName: c.full_name })], ['הוספת פגישה', 'meeting', () => openActivity({ kind: 'meeting', contactId: c.id, contactName: c.full_name })],
@@ -269,67 +298,68 @@ function FileTab({ c, onPatch }: { c: Contact; onPatch: (p: ContactInput) => voi
               </div>
             )}
           </div>
+        </header>
+        <div className="flex items-center gap-2 border-b border-line bg-[#fafbfd] px-4 py-2">
+          <StickyNote size={16} className="shrink-0 text-[#1fb0c9]" />
+          <input className="field !border-0 !bg-transparent !py-1 focus:!ring-0" placeholder="הערה מהירה… (Enter לשמירה)" value={note} onChange={(e) => setNote(e.target.value)}
+            onKeyDown={(e) => { if (e.key === 'Enter' && note.trim()) add.mutate({ kind: 'note', body: note.trim() }) }} />
+          <Btn size="sm" disabled={!note.trim() || add.isPending} onClick={() => add.mutate({ kind: 'note', body: note.trim() })}>הוספת הערה</Btn>
         </div>
-        {acts.isLoading ? <Spinner /> : rows.length === 0 && (kind || rep || (leads.data ?? []).length === 0) ? <div className="card"><Empty title="אין פעילות עדיין" hint="הערה, משימה או פגישה ראשונה יסמנו את הליד כמטופל." /></div> : (
-          <div className="card overflow-x-auto">
-            <table className="tbl !min-w-0">
-              <thead><tr><th className="w-8">#</th><th className="w-8" /><th>תאריך</th><th>סוג</th><th>נציג</th><th className="w-full">תוכן</th><th>תאריך יעד</th><th className="w-8" /></tr></thead>
-              <tbody>
-                {rows.map((a, i) => {
+        {add.error != null && <div className="px-4 pt-2"><ErrorNote error={add.error} /></div>}
+        {acts.isLoading ? <Spinner /> : timeline.length === 0 ? <Empty title="אין פעילות עדיין" hint="הערה, משימה או פגישה ראשונה יסמנו את הליד כמטופל." /> : (
+          <div className="overflow-x-auto">
+            <table className="w-full border-collapse text-[14px]">
+              <thead><tr className="border-b border-[#c9d0d8] bg-[#f7f8fa] text-[13px] text-[#3b4a55] [&>th]:px-3 [&>th]:py-2.5 [&>th]:text-right [&>th]:font-semibold">
+                <th className="w-9">#</th><th className="w-9" /><th className="w-24">תאריך</th><th className="w-12">סוג</th><th className="w-36">נציג</th><th>תוכן</th><th className="w-32">תאריך יעד</th><th className="w-8" /></tr></thead>
+              <tbody className="[&>tr>td]:px-3 [&>tr>td]:py-3 [&>tr>td]:align-top">
+                {timeline.map((it, i) => {
+                  if (it.lead) { const l = it.lead; const fresh = l.status === 'new'
+                    return (
+                      <tr key={'l' + l.id} className={`border-b border-white ${fresh ? 'bg-[#a4cc3f] text-white' : l.status === 'not_relevant' ? 'bg-[#f1f2f4] text-slate-500' : 'bg-[#e6f3c9] text-[#33434f]'}`}>
+                        <td className="opacity-70">{timeline.length - i}</td>
+                        <td>{fresh ? <span title="ממתין לטיפול">●</span> : <Check size={16} />}</td>
+                        <td className="num whitespace-nowrap">{fmtDate(l.created_at)}</td>
+                        <td><KindIcon kind="lead" title="ליד" /></td>
+                        <td>{userName(l.rep_id)}</td>
+                        <td><b className="font-semibold">{l.is_returning ? 'ליד חוזר' : 'ליד'}</b> · {lookups.media.find((m) => m.id === l.media_id)?.name ?? 'ללא מדיה'}{l.campaign || l.utm_campaign ? ` · ${l.campaign ?? l.utm_campaign}` : ''}{l.ad ? ` · ${l.ad}` : ''}{l.content ? ` · ${l.content}` : ''} <LeadOriginButton lead={l} label="מודעה ותשובות" className={`text-xs ${fresh ? '!text-white underline' : ''}`} />
+                          <label className="mr-3 inline-flex items-center gap-1 whitespace-nowrap text-[13px]"><input type="checkbox" aria-label="לא רלוונטי" checked={l.status === 'not_relevant'} onChange={(e) => e.target.checked ? setAskLead(l.id) : updLead.mutate({ id: l.id, status: 'new' })} />לא רלוונטי{l.status === 'not_relevant' && l.custom?.not_relevant_reason ? `: ${l.custom.not_relevant_reason}` : ''}</label></td>
+                        <td className="num whitespace-nowrap">{fresh ? <span className="font-semibold" dir="ltr">To Contact</span> : fmtDateTime(l.handled_at ?? l.created_at)}</td>
+                        <td />
+                      </tr>
+                    ) }
+                  const a = it.act!
                   const actionable = (a.kind === 'task' || a.kind === 'meeting') && a.status !== 'cancelled'
                   const overdue = actionable && a.status === 'open' && !!a.start_at && new Date(a.start_at) < new Date()
                   return (
-                    <tr key={a.id} className={overdue ? '[&>td]:!bg-[#fde3ee]' : ''}>
-                      <td className="!text-slate-400">{i + 1}</td>
-                      <td>{actionable
-                        ? <input type="checkbox" aria-label="בוצע" checked={a.status === 'done'} onChange={() => upd.mutate({ id: a.id, patch: { status: a.status === 'done' ? 'open' : 'done' } })} />
-                        : <Check size={15} className="text-ok" />}</td>
-                      <td>{fmtDate(a.created_at)}</td>
-                      <td><KindIcon kind={a.kind === 'call' && a.subject === 'אין מענה' ? 'noanswer' : a.kind} title={kindLabel[a.kind]} /></td>
-                      <td>{userName(a.owner_id ?? a.created_by)}</td>
-                      <td className="!whitespace-normal">
-                        {actionable ? <button className="text-right hover:text-brand" onClick={() => openActivity({ activity: { ...a, contact_name: c.full_name } })}><b className="font-medium">{a.subject}</b>{a.body ? ` · ${a.body}` : ''}{a.location ? ` (${a.location})` : ''}</button>
-                          : <>{a.subject && a.subject !== a.body && <b className="font-medium">{a.subject}{a.body ? ' · ' : ''}</b>}{a.body}</>}
+                    <tr key={a.id} className={`border-b border-[#dfe3e8] ${overdue ? 'bg-[#fde3ee]' : a.is_pinned ? 'bg-[#f2f9fd]' : 'hover:bg-[#f7f9fb]'}`}>
+                      <td className="text-slate-400">{timeline.length - i}</td>
+                      <td>{actionable && a.status === 'open'
+                        ? <input type="checkbox" aria-label="בוצע" title="סימון כבוצע" checked={false} onChange={() => upd.mutate({ id: a.id, patch: { status: 'done' } })} />
+                        : <button aria-label="בוצע" title={actionable ? 'בוצע (לחיצה מחזירה לפתוח)' : undefined} disabled={!actionable} onClick={() => upd.mutate({ id: a.id, patch: { status: 'open' } })}><Check size={17} strokeWidth={3} className="text-[#8cc63f]" /></button>}</td>
+                      <td className="num whitespace-nowrap text-[#2f3a43]">{fmtDate(a.created_at)}</td>
+                      <td><KindIcon kind={a.kind === 'call' && a.subject === 'אין מענה' ? 'noanswer' : a.kind} size={19} title={kindLabel[a.kind]} /></td>
+                      <td className="text-[#2f3a43]">{userName(a.owner_id ?? a.created_by)}</td>
+                      <td className="leading-relaxed text-[#2f3a43]">
+                        {actionable ? <button className="whitespace-pre-line text-right hover:text-brand" onClick={() => openActivity({ activity: { ...a, contact_name: c.full_name } })}>{a.subject && a.subject !== a.body && <b className="font-semibold">{a.subject}{a.body ? ' · ' : ''}</b>}{a.body}{a.location ? ` (${a.location})` : ''}</button>
+                          : <span className="whitespace-pre-line">{a.subject && a.subject !== a.body && <b className="font-semibold">{a.subject}{a.body ? ' · ' : ''}</b>}{a.body}</span>}
                       </td>
-                      <td>{actionable ? fmtDateTime(a.start_at) : ''}</td>
+                      <td className={`num whitespace-nowrap ${overdue ? 'font-semibold text-alert' : 'text-[#2f3a43]'}`}>{actionable ? fmtDateTime(a.start_at) : ''}</td>
                       <td><button aria-label={a.is_pinned ? 'ביטול נעיצה' : 'נעיצה'} title={a.is_pinned ? 'ביטול נעיצה' : 'נעיצה לראש הרשימה'} onClick={() => upd.mutate({ id: a.id, patch: { is_pinned: !a.is_pinned } })}
                         className={a.is_pinned ? 'text-brand' : 'text-slate-300 hover:text-slate-500'}><Pin size={14} /></button></td>
                     </tr>
                   )
                 })}
-                {!kind && !rep && (leads.data ?? []).map((l, i) => (
-                  <tr key={l.id}>
-                    <td className="!text-slate-400">{rows.length + i + 1}</td>
-                    <td><input type="checkbox" aria-label="לא רלוונטי" title="לא רלוונטי" checked={l.status === 'not_relevant'} onChange={(e) => e.target.checked ? setAskLead(l.id) : updLead.mutate({ id: l.id, status: 'new' })} /></td>
-                    <td>{fmtDate(l.created_at)}</td>
-                    <td><KindIcon kind="lead" title="ליד" /></td>
-                    <td>{userName(l.rep_id)}</td>
-                    <td className="!whitespace-normal"><b className="font-semibold">ליד</b> · {lookups.media.find((m) => m.id === l.media_id)?.name ?? 'ללא מדיה'}{l.campaign || l.utm_campaign ? ` · ${l.campaign ?? l.utm_campaign}` : ''}{l.ad ? ` · ${l.ad}` : ''}{l.content ? ` · ${l.content}` : ''} <LeadOriginButton lead={l} label="מודעה ותשובות" className="text-xs" /></td>
-                    <td>{l.status === 'new' ? <span className="font-semibold text-alert" dir="ltr">To Contact</span> : <span className="text-slate-500">{leadStatusLabel[l.status]}{l.status === 'not_relevant' && l.custom?.not_relevant_reason ? `: ${l.custom.not_relevant_reason}` : ''}</span>}</td>
-                    <td />
-                  </tr>
-                ))}
               </tbody>
             </table>
           </div>
         )}
-        {upd.error != null && <ErrorNote error={upd.error} />}
-        {updLead.error != null && <ErrorNote error={updLead.error} />}
-      </div>
+        {upd.error != null && <div className="p-3"><ErrorNote error={upd.error} /></div>}
+        {updLead.error != null && <div className="p-3"><ErrorNote error={updLead.error} /></div>}
+      </section>
     </div>
   )
 }
 
-function Inline({ label, value, onSave, className = '' }: { label: string; value?: string | null; onSave: (v: string | null) => void; className?: string }) {
-  const [v, setV] = useState(value ?? '')
-  useEffect(() => setV(value ?? ''), [value])
-  return (
-    <label className={`block ${className}`}>
-      <span className="label">{label}</span>
-      <textarea rows={2} className="field" value={v} onChange={(e) => setV(e.target.value)} onBlur={() => { if (v !== (value ?? '')) onSave(v.trim() || null) }} />
-    </label>
-  )
-}
 
 /* ── פרטי מתעניין: טופס עריכה מלא ── */
 function DetailsTab({ c, onSave, saving }: { c: Contact; onSave: (p: ContactInput) => void; saving: boolean }) {
