@@ -1,5 +1,5 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
-import type { Api, LatestLead, Account, Activity, AuditEntry, Contact, ContactPerson, Invite, Lead, LeadQuery, LeadRow, Lookups, Opportunity, ReportRow, Session, Summary, User, Message, WaChat, WaStatus } from './types'
+import type { Api, SegmentRow, LatestLead, Account, Activity, AuditEntry, Contact, ContactPerson, Invite, Lead, LeadQuery, LeadRow, Lookups, Opportunity, ReportRow, Session, Summary, User, Message, WaChat, WaStatus } from './types'
 
 function check<T>(res: { data: T | null; error: { message: string } | null }): T {
   if (res.error) throw new Error(res.error.message)
@@ -268,6 +268,14 @@ export function createSupabaseApi(url: string, anonKey: string): Api {
     },
     async auditLog(from, to) {
       return check(await sb.from('audit_log').select('*').gte('created_at', from).lte('created_at', to).order('created_at', { ascending: false }).limit(500)) as (AuditEntry & { contact_id: string | null })[]
+    },
+    async segment(f) {
+      const out: SegmentRow[] = []
+      for (let from = 0; from < 10000; from += 1000) {   // ה-API מחזיר עד 1000 שורות בקריאה
+        const page = check(await sb.rpc('contact_segment', { p: f }).range(from, from + 999)) as SegmentRow[]
+        out.push(...page); if (page.length < 1000) break
+      }
+      return out
     },
     async listOpportunities(q) {
       let qb = sb.from('opportunities_view').select('*')

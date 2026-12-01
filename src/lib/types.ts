@@ -105,6 +105,20 @@ export interface Lookups {
   projects: Project[]; templates: SmsTemplate[]; customFields: CustomFieldDef[]
 }
 
+/** תנאים לייצוא מודולרי של מתעניינים */
+export interface SegmentFilter {
+  min_leads?: number; max_leads?: number; min_meetings?: number; max_meetings?: number; meetings_done_only?: boolean
+  purchased?: 'any' | 'yes' | 'no'; open_opp?: 'any' | 'yes' | 'no'; relevant?: 'any' | 'yes' | 'no'
+  status_ids?: string[]; owner_ids?: string[]; media_ids?: string[]; project_id?: string
+  lead_from?: string; lead_to?: string; idle_days?: number
+}
+export interface SegmentRow {
+  id: string; full_name: string | null; phone: string | null; phone_work: string | null; email: string | null; city: string | null
+  status_name: string | null; owner_name: string | null; sources: string | null
+  leads_count: number; meetings_count: number; meetings_done: number; purchases: number; purchases_sum: number; open_opps: number
+  first_lead_at: string | null; last_lead_at: string | null; last_meeting_at: string | null; last_activity_at: string | null
+  not_relevant: boolean; objections: string | null; notes: string | null
+}
 export interface LeadQuery {
   page: number; pageSize: number
   from?: string; to?: string; repIds?: string[]; status?: LeadStatus | ''; mediaId?: string; projectId?: string; search?: string
@@ -216,6 +230,7 @@ export interface Api {
   deleteInvite(id: string): Promise<void>
 
   summary(from: string, to: string, repIds?: string[]): Promise<Summary>
+  segment(f: SegmentFilter): Promise<SegmentRow[]>
   report(dim: ReportDim, from: string, to: string, repIds?: string[]): Promise<ReportRow[]>
   listRows<T>(table: 'units' | 'interfaces' | 'goals' | 'saved_views' | 'lead_routing_rules', eq?: Record<string, string>): Promise<T[]>
   /** תקציר AI למתעניין + הצעד הבא; נשמר על הכרטיס */

@@ -438,6 +438,27 @@ export const demoApi: Api = {
   async deleteContactPerson(id) { const i = persons.findIndex((p) => p.id === id); if (i >= 0) persons.splice(i, 1) },
   contactLog: (id) => wait(audit.filter((a) => a.contact_id === id).sort((a, b) => (a.created_at < b.created_at ? 1 : -1))),
 
+  async segment(f) {
+    const rows = contacts.map((c) => {
+      const ls = leads.filter((l) => l.contact_id === c.id); const ms = activities.filter((a) => a.contact_id === c.id && a.kind === 'meeting' && a.status !== 'cancelled')
+      const os = opportunities.filter((o) => o.contact_id === c.id); const won = os.filter((o) => o.status === 'won')
+      const d = (xs: string[]) => (xs.length ? xs.sort()[xs.length - 1] : null)
+      return { id: c.id, full_name: c.full_name, phone: c.phone, phone_work: c.phone_work ?? null, email: c.email, city: c.city ?? null, status_name: statuses.find((s) => s.id === c.status_id)?.name ?? null,
+        owner_name: users.find((u) => u.id === c.owner_id)?.full_name ?? null, sources: [...new Set(ls.map((l) => media.find((m) => m.id === l.media_id)?.name).filter(Boolean))].join(', '),
+        leads_count: ls.length, meetings_count: ms.length, meetings_done: ms.filter((a) => a.status === 'done').length, purchases: won.length, purchases_sum: won.reduce((t, o) => t + (o.price ?? 0), 0), open_opps: os.filter((o) => o.status === 'open').length,
+        first_lead_at: ls.length ? [...ls.map((l) => l.created_at)].sort()[0] : null, last_lead_at: d(ls.map((l) => l.created_at)), last_meeting_at: d(ms.map((a) => a.start_at ?? '')), last_activity_at: c.last_activity_at ?? null,
+        not_relevant: c.not_relevant, objections: c.objections ?? null, notes: c.notes ?? null, _c: c, _ls: ls }
+    }).filter((r) => {
+      const m = f.meetings_done_only ? r.meetings_done : r.meetings_count; const tri = (v: string | undefined, b: boolean) => !v || v === 'any' || (v === 'yes') === b
+      return r.leads_count >= (f.min_leads ?? 0) && (f.max_leads == null || r.leads_count <= f.max_leads) && m >= (f.min_meetings ?? 0) && (f.max_meetings == null || m <= f.max_meetings)
+        && tri(f.purchased, r.purchases > 0) && tri(f.open_opp, r.open_opps > 0) && tri(f.relevant, !r.not_relevant)
+        && (!f.status_ids?.length || f.status_ids.includes(r._c.status_id ?? '')) && (!f.owner_ids?.length || f.owner_ids.includes(r._c.owner_id ?? ''))
+        && (!f.media_ids?.length || r._ls.some((l) => f.media_ids!.includes(l.media_id ?? ''))) && (!f.project_id || r._ls.some((l) => l.project_id === f.project_id))
+        && (!f.lead_from || (r.last_lead_at ?? '') >= f.lead_from) && (!f.lead_to || (!!r.last_lead_at && r.last_lead_at <= f.lead_to))
+        && (!f.idle_days || new Date(r.last_activity_at ?? r._c.created_at).getTime() < Date.now() - f.idle_days * 864e5)
+    }).map(({ _c, _ls, ...r }) => { void _c; void _ls; return r })
+    return wait(rows)
+  },
   async listActivities(q) {
     const rows = activities.filter((a) => {
       if (q.contactId) return a.contact_id === q.contactId
