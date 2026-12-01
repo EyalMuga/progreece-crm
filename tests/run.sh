@@ -1,0 +1,6 @@
+#!/bin/sh
+# בדיקות סכמה והרשאות מול Postgres מקומי
+cd "$(dirname "$0")/.."
+su postgres -c "psql -q -c 'drop database if exists crm_test' -c 'create database crm_test'" 2>/dev/null
+su postgres -c "psql -q -v ON_ERROR_STOP=1 -d crm_test -f $PWD/tests/00_supabase_stub.sql -f $PWD/supabase/migrations/0001_schema.sql" || exit 1
+su postgres -c "psql -q -d crm_test -f $PWD/tests/01_rls_and_logic.sql" 2>&1 | grep -v '^$' | grep -v '^00000000'

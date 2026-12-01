@@ -1,0 +1,91 @@
+\set ON_ERROR_STOP 1
+\pset format unaligned
+\pset tuples_only on
+-- שני חשבונות, אדמין + נציג א' + נציג ב' בחשבון 1, אדמין בחשבון 2
+insert into auth.users(id,email) values
+ ('00000000-0000-0000-0000-0000000000a1','admin@a.test'),('00000000-0000-0000-0000-0000000000a2','rep1@a.test'),
+ ('00000000-0000-0000-0000-0000000000a3','rep2@a.test'),('00000000-0000-0000-0000-0000000000b1','admin@b.test');
+
+set role authenticated;
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-0000000000a1',false);
+select 'bootstrap A', bootstrap_account('פרו גריס','מוגה') is not null;
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-0000000000b1',false);
+select 'bootstrap B', bootstrap_account('Other Co','Bob') is not null;
+reset role;
+insert into users(id,account_id,full_name,email,role)
+ select '00000000-0000-0000-0000-0000000000a2', account_id, 'נציג 1','rep1@a.test','rep' from users where id='00000000-0000-0000-0000-0000000000a1';
+insert into users(id,account_id,full_name,email,role)
+ select '00000000-0000-0000-0000-0000000000a3', account_id, 'נציג 2','rep2@a.test','rep' from users where id='00000000-0000-0000-0000-0000000000a1';
+
+set role authenticated;
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-0000000000a1',false);
+select 'statuses seeded (10)', count(*) from contact_statuses;
+-- קליטת לידים
+select 'ingest new', ingest_lead(current_account_id(), '{"name":"דנה כהן","phone":"052-1234567","email":"Dana@X.com","media":"facebook","utm_source":"fb","content":"מתעניינת בסלוניקי","idempotency_key":"k1","rep_id":"00000000-0000-0000-0000-0000000000a2"}') ->> 'new_contact';
+select 'ingest idempotent', ingest_lead(current_account_id(), '{"name":"דנה כהן","phone":"052-1234567","idempotency_key":"k1"}') ->> 'duplicate';
+select 'ingest returning (same phone, other format)', ingest_lead(current_account_id(), '{"name":"דנה","phone":"+972521234567","media":"Google"}') ->> 'new_contact';
+select 'ingest second contact', ingest_lead(current_account_id(), '{"name":"יוסי לוי","phone":"0541112222","rep_id":"00000000-0000-0000-0000-0000000000a3"}') ->> 'new_contact';
+select 'contacts=2 leads=3', count(*), (select count(*) from leads) from contacts;
+select 'e164 + default status', phone_e164, (select name from contact_statuses s where s.id=c.status_id), email from contacts c where first_name='דנה';
+select 'new media auto-created', count(*) from media_sources where name='Google';
+select 'search by name', count(*) from search_contacts('דנה');
+select 'search by partial phone', count(*) from search_contacts('052123');
+select 'search by email', count(*) from search_contacts('dana@');
+select 'duplicate check', count(*) from find_duplicate_contact('0521234567', null);
+select 'leads_view', count(*), min(contact_name) from leads_view;
+-- פעולה ראשונה => ליד טופל + זמן תגובה
+insert into activities(contact_id, kind, subject, owner_id) select id,'note','התקשרתי', auth.uid() from contacts where first_name='דנה';
+select 'handled after first action', status, response_seconds is not null from leads where idempotency_key='k1';
+update contacts set notes='לקוחה רצינית', city='חיפה' where first_name='דנה';
+select 'audit rows for contact', count(*), bool_or(after ? 'notes') from audit_log where entity='contacts' and action='update';
+
+-- נציג 1: רואה רק את שלו
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-0000000000a2',false);
+select 'rep1 sees contacts (1)', count(*) from contacts;
+select 'rep1 sees leads (2)', count(*) from leads;
+select 'rep1 search cannot find other rep contact (0)', count(*) from search_contacts('יוסי');
+with u as (update contacts set notes='x' where first_name='יוסי' returning 1) select 'rep1 update other contact affects (0)', count(*) from u;
+with u as (update contact_statuses set name='hack' returning 1) select 'rep1 cannot edit settings (0)', count(*) from u;
+do $$ begin
+  begin insert into contact_statuses(name) values ('hack'); raise exception 'FAIL: rep inserted status';
+  exception when insufficient_privilege then raise notice 'ok: rep blocked from settings insert'; end;
+  begin update users set role='admin' where id=auth.uid(); raise exception 'FAIL: rep escalated role';
+  exception when raise_exception then if sqlerrm like 'FAIL%' then raise; end if; raise notice 'ok: rep cannot escalate role'; end;
+  begin insert into audit_log(account_id,entity,entity_id,action) values (current_account_id(),'x',gen_random_uuid(),'x'); raise exception 'FAIL: wrote audit';
+  exception when insufficient_privilege then raise notice 'ok: audit log not writable'; end;
+end $$;
+
+do $$ begin
+  begin insert into invites(email, full_name, role) values ('x@a.test','x','admin'); raise exception 'FAIL: rep created invite';
+  exception when insufficient_privilege then raise notice 'ok: rep cannot invite'; end;
+end $$;
+-- הזמנה: אדמין מזמין, המוזמן מצטרף; מייל לא מאומת או לא מוזמן נדחה
+reset role;
+insert into auth.users(id,email,email_confirmed_at) values ('00000000-0000-0000-0000-0000000000a4','new@a.test',now()),
+ ('00000000-0000-0000-0000-0000000000a5','unconfirmed@a.test',null),('00000000-0000-0000-0000-0000000000a6','stranger@a.test',now());
+set role authenticated;
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-0000000000a1',false);
+insert into invites(email, full_name, role) values ('New@a.test','נציג חדש','rep'),('unconfirmed@a.test','לא מאומת','admin');
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-0000000000a4',false);
+select 'invite accepted (t)', accept_invite(), (select role from users where id=auth.uid());
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-0000000000a5',false);
+select 'unconfirmed email rejected (f)', accept_invite();
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-0000000000a6',false);
+select 'stranger rejected (f), sees nothing (0)', accept_invite(), (select count(*) from contacts);
+
+-- חשבון ב': לא רואה כלום מחשבון א'
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-0000000000b1',false);
+select 'B sees contacts/leads/activities/audit/users (0,0,0,0,1)', (select count(*) from contacts),(select count(*) from leads),(select count(*) from activities),(select count(*) from audit_log),(select count(*) from users);
+select 'B search (0)', count(*) from search_contacts('דנה');
+do $$ begin
+  begin perform ingest_lead((select id from accounts where name='פרו גריס'), '{"phone":"050"}'); raise exception 'FAIL';
+  exception when raise_exception then if sqlerrm='FAIL' then raise; end if; raise notice 'ok: cross-account ingest blocked (%)', sqlerrm; end;
+end $$;
+-- אנונימי
+reset role; set role anon; select set_config('request.jwt.claim.sub','',false);
+do $$ begin
+  begin perform count(*) from contacts; raise exception 'FAIL: anon read';
+  exception when insufficient_privilege then raise notice 'ok: anon has no access'; end;
+end $$;
+reset role;
+select 'phones', normalize_phone('052-123 4567'), normalize_phone('+30 697 123 4567'), normalize_phone('00306971234567'), normalize_phone('972521234567'), normalize_phone('521234567');

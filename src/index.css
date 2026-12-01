@@ -1,0 +1,28 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Heebo", "Assistant", "Rubik", "Segoe UI", system-ui, -apple-system, "Arial Hebrew", Arial, sans-serif;
+  --color-ink: #0b2545;
+  --color-ink-2: #13315c;
+  --color-brand: #0d5eaf;
+  --color-brand-soft: #e8f1fb;
+  --color-sand: #f6f4ef;
+  --color-line: #e4e2dc;
+}
+
+html, body, #root { height: 100%; }
+body { font-family: var(--font-sans); background: var(--color-sand); color: #1c2733; -webkit-font-smoothing: antialiased; }
+* { -webkit-tap-highlight-color: transparent; }
+:focus-visible { outline: 2px solid var(--color-brand); outline-offset: 1px; }
+input, select, textarea { font: inherit; }
+.num { font-variant-numeric: tabular-nums; direction: ltr; unicode-bidi: isolate; }
+.field { @apply w-full rounded-lg border border-line bg-white px-3 py-2 text-sm placeholder:text-slate-400 focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/20; }
+.label { @apply mb-1 block text-xs font-medium text-slate-600; }
+.card { @apply rounded-xl border border-line bg-white; }
+@keyframes slide-in { from { transform: translateX(-24px); opacity: 0 } to { transform: none; opacity: 1 } }
+@keyframes pop { from { transform: translateY(8px); opacity: 0 } to { transform: none; opacity: 1 } }
+@keyframes flash { from { background: #fef3c7 } to { background: transparent } }
+.anim-drawer { animation: slide-in .18s ease-out; }
+.anim-pop { animation: pop .16s ease-out; }
+.row-new { animation: flash 2.4s ease-out; }
+@media (prefers-reduced-motion: reduce) { .anim-drawer, .anim-pop, .row-new { animation: none; } }

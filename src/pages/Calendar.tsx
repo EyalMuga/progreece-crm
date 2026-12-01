@@ -1,0 +1,154 @@
+import { useMemo, useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
+import { ChevronLeft, ChevronRight } from 'lucide-react'
+import { api } from '../lib/api'
+import { useApp } from '../lib/store'
+import type { Activity } from '../lib/types'
+import { addDays, endOfDay, fmtTime, kindLabel, sameDay, startOfDay, startOfWeek } from '../lib/util'
+import { Btn, ErrorNote } from '../components/ui'
+
+type View = 'day' | 'week' | 'month' | 'agenda'
+const H0 = 7, H1 = 21, HOUR = 52
+const dayNames = ['ראשון', 'שני', 'שלישי', 'רביעי', 'חמישי', 'שישי', 'שבת']
+const monthFmt = new Intl.DateTimeFormat('he-IL', { month: 'long', year: 'numeric' })
+const shortFmt = new Intl.DateTimeFormat('he-IL', { day: 'numeric', month: 'numeric' })
+
+export default function Calendar() {
+  const { lookups, user, isManager, openActivity } = useApp()
+  const [view, setView] = useState<View>(() => (window.innerWidth < 768 ? 'day' : 'week'))
+  const [cursor, setCursor] = useState(() => startOfDay(new Date()))
+  const [owners, setOwners] = useState<string[]>([user.id])
+  const [show, setShow] = useState<'open' | 'done' | 'all'>('all')
+
+  const [from, to] = useMemo((): [Date, Date] => {
+    if (view === 'day') return [cursor, endOfDay(cursor)]
+    if (view === 'week') { const s = startOfWeek(cursor); return [s, endOfDay(addDays(s, 6))] }
+    if (view === 'agenda') return [cursor, endOfDay(addDays(cursor, 13))]
+    const first = new Date(cursor.getFullYear(), cursor.getMonth(), 1); const s = startOfWeek(first)
+    return [s, endOfDay(addDays(s, 41))]
+  }, [view, cursor])
+  const q = useQuery({
+    queryKey: ['activities', 'cal', from.toISOString(), to.toISOString(), owners, show],
+    queryFn: () => api.listActivities({ from: from.toISOString(), to: to.toISOString(), ownerIds: owners.length ? owners : undefined, kinds: ['task', 'meeting', 'service'], status: show }),
+  })
+  const events = q.data ?? []
+  const color = (a: Activity) => lookups.users.find((u) => u.id === a.owner_id)?.color ?? '#64748b'
+  const step = (dir: number) => setCursor(view === 'month' ? new Date(cursor.getFullYear(), cursor.getMonth() + dir, 1) : addDays(cursor, dir * (view === 'day' ? 1 : view === 'week' ? 7 : 14)))
+  const days = view === 'day' ? [cursor] : Array.from({ length: 7 }, (_, i) => addDays(startOfWeek(cursor), i))
+  const title = view === 'month' ? monthFmt.format(cursor) : view === 'day' ? `יום ${dayNames[cursor.getDay()]}, ${shortFmt.format(cursor)}` : `${shortFmt.format(from)} – ${shortFmt.format(to)}`
+  const today = new Date()
+
+  const chip = (a: Activity, compact = false) => (
+    <button key={a.id} onClick={(e) => { e.stopPropagation(); openActivity({ activity: a }) }} title={`${a.subject ?? ''} ${a.contact_name ?? ''}`}
+      className={`block w-full truncate rounded px-1.5 py-0.5 text-right text-[11px] leading-tight text-white ${a.status === 'done' ? 'opacity-45 line-through' : ''}`} style={{ background: color(a) }}>
+      {!compact && <span className="num">{fmtTime(a.start_at)} </span>}{a.subject || kindLabel[a.kind]}{a.contact_name ? ` · ${a.contact_name}` : ''}
+    </button>
+  )
+
+  return (
+    <div className="flex h-full flex-col p-4 sm:p-6">
+      <div className="mb-3 flex flex-wrap items-center gap-2">
+        <h1 className="ml-2 text-2xl font-semibold text-ink">יומן</h1>
+        <Btn size="sm" onClick={() => setCursor(startOfDay(new Date()))}>היום</Btn>
+        <div className="flex"><button aria-label="הקודם" className="rounded-lg p-1.5 hover:bg-white" onClick={() => step(-1)}><ChevronRight size={18} /></button>
+          <button aria-label="הבא" className="rounded-lg p-1.5 hover:bg-white" onClick={() => step(1)}><ChevronLeft size={18} /></button></div>
+        <span className="text-sm font-medium text-slate-700">{title}</span>
+        <div className="mr-auto flex overflow-hidden rounded-lg border border-line">
+          {([['day', 'יום'], ['week', 'שבוע'], ['month', 'חודש'], ['agenda', 'אג׳נדה']] as [View, string][]).map(([k, l]) =>
+            <button key={k} onClick={() => setView(k)} className={`px-3 py-1.5 text-xs ${view === k ? 'bg-ink text-white' : 'bg-white text-slate-600'}`}>{l}</button>)}
+        </div>
+        <Btn size="sm" variant="primary" onClick={() => openActivity({ kind: 'meeting', start: new Date(cursor.getFullYear(), cursor.getMonth(), cursor.getDate(), 10) })}>הוספת פגישה</Btn>
+      </div>
+      <div className="mb-3 flex flex-wrap items-center gap-1.5">
+        {lookups.users.filter((u) => u.is_active && (isManager || u.id === user.id)).map((u) => {
+          const on = owners.includes(u.id)
+          return <button key={u.id} onClick={() => setOwners(on ? owners.filter((x) => x !== u.id) : [...owners, u.id])}
+            className={`flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs ${on ? 'border-transparent text-white' : 'border-line bg-white text-slate-600'}`} style={on ? { background: u.color } : undefined}>
+            <span className="h-2 w-2 rounded-full" style={{ background: on ? '#fff' : u.color }} />{u.full_name}</button>
+        })}
+        <select aria-label="סינון לפי מצב" className="field mr-auto !w-auto !py-1 text-xs" value={show} onChange={(e) => setShow(e.target.value as typeof show)}>
+          <option value="all">הכול</option><option value="open">פתוחים</option><option value="done">בוצעו</option>
+        </select>
+      </div>
+      {q.error != null && <ErrorNote error={q.error} />}
+
+      {(view === 'week' || view === 'day') && (
+        <div className="card min-h-0 flex-1 overflow-auto">
+          <div className="grid min-w-max" style={{ gridTemplateColumns: `44px repeat(${days.length}, minmax(${view === 'day' ? 240 : 112}px, 1fr))` }}>
+            <div className="sticky top-0 z-10 border-b border-line bg-white" />
+            {days.map((d) => (
+              <div key={d.toISOString()} className={`sticky top-0 z-10 border-b border-r border-line bg-white px-2 py-1.5 text-center text-xs ${sameDay(d, today) ? 'font-semibold text-brand' : 'text-slate-600'}`}>
+                {dayNames[d.getDay()]} <span className="num">{shortFmt.format(d)}</span>
+              </div>
+            ))}
+            <div className="relative" style={{ height: (H1 - H0) * HOUR }}>
+              {Array.from({ length: H1 - H0 - 1 }, (_, i) => <div key={i} style={{ top: (i + 1) * HOUR - 7 }} className="num absolute inset-x-0 pl-1 text-left text-[10px] leading-none text-slate-400">{String(H0 + i + 1).padStart(2, '0')}:00</div>)}
+            </div>
+            {days.map((d) => {
+              const list = events.filter((a) => a.start_at && sameDay(new Date(a.start_at), d))
+              return (
+                <div key={d.toISOString()} className={`relative border-r border-line ${sameDay(d, today) ? 'bg-brand-soft/40' : ''}`} style={{ height: (H1 - H0) * HOUR }}
+                  onClick={(e) => {
+                    const r = e.currentTarget.getBoundingClientRect(); const mins = Math.floor(((e.clientY - r.top) / HOUR) * 2) * 30
+                    openActivity({ kind: 'meeting', start: new Date(d.getFullYear(), d.getMonth(), d.getDate(), H0, mins) })
+                  }}>
+                  {Array.from({ length: H1 - H0 }, (_, i) => <div key={i} className="border-b border-line/70" style={{ height: HOUR }} />)}
+                  {list.map((a, i) => {
+                    const s = new Date(a.start_at!); const e = a.end_at ? new Date(a.end_at) : new Date(s.getTime() + 30 * 6e4)
+                    const top = Math.max(0, (s.getHours() + s.getMinutes() / 60 - H0) * HOUR)
+                    const height = Math.max(22, ((e.getTime() - s.getTime()) / 36e5) * HOUR - 2)
+                    // אירועים חופפים מוצגים זה לצד זה
+                    const overlap = list.filter((b) => b.start_at! < (a.end_at ?? a.start_at!) && (b.end_at ?? b.start_at!) > a.start_at!)
+                    const idx = overlap.indexOf(a); const w = 100 / overlap.length
+                    return (
+                      <button key={a.id} onClick={(ev) => { ev.stopPropagation(); openActivity({ activity: a }) }}
+                        className={`absolute overflow-hidden rounded-md px-1.5 py-0.5 text-right text-[11px] leading-tight text-white shadow-sm ${a.status === 'done' ? 'opacity-45' : ''}`}
+                        style={{ top, height, right: `calc(${idx * w}% + 2px)`, width: `calc(${w}% - 4px)`, background: color(a), zIndex: i + 1 }}>
+                        <div className="num text-right opacity-90">{fmtTime(a.start_at)}</div>
+                        <div className="truncate font-medium">{a.subject || kindLabel[a.kind]}</div>
+                        {height > 44 && <div className="truncate opacity-90">{a.contact_name}</div>}
+                      </button>
+                    )
+                  })}
+                </div>
+              )
+            })}
+          </div>
+        </div>
+      )}
+
+      {view === 'month' && (
+        <div className="card grid min-h-0 flex-1 grid-cols-7 overflow-auto">
+          {dayNames.map((n) => <div key={n} className="border-b border-line bg-slate-50 px-2 py-1.5 text-center text-xs text-slate-500">{n}</div>)}
+          {Array.from({ length: 42 }, (_, i) => addDays(from, i)).map((d) => {
+            const list = events.filter((a) => a.start_at && sameDay(new Date(a.start_at), d))
+            return (
+              <div key={d.toISOString()} onClick={() => { setCursor(d); setView('day') }}
+                className={`min-h-24 cursor-pointer space-y-0.5 border-b border-r border-line p-1 ${d.getMonth() !== cursor.getMonth() ? 'bg-slate-50/70 text-slate-400' : ''}`}>
+                <div className={`num text-right text-xs ${sameDay(d, today) ? 'font-bold text-brand' : ''}`}>{d.getDate()}</div>
+                {list.slice(0, 3).map((a) => chip(a))}
+                {list.length > 3 && <div className="text-[11px] text-slate-500">+{list.length - 3} נוספים</div>}
+              </div>
+            )
+          })}
+        </div>
+      )}
+
+      {view === 'agenda' && (
+        <div className="card min-h-0 flex-1 divide-y divide-line overflow-auto">
+          {Array.from({ length: 14 }, (_, i) => addDays(cursor, i)).map((d) => {
+            const list = events.filter((a) => a.start_at && sameDay(new Date(a.start_at), d))
+            if (!list.length) return null
+            return (
+              <div key={d.toISOString()} className="flex gap-4 px-4 py-3">
+                <div className={`w-24 shrink-0 text-sm ${sameDay(d, today) ? 'font-semibold text-brand' : 'text-slate-600'}`}>{dayNames[d.getDay()]}<div className="num text-right text-xs">{shortFmt.format(d)}</div></div>
+                <div className="min-w-0 flex-1 space-y-1">{list.map((a) => chip(a))}</div>
+              </div>
+            )
+          })}
+          {events.length === 0 && !q.isLoading && <p className="px-4 py-10 text-center text-sm text-slate-500">אין אירועים בשבועיים הקרובים</p>}
+        </div>
+      )}
+    </div>
+  )
+}

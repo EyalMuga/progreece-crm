@@ -1,0 +1,221 @@
+import { createClient, type SupabaseClient } from '@supabase/supabase-js'
+import type {
+  Api, Account, Activity, AuditEntry, Contact, ContactPerson, Invite, Lead, LeadQuery, LeadRow, Lookups, Session, User,
+} from './types'
+
+function check<T>(res: { data: T | null; error: { message: string } | null }): T {
+  if (res.error) throw new Error(res.error.message)
+  return res.data as T
+}
+const esc = (s: string) => s.replace(/[%,()]/g, ' ').trim()
+
+export function createSupabaseApi(url: string, anonKey: string): Api {
+  const sb: SupabaseClient = createClient(url, anonKey)
+
+  // מסנני טבלת הלידים — משותפים לרשימה ולסטטיסטיקה
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const leadFilters = (qb: any, q: LeadQuery, withStatus = true) => {
+    if (q.from) qb = qb.gte('created_at', q.from)
+    if (q.to) qb = qb.lte('created_at', q.to)
+    if (q.repIds?.length) qb = qb.in('rep_id', q.repIds)
+    if (withStatus && q.status) qb = qb.eq('status', q.status)
+    if (q.mediaId) qb = qb.eq('media_id', q.mediaId)
+    if (q.search?.trim()) {
+      const s = esc(q.search)
+      const digits = s.replace(/\D/g, '').replace(/^0+/, '')
+      const parts = [`contact_name.ilike.%${s}%`, `contact_email.ilike.%${s}%`, `content.ilike.%${s}%`, `city.ilike.%${s}%`, `media_name.ilike.%${s}%`, `campaign.ilike.%${s}%`]
+      if (digits.length >= 3) parts.push(`contact_phone_e164.ilike.%${digits}%`)
+      qb = qb.or(parts.join(','))
+    }
+    return qb
+  }
+
+  const api: Api = {
+    mode: 'supabase',
+
+    async getSession(): Promise<Session> {
+      const { data } = await sb.auth.getSession()
+      const authUser = data.session?.user
+      if (!authUser) return { state: 'signed_out' }
+      const load = async () => check(await sb.from('users').select('*').eq('id', authUser.id).maybeSingle()) as User | null
+      let user = await load()
+      // משתמש חדש שהוזמן לחשבון קיים מצורף אוטומטית
+      if (!user && check(await sb.rpc('accept_invite'))) user = await load()
+      if (!user) return { state: 'needs_account', email: authUser.email ?? '' }
+      const account = check(await sb.from('accounts').select('*').eq('id', user.account_id).single()) as Account
+      return { state: 'ready', user, account }
+    },
+    onAuthChange(cb) {
+      const { data } = sb.auth.onAuthStateChange((event) => {
+        if (event === 'SIGNED_IN' || event === 'SIGNED_OUT' || event === 'USER_UPDATED') cb()
+      })
+      return () => data.subscription.unsubscribe()
+    },
+    async signIn(email, password) {
+      const { error } = await sb.auth.signInWithPassword({ email, password })
+      if (error) throw new Error(error.message)
+    },
+    async signUp(email, password) {
+      const { error } = await sb.auth.signUp({ email, password })
+      if (error) throw new Error(error.message)
+    },
+    async signOut() { await sb.auth.signOut() },
+    async bootstrap(company, fullName) {
+      check(await sb.rpc('bootstrap_account', { p_company: company, p_full_name: fullName }))
+    },
+
+    async lookups(): Promise<Lookups> {
+      const live = <T,>(t: string, order: string) =>
+        sb.from(t).select('*').is('deleted_at', null).order(order).then((r) => check(r) as T[])
+      const [users, statuses, stages, media, projects, templates, customFields] = await Promise.all([
+        live<User>('users', 'full_name'),
+        live<Lookups['statuses'][number]>('contact_statuses', 'sort_order'),
+        live<Lookups['stages'][number]>('pipeline_stages', 'sort_order'),
+        live<Lookups['media'][number]>('media_sources', 'name'),
+        live<Lookups['projects'][number]>('projects', 'name'),
+        live<Lookups['templates'][number]>('sms_templates', 'sort_order'),
+        live<Lookups['customFields'][number]>('custom_field_defs', 'sort_order'),
+      ])
+      return { users, statuses, stages, media, projects, templates, customFields }
+    },
+
+    async listLeads(q) {
+      const from = q.page * q.pageSize
+      let qb = sb.from('leads_view').select('*', { count: 'exact' })
+      qb = leadFilters(qb, q)
+      const sort = q.sort ?? { col: 'created_at', dir: 'desc' as const }
+      const res = await qb.order(sort.col, { ascending: sort.dir === 'asc' }).range(from, from + q.pageSize - 1)
+      if (res.error) throw new Error(res.error.message)
+      return { rows: (res.data ?? []) as LeadRow[], total: res.count ?? 0 }
+    },
+    async leadStats(q) {
+      const count = async (status?: string) => {
+        let qb = sb.from('leads_view').select('id', { count: 'exact', head: true })
+        qb = leadFilters(qb, q, false)
+        if (status) qb = qb.eq('status', status)
+        const r = await qb
+        if (r.error) throw new Error(r.error.message)
+        return r.count ?? 0
+      }
+      let mq = sb.from('activities').select('id', { count: 'exact', head: true }).eq('kind', 'meeting').is('deleted_at', null)
+      if (q.from) mq = mq.gte('start_at', q.from)
+      if (q.to) mq = mq.lte('start_at', q.to)
+      if (q.repIds?.length) mq = mq.in('owner_id', q.repIds)
+      let rq = sb.from('leads_view').select('response_seconds').not('response_seconds', 'is', null).limit(1000)
+      rq = leadFilters(rq, q, false)
+      const [total, unhandled, meetings, resp] = await Promise.all([count(), count('new'), mq, rq])
+      const secs = ((resp.data ?? []) as { response_seconds: number }[]).map((r) => r.response_seconds)
+      return {
+        total, unhandled, handled: total - unhandled, meetings: meetings.count ?? 0,
+        avgResponseMin: secs.length ? Math.round(secs.reduce((a, b) => a + b, 0) / secs.length / 60) : null,
+      }
+    },
+    async updateLeads(ids, patch) {
+      const p: Record<string, unknown> = { ...patch }
+      if (patch.status === 'handled') p.handled_at = new Date().toISOString()
+      check(await sb.from('leads').update(p).in('id', ids).select('id'))
+    },
+    async ingestLead(input) {
+      const s = await api.getSession()
+      if (s.state !== 'ready') throw new Error('not signed in')
+      return check(await sb.rpc('ingest_lead', { p_account: s.account.id, payload: input }))
+    },
+
+    async listContacts(q) {
+      const from = q.page * q.pageSize
+      let qb = sb.from('contacts').select('*', { count: 'exact' }).is('deleted_at', null)
+      if (q.statusId) qb = qb.eq('status_id', q.statusId)
+      if (q.ownerId) qb = qb.eq('owner_id', q.ownerId)
+      if (q.onlyNew) qb = qb.gte('created_at', new Date(Date.now() - 7 * 864e5).toISOString())
+      if (q.needsCare) qb = qb.eq('not_relevant', false).or(`last_activity_at.is.null,last_activity_at.lt.${new Date(Date.now() - 14 * 864e5).toISOString()}`)
+      if (q.search?.trim()) {
+        const s = esc(q.search)
+        const digits = s.replace(/\D/g, '').replace(/^0+/, '')
+        const parts = [`full_name.ilike.%${s}%`, `email.ilike.%${s}%`, `company.ilike.%${s}%`]
+        if (digits.length >= 3) parts.push(`phone_e164.ilike.%${digits}%`)
+        qb = qb.or(parts.join(','))
+      }
+      const res = await qb.order('created_at', { ascending: false }).range(from, from + q.pageSize - 1)
+      if (res.error) throw new Error(res.error.message)
+      return { rows: (res.data ?? []) as Contact[], total: res.count ?? 0 }
+    },
+    async searchContacts(q) {
+      if (q.trim().length < 2) return []
+      return check(await sb.rpc('search_contacts', { q, lim: 8 })) as Contact[]
+    },
+    async getContact(id) { return check(await sb.from('contacts').select('*').eq('id', id).single()) as Contact },
+    async findDuplicates(phone, email) {
+      if (!phone.trim() && !email.trim()) return []
+      return check(await sb.rpc('find_duplicate_contact', { p_phone: phone, p_email: email })) as Contact[]
+    },
+    async createContact(input) { return check(await sb.from('contacts').insert(input).select().single()) as Contact },
+    async updateContact(id, patch) { return check(await sb.from('contacts').update(patch).eq('id', id).select().single()) as Contact },
+    async contactLeads(id) {
+      return check(await sb.from('leads').select('*').eq('contact_id', id).is('deleted_at', null).order('created_at', { ascending: false })) as Lead[]
+    },
+    async contactPersons(id) {
+      return check(await sb.from('contact_persons').select('*').eq('contact_id', id).is('deleted_at', null).order('created_at')) as ContactPerson[]
+    },
+    async saveContactPerson(p) {
+      if (p.id) check(await sb.from('contact_persons').update(p).eq('id', p.id).select('id'))
+      else check(await sb.from('contact_persons').insert(p).select('id'))
+    },
+    async deleteContactPerson(id) {
+      check(await sb.from('contact_persons').update({ deleted_at: new Date().toISOString() }).eq('id', id).select('id'))
+    },
+    async contactLog(id) {
+      return check(await sb.from('audit_log').select('*').eq('contact_id', id).order('created_at', { ascending: false }).limit(200)) as AuditEntry[]
+    },
+
+    async listActivities(q) {
+      let qb = sb.from('activities').select('*, contacts(full_name)').is('deleted_at', null)
+      if (q.contactId) qb = qb.eq('contact_id', q.contactId)
+      if (q.ownerIds?.length) qb = qb.in('owner_id', q.ownerIds)
+      if (q.kinds?.length) qb = qb.in('kind', q.kinds)
+      if (q.status && q.status !== 'all') qb = qb.eq('status', q.status)
+      if (q.overdueBefore) qb = qb.lt('start_at', q.overdueBefore)
+      else {
+        if (q.from) qb = qb.gte('start_at', q.from)
+        if (q.to) qb = qb.lte('start_at', q.to)
+      }
+      const order = q.contactId ? 'created_at' : 'start_at'
+      const rows = check(await qb.order(order, { ascending: !q.contactId }).limit(500)) as (Activity & { contacts?: { full_name: string } | null })[]
+      return rows.map(({ contacts, ...a }) => ({ ...a, contact_name: contacts?.full_name ?? null }))
+    },
+    async createActivity(input) { return check(await sb.from('activities').insert(input).select().single()) as Activity },
+    async updateActivity(id, patch) { check(await sb.from('activities').update(patch).eq('id', id).select('id')) },
+
+    async saveSetting(table, row) {
+      const { id, ...rest } = row
+      if (id) check(await sb.from(table).update(rest).eq('id', id).select('id'))
+      else check(await sb.from(table).insert(rest).select('id'))
+    },
+    async deleteSetting(table, id) {
+      check(await sb.from(table).update({ deleted_at: new Date().toISOString() }).eq('id', id).select('id'))
+    },
+    async updateUser(id, patch) { check(await sb.from('users').update(patch).eq('id', id).select('id')) },
+    async updateAccount(patch) {
+      const s = await api.getSession()
+      if (s.state !== 'ready') return
+      check(await sb.from('accounts').update(patch).eq('id', s.account.id).select('id'))
+    },
+
+    async listInvites() {
+      return check(await sb.from('invites').select('*').is('deleted_at', null).is('accepted_at', null).order('created_at')) as Invite[]
+    },
+    async createInvite(i) { check(await sb.from('invites').insert({ ...i, email: i.email.trim().toLowerCase() }).select('id')) },
+    async deleteInvite(id) { check(await sb.from('invites').update({ deleted_at: new Date().toISOString() }).eq('id', id).select('id')) },
+
+    subscribe(cb) {
+      const ch = sb.channel('crm-live')
+      for (const table of ['leads', 'activities', 'contacts'] as const) {
+        ch.on('postgres_changes', { event: '*', schema: 'public', table }, (p) => {
+          if (p.eventType === 'INSERT' || p.eventType === 'UPDATE') cb(table, p.eventType)
+        })
+      }
+      ch.subscribe()
+      return () => { sb.removeChannel(ch) }
+    },
+  }
+  return api
+}

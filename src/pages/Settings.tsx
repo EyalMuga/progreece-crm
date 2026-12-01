@@ -1,0 +1,205 @@
+import { useState } from 'react'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { Pencil, Trash2 } from 'lucide-react'
+import { api } from '../lib/api'
+import { useApp } from '../lib/store'
+import type { Role, SettingsTable, User } from '../lib/types'
+import { roleLabel } from '../lib/util'
+import { Badge, Btn, ErrorNote, Field, Modal } from '../components/ui'
+
+type FieldDef = { key: string; label: string; type?: 'text' | 'color' | 'number' | 'select' | 'textarea' | 'list' | 'checkbox'; options?: [string, string][]; def?: unknown; required?: boolean }
+interface Section { id: string; title: string; hint: string; table?: SettingsTable; lookup?: 'statuses' | 'stages' | 'media' | 'templates' | 'customFields' | 'projects'; fields?: FieldDef[] }
+
+const name: FieldDef = { key: 'name', label: 'שם', required: true }
+const color: FieldDef = { key: 'color', label: 'צבע', type: 'color', def: '#2563eb' }
+const order: FieldDef = { key: 'sort_order', label: 'סדר', type: 'number', def: 100 }
+const active: FieldDef = { key: 'is_active', label: 'פעיל', type: 'checkbox', def: true }
+const sections: Section[] = [
+  { id: 'company', title: 'חברה', hint: 'פרטי החשבון.' },
+  { id: 'users', title: 'משתמשים', hint: 'נציגים, מנהלים והרשאות.' },
+  { id: 'statuses', title: 'סטטוסי מתעניין', hint: 'הסטטוסים שמופיעים בכרטיס המתעניין.', table: 'contact_statuses', lookup: 'statuses',
+    fields: [name, color, order, { key: 'is_default', label: 'ברירת מחדל למתעניין חדש', type: 'checkbox', def: false }, active] },
+  { id: 'stages', title: 'שלבי פייפליין', hint: 'התחנות שליד והזדמנות עוברים עד סגירה.', table: 'pipeline_stages', lookup: 'stages',
+    fields: [name, color, order, { key: 'kind', label: 'סוג', type: 'select', options: [['open', 'פתוח'], ['won', 'זכייה'], ['lost', 'הפסד']], def: 'open' }, active] },
+  { id: 'media', title: 'מקורות מדיה', hint: 'מאיפה מגיעים הלידים. מקור חדש שמגיע דרך ה-API נוסף לכאן לבד.', table: 'media_sources', lookup: 'media',
+    fields: [name, { key: 'channel', label: 'ערוץ' }, { key: 'monthly_cost', label: 'עלות חודשית', type: 'number', def: null }, active] },
+  { id: 'projects', title: 'פרויקטים', hint: 'הפרויקטים שלידים משויכים אליהם. מלאי הדירות ייבנה בשלב 3.', table: 'projects', lookup: 'projects',
+    fields: [name, { key: 'city', label: 'עיר' }, { key: 'status', label: 'סטטוס', type: 'select', options: [['active', 'פעיל'], ['sold_out', 'נמכר'], ['archived', 'בארכיון']], def: 'active' }] },
+  { id: 'templates', title: 'תבניות הודעה', hint: 'הודעות מוכנות. השליחה תופעל עם חיבור ספק SMS / וואטסאפ.', table: 'sms_templates', lookup: 'templates',
+    fields: [name, { key: 'body', label: 'תוכן ההודעה', type: 'textarea', required: true }, order, active] },
+  { id: 'fields', title: 'שדות מותאמים', hint: 'שדות נוספים למתעניין או לפגישה (מחליף את השדות הדינמיים של Bmby).', table: 'custom_field_defs', lookup: 'customFields',
+    fields: [{ key: 'label', label: 'תווית', required: true }, { key: 'key', label: 'מפתח (באנגלית, בלי רווחים)', required: true },
+      { key: 'entity', label: 'שייך ל', type: 'select', options: [['contact', 'מתעניין'], ['activity', 'משימה / פגישה'], ['lead', 'ליד']], def: 'contact' },
+      { key: 'field_type', label: 'סוג', type: 'select', options: [['text', 'טקסט'], ['number', 'מספר'], ['date', 'תאריך'], ['select', 'בחירה'], ['checkbox', 'צ׳קבוקס']], def: 'text' },
+      { key: 'options', label: 'אפשרויות (שורה לכל אפשרות)', type: 'list', def: [] }, order, active] },
+]
+
+export default function Settings() {
+  const { isManager } = useApp()
+  const [cur, setCur] = useState('statuses')
+  const s = sections.find((x) => x.id === cur)!
+  return (
+    <div className="mx-auto max-w-5xl p-4 sm:p-6">
+      <h1 className="mb-4 text-2xl font-semibold text-ink">הגדרות</h1>
+      <div className="grid gap-4 md:grid-cols-[200px_1fr]">
+        <nav className="flex gap-1 overflow-x-auto md:flex-col">
+          {sections.map((x) => (
+            <button key={x.id} onClick={() => setCur(x.id)} className={`whitespace-nowrap rounded-lg px-3 py-2 text-right text-sm ${cur === x.id ? 'bg-white font-medium text-brand shadow-sm ring-1 ring-line' : 'text-slate-600 hover:bg-white/60'}`}>{x.title}</button>
+          ))}
+        </nav>
+        <div>
+          <p className="mb-3 text-sm text-slate-600">{s.hint}{!isManager && ' לצפייה בלבד: עריכה פתוחה למנהלים.'}</p>
+          {s.id === 'company' ? <Company /> : s.id === 'users' ? <Users /> : <ListEditor key={s.id} s={s} />}
+        </div>
+      </div>
+    </div>
+  )
+}
+
+function ListEditor({ s }: { s: Section }) {
+  const { lookups, isManager, user } = useApp()
+  const qc = useQueryClient()
+  const rows = lookups[s.lookup!] as unknown as (Record<string, unknown> & { id: string })[]
+  const [edit, setEdit] = useState<Record<string, unknown> | null>(null)
+  const [confirm, setConfirm] = useState<string | null>(null)
+  const done = () => { setEdit(null); void qc.invalidateQueries({ queryKey: ['lookups'] }) }
+  const save = useMutation({
+    mutationFn: () => {
+      const row: Record<string, unknown> = { id: edit!.id }
+      for (const f of s.fields!) row[f.key] = f.type === 'number' ? (edit![f.key] === '' || edit![f.key] == null ? null : Number(edit![f.key])) : edit![f.key]
+      return api.saveSetting(s.table!, row)
+    }, onSuccess: done,
+  })
+  const del = useMutation({ mutationFn: (id: string) => api.deleteSetting(s.table!, id), onSuccess: done })
+  const blank = () => Object.fromEntries(s.fields!.map((f) => [f.key, f.def ?? '']))
+  const title = (r: Record<string, unknown>) => String(r.name ?? r.label ?? '')
+  const valid = edit && s.fields!.every((f) => !f.required || String(edit[f.key] ?? '').trim())
+
+  return (
+    <>
+      <div className="card divide-y divide-line">
+        {rows.map((r) => (
+          <div key={r.id} className={`flex items-center gap-3 px-4 py-2.5 text-sm ${r.is_active === false ? 'opacity-50' : ''}`}>
+            {typeof r.color === 'string' ? <Badge color={r.color}>{title(r)}</Badge> : <span className="font-medium text-ink">{title(r)}</span>}
+            <span className="min-w-0 flex-1 truncate text-xs text-slate-500">
+              {[r.is_default && 'ברירת מחדל', r.channel, r.city, r.body, r.kind === 'won' ? 'זכייה' : r.kind === 'lost' ? 'הפסד' : null, r.entity && `${r.entity} · ${r.field_type}`, r.is_active === false && 'לא פעיל'].filter(Boolean).join(' · ')}
+            </span>
+            {isManager && <>
+              <button aria-label="עריכה" onClick={() => setEdit({ ...r })} className="rounded p-1.5 text-slate-400 hover:bg-slate-100 hover:text-brand"><Pencil size={15} /></button>
+              {user.role === 'admin' && (confirm === r.id
+                ? <Btn size="sm" variant="danger" onClick={() => { setConfirm(null); del.mutate(r.id) }} onBlur={() => setConfirm(null)}>למחוק?</Btn>
+                : <button aria-label="מחיקה" onClick={() => setConfirm(r.id)} className="rounded p-1.5 text-slate-400 hover:bg-red-50 hover:text-red-600"><Trash2 size={15} /></button>)}
+            </>}
+          </div>
+        ))}
+        {rows.length === 0 && <p className="px-4 py-8 text-center text-sm text-slate-500">אין פריטים עדיין</p>}
+      </div>
+      {del.error != null && <div className="mt-2"><ErrorNote error={del.error} /></div>}
+      {isManager && <Btn className="mt-3" variant="primary" onClick={() => setEdit(blank())}>הוספה</Btn>}
+      {edit && (
+        <Modal title={edit.id ? `עריכת ${s.title}` : `הוספה ל${s.title}`} onClose={() => setEdit(null)}
+          footer={<><Btn onClick={() => setEdit(null)}>ביטול</Btn><Btn variant="primary" disabled={!valid || save.isPending} onClick={() => save.mutate()}>שמירה</Btn></>}>
+          <div className="space-y-3">
+            {s.fields!.map((f) => {
+              const v = edit[f.key]; const set = (x: unknown) => setEdit({ ...edit, [f.key]: x })
+              if (f.type === 'checkbox') return <label key={f.key} className="flex items-center gap-2 text-sm"><input type="checkbox" checked={!!v} onChange={(e) => set(e.target.checked)} />{f.label}</label>
+              return (
+                <Field key={f.key} label={f.label}>
+                  {f.type === 'select' ? <select className="field" value={String(v ?? '')} onChange={(e) => set(e.target.value)}>{f.options!.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select>
+                    : f.type === 'textarea' ? <textarea className="field min-h-24" value={String(v ?? '')} onChange={(e) => set(e.target.value)} />
+                    : f.type === 'list' ? <textarea className="field min-h-20" value={(Array.isArray(v) ? v : []).join('\n')} onChange={(e) => set(e.target.value.split('\n').map((x) => x.trim()).filter(Boolean))} />
+                    : f.type === 'color' ? <input type="color" className="h-9 w-16 rounded border border-line" value={String(v || '#2563eb')} onChange={(e) => set(e.target.value)} />
+                    : <input className="field" type={f.type === 'number' ? 'number' : 'text'} dir={f.key === 'key' ? 'ltr' : undefined} value={String(v ?? '')} onChange={(e) => set(e.target.value)} />}
+                </Field>
+              )
+            })}
+            {save.error != null && <ErrorNote error={save.error} />}
+          </div>
+        </Modal>
+      )}
+    </>
+  )
+}
+
+function Users() {
+  const { lookups, user } = useApp()
+  const qc = useQueryClient()
+  const [edit, setEdit] = useState<User | null>(null)
+  const isAdmin = user.role === 'admin'
+  const save = useMutation({
+    mutationFn: () => api.updateUser(edit!.id, { full_name: edit!.full_name, phone: edit!.phone ?? null, team: edit!.team ?? null, color: edit!.color, ...(isAdmin ? { role: edit!.role, is_active: edit!.is_active } : {}) }),
+    onSuccess: () => { setEdit(null); void qc.invalidateQueries({ queryKey: ['lookups'] }); void qc.invalidateQueries({ queryKey: ['session'] }) },
+  })
+  return (
+    <>
+      <div className="card divide-y divide-line">
+        {lookups.users.map((u) => (
+          <div key={u.id} className={`flex items-center gap-3 px-4 py-2.5 text-sm ${u.is_active ? '' : 'opacity-50'}`}>
+            <span className="flex h-7 w-7 items-center justify-center rounded-full text-xs font-semibold text-white" style={{ background: u.color }}>{u.full_name.slice(0, 1)}</span>
+            <div className="min-w-0 flex-1"><div className="font-medium text-ink">{u.full_name}</div><div className="truncate text-xs text-slate-500" dir="ltr">{u.email}</div></div>
+            <span className="text-xs text-slate-600">{roleLabel[u.role]}{u.is_active ? '' : ' · לא פעיל'}</span>
+            {(isAdmin || u.id === user.id) && <button aria-label="עריכה" onClick={() => setEdit({ ...u })} className="rounded p-1.5 text-slate-400 hover:bg-slate-100 hover:text-brand"><Pencil size={15} /></button>}
+          </div>
+        ))}
+      </div>
+      {isAdmin && <Invites />}
+      {edit && (
+        <Modal title="עריכת משתמש" onClose={() => setEdit(null)} footer={<><Btn onClick={() => setEdit(null)}>ביטול</Btn><Btn variant="primary" disabled={save.isPending || !edit.full_name.trim()} onClick={() => save.mutate()}>שמירה</Btn></>}>
+          <div className="grid grid-cols-2 gap-3">
+            <Field label="שם מלא" className="col-span-2"><input className="field" value={edit.full_name} onChange={(e) => setEdit({ ...edit, full_name: e.target.value })} /></Field>
+            <Field label="טלפון"><input className="field" dir="ltr" value={edit.phone ?? ''} onChange={(e) => setEdit({ ...edit, phone: e.target.value })} /></Field>
+            <Field label="צוות"><input className="field" value={edit.team ?? ''} onChange={(e) => setEdit({ ...edit, team: e.target.value })} /></Field>
+            <Field label="תפקיד"><select className="field" disabled={!isAdmin} value={edit.role} onChange={(e) => setEdit({ ...edit, role: e.target.value as Role })}>{(Object.keys(roleLabel) as Role[]).map((r) => <option key={r} value={r}>{roleLabel[r]}</option>)}</select></Field>
+            <Field label="צבע ביומן"><input type="color" className="h-9 w-16 rounded border border-line" value={edit.color} onChange={(e) => setEdit({ ...edit, color: e.target.value })} /></Field>
+            {isAdmin && edit.id !== user.id && <label className="col-span-2 flex items-center gap-2 text-sm"><input type="checkbox" checked={edit.is_active} onChange={(e) => setEdit({ ...edit, is_active: e.target.checked })} />משתמש פעיל</label>}
+            {save.error != null && <div className="col-span-2"><ErrorNote error={save.error} /></div>}
+          </div>
+        </Modal>
+      )}
+    </>
+  )
+}
+
+function Invites() {
+  const qc = useQueryClient()
+  const q = useQuery({ queryKey: ['invites'], queryFn: () => api.listInvites() })
+  const [f, setF] = useState({ email: '', full_name: '', role: 'rep' as Role })
+  const refresh = () => qc.invalidateQueries({ queryKey: ['invites'] })
+  const add = useMutation({ mutationFn: () => api.createInvite(f), onSuccess: () => { setF({ email: '', full_name: '', role: 'rep' }); void refresh() } })
+  const del = useMutation({ mutationFn: (id: string) => api.deleteInvite(id), onSuccess: refresh })
+  return (
+    <div className="mt-5">
+      <h2 className="mb-1 text-sm font-semibold text-ink">הזמנת משתמש</h2>
+      <p className="mb-2 text-xs text-slate-500">המוזמן נרשם במסך הכניסה עם אותו מייל ומצורף לחשבון אוטומטית, אחרי אימות המייל.</p>
+      <div className="card grid grid-cols-2 gap-2 p-3 sm:grid-cols-[1fr_1fr_auto_auto]">
+        <input className="field" placeholder="שם מלא" value={f.full_name} onChange={(e) => setF({ ...f, full_name: e.target.value })} />
+        <input className="field" dir="ltr" type="email" placeholder="email" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} />
+        <select aria-label="תפקיד" className="field" value={f.role} onChange={(e) => setF({ ...f, role: e.target.value as Role })}>{(Object.keys(roleLabel) as Role[]).map((r) => <option key={r} value={r}>{roleLabel[r]}</option>)}</select>
+        <Btn variant="primary" disabled={add.isPending || !f.full_name.trim() || !f.email.includes('@')} onClick={() => add.mutate()}>הזמנה</Btn>
+        {add.error != null && <div className="col-span-full"><ErrorNote error={add.error} /></div>}
+      </div>
+      {(q.data ?? []).map((i) => (
+        <div key={i.id} className="mt-2 flex items-center gap-3 rounded-lg border border-dashed border-line bg-white px-4 py-2 text-sm">
+          <span className="font-medium text-ink">{i.full_name}</span><span className="flex-1 truncate text-xs text-slate-500" dir="ltr">{i.email}</span>
+          <span className="text-xs text-slate-500">{roleLabel[i.role]} · ממתין להרשמה</span>
+          <button aria-label="ביטול הזמנה" onClick={() => del.mutate(i.id)} className="rounded p-1.5 text-slate-400 hover:bg-red-50 hover:text-red-600"><Trash2 size={15} /></button>
+        </div>
+      ))}
+    </div>
+  )
+}
+
+function Company() {
+  const { account, user } = useApp()
+  const qc = useQueryClient()
+  const [n, setN] = useState(account.name)
+  const save = useMutation({ mutationFn: () => api.updateAccount({ name: n.trim() }), onSuccess: () => qc.invalidateQueries({ queryKey: ['session'] }) })
+  return (
+    <div className="card max-w-md space-y-3 p-4">
+      <Field label="שם החברה"><input className="field" disabled={user.role !== 'admin'} value={n} onChange={(e) => setN(e.target.value)} /></Field>
+      <Field label="אזור זמן"><input className="field" disabled dir="ltr" value={account.timezone} /></Field>
+      {save.error != null && <ErrorNote error={save.error} />}
+      {user.role === 'admin' && <Btn variant="primary" disabled={save.isPending || !n.trim() || n === account.name} onClick={() => save.mutate()}>שמירה</Btn>}
+    </div>
+  )
+}

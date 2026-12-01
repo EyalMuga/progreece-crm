@@ -1,0 +1,149 @@
+export type Role = 'admin' | 'manager' | 'rep' | 'callcenter'
+export type ActivityKind = 'task' | 'meeting' | 'note' | 'call' | 'email' | 'service' | 'lead' | 'sms' | 'whatsapp'
+export type ActivityStatus = 'open' | 'done' | 'cancelled'
+export type LeadStatus = 'new' | 'handled' | 'not_relevant'
+
+export interface Account { id: string; name: string; logo_url?: string | null; timezone: string; default_country_code: string }
+export interface User {
+  id: string; account_id: string; full_name: string; email: string; phone?: string | null
+  role: Role; team?: string | null; color: string; is_active: boolean
+}
+export interface ContactStatus { id: string; name: string; color: string; sort_order: number; is_default: boolean; is_active: boolean }
+export interface PipelineStage { id: string; name: string; color: string; sort_order: number; kind: 'open' | 'won' | 'lost'; is_active: boolean }
+export interface MediaSource { id: string; name: string; channel?: string | null; monthly_cost?: number | null; is_active: boolean }
+export interface Project { id: string; name: string; city?: string | null; status: string }
+export interface SmsTemplate { id: string; name: string; body: string; sort_order: number; is_active: boolean }
+export interface CustomFieldDef {
+  id: string; entity: 'contact' | 'lead' | 'activity' | 'opportunity' | 'unit'; key: string; label: string
+  field_type: 'text' | 'number' | 'date' | 'select' | 'multiselect' | 'checkbox'; options: string[]
+  is_required: boolean; sort_order: number; is_active: boolean
+}
+
+export interface Contact {
+  id: string; first_name: string | null; last_name: string | null; full_name: string; company?: string | null
+  phone: string | null; phone_e164?: string | null; phone2?: string | null; email: string | null
+  address?: string | null; country?: string | null; region?: string | null; city?: string | null
+  neighborhood?: string | null; zip?: string | null
+  party_type?: 'buyer' | 'seller' | null
+  status_id: string | null; owner_id: string | null; is_public: boolean
+  registered_at: string; not_relevant: boolean
+  notes?: string | null; objections?: string | null; property_need?: string | null; influencer?: string | null
+  consent_whatsapp: boolean; consent_sms: boolean; consent_email: boolean
+  custom: Record<string, unknown>
+  last_activity_at?: string | null; updated_by?: string | null
+  created_at: string; updated_at: string
+}
+export type ContactInput = Partial<Omit<Contact, 'id' | 'full_name' | 'created_at' | 'updated_at'>>
+
+export interface ContactPerson { id: string; contact_id: string; name: string; phone?: string | null; email?: string | null; relation?: string | null }
+
+export interface Lead {
+  id: string; contact_id: string; project_id: string | null; media_id: string | null
+  campaign?: string | null; ad_group?: string | null; ad?: string | null
+  utm_source?: string | null; utm_medium?: string | null; utm_campaign?: string | null
+  utm_content?: string | null; utm_term?: string | null
+  gclid?: string | null; fbclid?: string | null; campaign_id?: string | null; adgroup_id?: string | null; ad_id?: string | null
+  device?: string | null; city?: string | null; content?: string | null
+  status: LeadStatus; stage_id: string | null; rep_id: string | null
+  handled_at: string | null; response_seconds: number | null; is_returning: boolean
+  created_at: string
+}
+export interface LeadRow extends Lead {
+  contact_name: string; contact_phone: string | null; contact_email: string | null
+  contact_status_id: string | null; contact_owner_id: string | null; contact_objections?: string | null
+}
+
+export interface Activity {
+  id: string; contact_id: string | null; lead_id?: string | null; kind: ActivityKind
+  subject: string | null; body: string | null
+  start_at: string | null; end_at: string | null; all_day: boolean; location?: string | null
+  owner_id: string | null; participants: string[]; reminder_minutes: number | null
+  auto_sms: boolean; is_private: boolean; status: ActivityStatus; priority: 'low' | 'normal' | 'high'
+  custom: Record<string, unknown>
+  completed_at?: string | null; created_by?: string | null; created_at: string
+  contact_name?: string | null
+}
+export type ActivityInput = Partial<Omit<Activity, 'id' | 'created_at' | 'contact_name'>> & { kind: ActivityKind }
+
+export interface AuditEntry {
+  id: number; entity: string; action: string; user_id: string | null
+  before: Record<string, unknown> | null; after: Record<string, unknown> | null; created_at: string
+}
+
+export interface Invite { id: string; email: string; full_name: string; role: Role; accepted_at: string | null }
+
+export interface Lookups {
+  users: User[]; statuses: ContactStatus[]; stages: PipelineStage[]; media: MediaSource[]
+  projects: Project[]; templates: SmsTemplate[]; customFields: CustomFieldDef[]
+}
+
+export interface LeadQuery {
+  page: number; pageSize: number
+  from?: string; to?: string; repIds?: string[]; status?: LeadStatus | ''; mediaId?: string; search?: string
+  sort?: { col: string; dir: 'asc' | 'desc' }
+}
+export interface ContactQuery {
+  page: number; pageSize: number
+  statusId?: string; ownerId?: string; search?: string; onlyNew?: boolean; needsCare?: boolean
+}
+export interface ActivityQuery {
+  from?: string; to?: string; ownerIds?: string[]; kinds?: ActivityKind[]; status?: ActivityStatus | 'all'
+  overdueBefore?: string
+}
+export interface Paged<T> { rows: T[]; total: number }
+export interface LeadStats { total: number; handled: number; unhandled: number; meetings: number; avgResponseMin: number | null }
+
+export type SettingsTable = 'contact_statuses' | 'pipeline_stages' | 'media_sources' | 'sms_templates' | 'custom_field_defs' | 'projects'
+
+export type Session =
+  | { state: 'signed_out' }
+  | { state: 'needs_account'; email: string }
+  | { state: 'ready'; user: User; account: Account }
+
+export interface NewLeadInput {
+  name: string; phone: string; email?: string; media?: string; project?: string; content?: string; city?: string; rep_id?: string
+}
+
+export interface Api {
+  mode: 'demo' | 'supabase'
+  getSession(): Promise<Session>
+  onAuthChange(cb: () => void): () => void
+  signIn(email: string, password: string): Promise<void>
+  signUp(email: string, password: string): Promise<void>
+  signOut(): Promise<void>
+  bootstrap(company: string, fullName: string): Promise<void>
+
+  lookups(): Promise<Lookups>
+
+  listLeads(q: LeadQuery): Promise<Paged<LeadRow>>
+  leadStats(q: LeadQuery): Promise<LeadStats>
+  updateLeads(ids: string[], patch: Partial<Pick<Lead, 'status' | 'rep_id' | 'stage_id'>>): Promise<void>
+  ingestLead(input: NewLeadInput): Promise<{ contact_id: string; lead_id: string; new_contact: boolean }>
+
+  listContacts(q: ContactQuery): Promise<Paged<Contact>>
+  searchContacts(q: string): Promise<Contact[]>
+  getContact(id: string): Promise<Contact>
+  findDuplicates(phone: string, email: string): Promise<Contact[]>
+  createContact(input: ContactInput): Promise<Contact>
+  updateContact(id: string, patch: ContactInput): Promise<Contact>
+  contactLeads(id: string): Promise<Lead[]>
+  contactPersons(id: string): Promise<ContactPerson[]>
+  saveContactPerson(p: Partial<ContactPerson> & { contact_id: string; name: string }): Promise<void>
+  deleteContactPerson(id: string): Promise<void>
+  contactLog(id: string): Promise<AuditEntry[]>
+
+  listActivities(q: ActivityQuery & { contactId?: string }): Promise<Activity[]>
+  createActivity(input: ActivityInput): Promise<Activity>
+  updateActivity(id: string, patch: Partial<ActivityInput>): Promise<void>
+
+  saveSetting(table: SettingsTable, row: Record<string, unknown> & { id?: string }): Promise<void>
+  deleteSetting(table: SettingsTable, id: string): Promise<void>
+  updateUser(id: string, patch: Partial<Pick<User, 'full_name' | 'phone' | 'role' | 'team' | 'color' | 'is_active'>>): Promise<void>
+  updateAccount(patch: Partial<Pick<Account, 'name' | 'timezone'>>): Promise<void>
+  listInvites(): Promise<Invite[]>
+  createInvite(i: Pick<Invite, 'email' | 'full_name' | 'role'>): Promise<void>
+  deleteInvite(id: string): Promise<void>
+
+  /** עדכוני זמן אמת: נקרא כשיש שינוי בטבלה */
+  subscribe(cb: (table: 'leads' | 'activities' | 'contacts', event: 'INSERT' | 'UPDATE') => void): () => void
+}

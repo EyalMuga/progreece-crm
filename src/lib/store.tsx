@@ -1,0 +1,33 @@
+import { createContext, useContext, useEffect, type ReactNode } from 'react'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import { api } from './api'
+import type { Account, Activity, Lookups, Session, User } from './types'
+
+/* ── סשן ── */
+export function useSession() {
+  const qc = useQueryClient()
+  const q = useQuery<Session>({ queryKey: ['session'], queryFn: () => api.getSession(), staleTime: Infinity })
+  useEffect(() => api.onAuthChange(() => { qc.clear(); void qc.invalidateQueries({ queryKey: ['session'] }) }), [qc])
+  return q
+}
+
+/* ── הקשר האפליקציה אחרי התחברות ── */
+interface Ctx {
+  user: User; account: Account; lookups: Lookups
+  userName: (id?: string | null) => string
+  isManager: boolean
+  openContact: (id: string | null) => void
+  openActivity: (init: ActivityInit | null) => void
+  openNewContact: (v: boolean) => void
+}
+export interface ActivityInit { activity?: Activity; kind?: 'task' | 'meeting' | 'note'; contactId?: string | null; contactName?: string | null; start?: Date }
+const AppCtx = createContext<Ctx | null>(null)
+export const AppProvider = ({ value, children }: { value: Ctx; children: ReactNode }) => <AppCtx.Provider value={value}>{children}</AppCtx.Provider>
+export function useApp() {
+  const c = useContext(AppCtx)
+  if (!c) throw new Error('AppProvider missing')
+  return c
+}
+export function useLookups() {
+  return useQuery<Lookups>({ queryKey: ['lookups'], queryFn: () => api.lookups(), staleTime: 5 * 60_000 })
+}
