@@ -87,6 +87,7 @@ export default function Settings() {
         </nav>
         <div className="min-w-0">
           <p className="mb-3 text-sm text-slate-600">{s.hint}{!isManager && ' לצפייה בלבד: עריכה פתוחה למנהלים.'}</p>
+          {s.id === 'projects' && isManager && <NewProject />}
           {s.id === 'company' ? <Company /> : s.id === 'users' ? <Users /> : s.id === 'whatsapp' ? <WhatsAppConnect /> : s.id === 'import' ? (isManager ? <div className="card max-w-3xl p-4"><ImportContacts /></div> : null) : <ListEditor key={s.id} s={s} />}
           {s.id === 'interfaces' && <InterfaceLinks />}
           {s.id === 'projects' && <ProjectLinks />}
@@ -393,6 +394,81 @@ function Automations() {
       {row('lead_alert', 'התראה על ליד שלא טופל', 'ליד חדש שלא טופל תוך הזמן שנקבע מופיע בהתראות (הפעמון) אצל הנציג ואצל המנהלים. כרגע כבוי.', 'minutes', false, 15)}
       <p className="text-[11px] text-slate-400">משימת המשך לא נפתחת אם למתעניין כבר יש משימה או פגישה פתוחה בעתיד, ולא נקבעת לשישי או שבת.</p>
       {set.error != null && <ErrorNote error={set.error} />}
+    </div>
+  )
+}
+
+/** פתיחת פרויקט חדש בחברה בצעד אחד: צוות, חלוקת לידים, הפרדה, וקישור לידים משלו */
+function NewProject() {
+  const { lookups, account } = useApp()
+  const qc = useQueryClient()
+  const [open, setOpen] = useState(false)
+  const blank = { name: '', city: '', team: [] as string[], mode: 'rotation' as 'rotation' | 'fixed' | 'pool', rep: '', separate: true }
+  const [f, setF] = useState(blank)
+  const [done, setDone] = useState<{ name: string; url: string } | null>(null)
+  const [copied, setCopied] = useState('')
+  const reps = lookups.users.filter((u) => u.is_active)
+  const create = useMutation({
+    mutationFn: async () => {
+      const name = f.name.trim()
+      if (lookups.projects.some((p) => p.name.trim().toLowerCase() === name.toLowerCase())) throw new Error('כבר יש פרויקט בשם הזה.')
+      await api.saveSetting('projects', { name, city: f.city.trim() || null, status: 'active', lead_mode: f.mode, lead_rep_id: f.mode === 'fixed' ? f.rep || null : null, team_ids: f.team, separate_leads: f.separate })
+      const proj = (await api.lookups()).projects.find((p) => p.name === name)
+      if (!proj) throw new Error('הפרויקט נוצר, אבל לא הצלחתי ליצור לו קישור. אפשר ליצור אותו למטה, ב"קישור לידים לכל פרויקט".')
+      await api.saveSetting('interfaces', { name: `${name}: לידים`, kind: 'webhook', project_id: proj.id, is_active: true })
+      const itf = (await api.listRows<Interface>('interfaces')).find((x) => x.project_id === proj.id)
+      if (!itf) throw new Error('הפרויקט נוצר, אבל לא הצלחתי ליצור לו קישור. אפשר ליצור אותו למטה, ב"קישור לידים לכל פרויקט".')
+      const r = await api.createInterfaceKey(itf.id)
+      return { name, url: r.url }
+    },
+    onSuccess: (r) => { setDone(r); setF(blank); for (const k of ['lookups', 'rows']) void qc.invalidateQueries({ queryKey: [k] }) },
+    onError: () => { for (const k of ['lookups', 'rows']) void qc.invalidateQueries({ queryKey: [k] }) },
+  })
+  const copy = (t: string, id: string) => { void navigator.clipboard?.writeText(t).then(() => { setCopied(id); setTimeout(() => setCopied(''), 1500) }).catch(() => undefined) }
+  const valid = f.name.trim() && (f.mode !== 'fixed' || f.rep) && (f.mode !== 'rotation' || f.team.length > 0)
+
+  if (!open && !done) return <div className="mb-4"><Btn variant="primary" onClick={() => setOpen(true)}>פתיחת פרויקט חדש</Btn></div>
+  return (
+    <div className="card mb-4 max-w-2xl space-y-3 p-4">
+      <h2 className="text-sm font-bold text-ink">פרויקט חדש</h2>
+      {done ? (
+        <>
+          <p className="rounded-lg bg-[#eff8e2] px-3 py-2 text-xs text-[#5f9a17]">הפרויקט "{done.name}" נפתח. כל ליד שיגיע מהקישור הזה ייכנס רק אליו ויחולק לצוות שלו.</p>
+          <p className="text-xs font-medium text-[#1787b8]">הקישור מוצג פעם אחת. להעתיק ולשמור עכשיו.</p>
+          <div className="flex gap-2"><input readOnly dir="ltr" aria-label="קישור הלידים של הפרויקט" className="field text-xs" value={done.url} onFocus={(e) => e.target.select()} /><Btn size="sm" onClick={() => copy(done.url, 'url')}>{copied === 'url' ? 'הועתק' : 'העתקה'}</Btn></div>
+          <div className="flex flex-wrap gap-2">
+            <Btn size="sm" variant="primary" onClick={() => copy(digitalGuide(`${account.name}, פרויקט ${done.name}`, done.url), 'guide')}>{copied === 'guide' ? 'הועתק' : 'העתקת הוראות לאיש הדיגיטל'}</Btn>
+            <Btn size="sm" onClick={() => { setDone(null); setOpen(false) }}>סיום</Btn>
+          </div>
+        </>
+      ) : (
+        <>
+          <p className="text-xs text-slate-500">פרויקט הוא סביבת עבודה נפרדת בתוך החברה: קישור לידים משלו, צוות משלו וחלוקת לידים משלו. שאר הפרויקטים לא מושפעים.</p>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Field label="שם הפרויקט"><input className="field" placeholder="למשל: יוון" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /></Field>
+            <Field label="עיר / אזור (לא חובה)"><input className="field" value={f.city} onChange={(e) => setF({ ...f, city: e.target.value })} /></Field>
+          </div>
+          <fieldset>
+            <legend className="label">צוות הפרויקט: מי מקבל ורואה את הלידים שלו</legend>
+            <div className="flex flex-wrap gap-1.5">
+              {reps.map((u) => {
+                const on = f.team.includes(u.id)
+                return <button key={u.id} type="button" aria-pressed={on} onClick={() => setF({ ...f, team: on ? f.team.filter((x) => x !== u.id) : [...f.team, u.id] })} className={`rounded-full border px-2.5 py-1 text-xs ${on ? 'border-brand bg-brand text-white' : 'border-line bg-white text-slate-600 hover:border-brand'}`}>{u.full_name}</button>
+              })}
+            </div>
+            <p className="mt-1 text-xs text-slate-500">נציג יכול להיות בכמה פרויקטים. מנהלים רואים את כל הפרויקטים.</p>
+          </fieldset>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Field label="חלוקת הלידים"><select className="field" value={f.mode} onChange={(e) => setF({ ...f, mode: e.target.value as typeof f.mode })}><option value="rotation">סבב בין צוות הפרויקט</option><option value="fixed">איש מכירות קבוע</option><option value="pool">מאגר שהצוות מחלק בעצמו</option></select></Field>
+            {f.mode === 'fixed' && <Field label="איש המכירות"><select className="field" value={f.rep} onChange={(e) => setF({ ...f, rep: e.target.value })}><option value="">בחירה</option>{reps.map((u) => <option key={u.id} value={u.id}>{u.full_name}</option>)}</select></Field>}
+          </div>
+          <label className="flex items-start gap-2 text-sm text-slate-700"><input type="checkbox" className="mt-1" checked={f.separate} onChange={(e) => setF({ ...f, separate: e.target.checked })} />
+            <span><b className="font-medium text-ink">פרויקט נפרד</b><br /><span className="text-xs text-slate-500">הלידים של הפרויקט גלויים רק לצוות שלו ולמנהלים. נציגים אחרים לא רואים אותם.</span></span></label>
+          {f.mode === 'rotation' && f.team.length === 0 && <p className="text-xs text-alert">לסבב צריך לבחור לפחות נציג אחד בצוות.</p>}
+          {create.error != null && <ErrorNote error={create.error} />}
+          <div className="flex gap-2"><Btn variant="confirm" disabled={!valid || create.isPending} onClick={() => create.mutate()}>{create.isPending ? 'פותח…' : 'פתיחת הפרויקט'}</Btn><Btn onClick={() => { setOpen(false); create.reset() }}>ביטול</Btn></div>
+        </>
+      )}
     </div>
   )
 }

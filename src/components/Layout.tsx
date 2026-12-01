@@ -241,8 +241,9 @@ function AddMenu() {
 
 /** בחירת פרויקט בסרגל העליון: מפריד את הלידים, ההזדמנויות וסדר היום לפרויקט אחד */
 function ProjectSwitch() {
-  const { lookups, project, setProject } = useApp()
-  const list = lookups.projects.filter((p) => p.status !== 'archived' || p.id === project)
+  const { lookups, project, setProject, user, isManager } = useApp()
+  // פרויקט נפרד מוצג רק לצוות שלו ולמנהלים
+  const list = lookups.projects.filter((p) => (p.status !== 'archived' || p.id === project) && (isManager || !p.separate_leads || (p.team_ids ?? []).includes(user.id)))
   if (list.length === 0) return null
   const cur = list.find((p) => p.id === project)
   return (
