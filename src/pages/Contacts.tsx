@@ -22,7 +22,7 @@ export default function Contacts() {
   const rows = list.data?.rows ?? []
   const lq = { page, pageSize: 50, from: addDays(new Date(), -30).toISOString(), repIds: ownerId ? [ownerId] : undefined, search: deb }
   const fresh = useQuery({ queryKey: ['leads', 'newContacts', lq], queryFn: () => api.listLeads(lq), enabled: view === 'new', placeholderData: keepPreviousData })
-  const yn = (ok: boolean) => <span className={`inline-flex h-5 w-5 items-center justify-center rounded-full text-[11px] font-bold ${ok ? 'bg-[#e6f5ee] text-[#0c8551]' : 'bg-[#fdecec] text-alert'}`} aria-label={ok ? 'כן' : 'לא'}>{ok ? '✓' : '✕'}</span>
+  const yn = (ok: boolean) => <span className={`inline-flex h-5 w-5 items-center justify-center rounded-full text-[11px] font-bold ${ok ? 'bg-[#eff8e2] text-[#5f9a17]' : 'bg-[#fde6f0] text-alert'}`} aria-label={ok ? 'כן' : 'לא'}>{ok ? '✓' : '✕'}</span>
 
   return (
     <div className="space-y-4 p-4 sm:p-6">

@@ -12,6 +12,7 @@ create table accounts (
   timezone text not null default 'Asia/Jerusalem',
   business_hours jsonb not null default '{"days":[0,1,2,3,4],"from":"09:00","to":"18:00"}',
   default_country_code text not null default '972',
+  auto_assign boolean not null default true,   -- סבב נציגים לליד בלי איש מכירות
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
   deleted_at timestamptz
@@ -549,7 +550,7 @@ language plpgsql security definer set search_path = public as $$
 begin
   if new.contact_id is null then return new; end if;
   update contacts set last_activity_at = now() where id = new.contact_id;
-  if new.kind <> 'lead' then
+  if new.kind <> 'lead' and coalesce(new.custom->>'auto', '') <> 'true' then
     update leads set first_action_at = coalesce(first_action_at, now()),
                      handled_at = coalesce(handled_at, now()),
                      status = case when status = 'new' then 'handled' else status end
@@ -831,20 +832,20 @@ returns setof contacts language sql stable set search_path = public as $$
    order by c.created_at limit 5
 $$;
 
--- קליטת ליד: מאתר מתעניין קיים (טלפון/מייל) או יוצר חדש, ואז פותח ליד.
--- זו אותה לוגיקה שה-API החיצוני (POST /api/v1/leads) יקרא בהמשך דרך Edge Function.
+-- קליטת ליד: מאתר מתעניין קיים (טלפון/מייל) או יוצר חדש, פותח ליד, משייך איש מכירות ופותח לו משימה.
+-- שיוך איש מכירות: מהפנייה ← ברירת המחדל של הממשק ← איש המכירות של המתעניין ← סבב בין הנציגים הפעילים.
 create or replace function ingest_lead(p_account uuid, payload jsonb)
 returns jsonb language plpgsql security definer set search_path = public as $$
 declare
   cc text; v_phone text; v_email text; v_contact contacts; v_lead uuid; v_existing uuid;
-  v_media uuid; v_project uuid; v_rep uuid; v_new boolean := false; v_idem text;
+  v_media uuid; v_project uuid; v_rep uuid; v_new boolean := false; v_idem text; v_if interfaces; v_auto boolean; v_name text;
 begin
   if p_account is null then raise exception 'account required'; end if;
   -- קריאה מתוך האפליקציה: מותר רק לחשבון של המשתמש
   if auth.uid() is not null and p_account is distinct from current_account_id() then
     raise exception 'forbidden';
   end if;
-  select default_country_code into cc from accounts where id = p_account;
+  select default_country_code, auto_assign into cc, v_auto from accounts where id = p_account;
   v_phone := normalize_phone(payload->>'phone', coalesce(cc,'972'));
   v_email := nullif(lower(btrim(payload->>'email')), '');
   if v_phone is null and v_email is null then raise exception 'phone or email required'; end if;
@@ -858,6 +859,10 @@ begin
     end if;
   end if;
 
+  if nullif(payload->>'interface_id','') is not null then
+    select * into v_if from interfaces where id = (payload->>'interface_id')::uuid and account_id = p_account and deleted_at is null;
+  end if;
+
   select * into v_contact from contacts
    where account_id = p_account and deleted_at is null
      and ((v_phone is not null and phone_e164 = v_phone) or (v_email is not null and email = v_email))
@@ -868,49 +873,96 @@ begin
     return jsonb_build_object('contact_id', v_contact.id, 'blocked', true);
   end if;
 
-  if payload ? 'media' then
+  if nullif(payload->>'media','') is not null then
     select id into v_media from media_sources
      where account_id = p_account and lower(name) = lower(payload->>'media') and deleted_at is null limit 1;
-    if v_media is null and nullif(payload->>'media','') is not null then
+    if v_media is null then
       insert into media_sources(account_id, name) values (p_account, payload->>'media') returning id into v_media;
     end if;
   end if;
-  if payload ? 'project' then
+  v_media := coalesce(v_media, v_if.default_media_id);
+  if nullif(payload->>'project','') is not null then
     select id into v_project from projects
      where account_id = p_account and lower(name) = lower(payload->>'project') and deleted_at is null limit 1;
   end if;
-  v_rep := nullif(payload->>'rep_id','')::uuid;
+  v_project := coalesce(v_project, v_if.project_id);
 
+  v_rep := coalesce(nullif(payload->>'rep_id','')::uuid, v_if.default_rep_id, v_contact.owner_id);
+  if v_rep is null and coalesce(v_auto, true) then
+    -- סבב: הנציג הפעיל שקיבל ליד לפני הכי הרבה זמן
+    select u.id into v_rep from users u
+     where u.account_id = p_account and u.is_active and u.deleted_at is null and u.role = 'rep'
+     order by (select max(l.created_at) from leads l where l.rep_id = u.id) asc nulls first, u.created_at limit 1;
+  end if;
+
+  v_name := btrim(coalesce(payload->>'name', coalesce(payload->>'first_name','') || ' ' || coalesce(payload->>'last_name','')));
   if v_contact.id is null then
     v_new := true;
     insert into contacts(account_id, first_name, last_name, phone, email, city, owner_id, custom)
     values (p_account,
-            coalesce(nullif(payload->>'first_name',''), split_part(coalesce(payload->>'name',''), ' ', 1)),
-            coalesce(nullif(payload->>'last_name',''),
-                     nullif(btrim(substr(coalesce(payload->>'name',''), length(split_part(coalesce(payload->>'name',''), ' ', 1)) + 1)), '')),
+            coalesce(nullif(payload->>'first_name',''), split_part(v_name, ' ', 1)),
+            coalesce(nullif(payload->>'last_name',''), nullif(btrim(substr(v_name, length(split_part(v_name, ' ', 1)) + 1)), '')),
             payload->>'phone', v_email, payload->>'city', v_rep, coalesce(payload->'custom','{}'::jsonb))
     returning * into v_contact;
+  elsif v_contact.owner_id is null and v_rep is not null then
+    update contacts set owner_id = v_rep where id = v_contact.id;
   end if;
 
   insert into leads(account_id, contact_id, project_id, media_id, interface_id, campaign, ad_group, ad,
                     utm_source, utm_medium, utm_campaign, utm_content, utm_term, gclid, fbclid, fbc,
                     campaign_id, adgroup_id, ad_id, device, city, content, rep_id, is_returning, idempotency_key, custom, direction)
-  values (p_account, v_contact.id, v_project, v_media, nullif(payload->>'interface_id','')::uuid,
+  values (p_account, v_contact.id, v_project, v_media, v_if.id,
           payload->>'campaign', payload->>'ad_group', payload->>'ad',
           payload->>'utm_source', payload->>'utm_medium', payload->>'utm_campaign', payload->>'utm_content', payload->>'utm_term',
           payload->>'gclid', payload->>'fbclid', payload->>'fbc',
           payload->>'campaign_id', payload->>'adgroup_id', payload->>'ad_id',
           payload->>'device', payload->>'city', payload->>'content',
-          coalesce(v_rep, v_contact.owner_id), not v_new, v_idem, coalesce(payload->'lead_custom','{}'::jsonb),
+          v_rep, not v_new, v_idem, coalesce(payload->'lead_custom','{}'::jsonb),
           case when payload->>'direction' = 'outbound' then 'outbound' else 'inbound' end)
   returning id into v_lead;
 
-  insert into activities(account_id, contact_id, lead_id, kind, subject, body, status)
-  values (p_account, v_contact.id, v_lead, 'lead',
-          case when v_new then 'ליד חדש' else 'ליד חוזר' end, payload->>'content', 'done');
+  if v_if.id is not null then update interfaces set last_lead_at = now() where id = v_if.id; end if;
 
-  return jsonb_build_object('lead_id', v_lead, 'contact_id', v_contact.id, 'new_contact', v_new);
+  insert into activities(account_id, contact_id, lead_id, kind, subject, body, status, owner_id)
+  values (p_account, v_contact.id, v_lead, 'lead',
+          case when v_new then 'ליד חדש' else 'ליד חוזר' end, payload->>'content', 'done', v_rep);
+
+  -- משימת טיפול לאיש המכירות. מסומנת auto כדי שלא תיחשב כטיפול בליד.
+  if v_rep is not null then
+    insert into activities(account_id, contact_id, lead_id, kind, subject, body, status, owner_id, start_at, end_at, priority, custom)
+    values (p_account, v_contact.id, v_lead, 'task', 'ליד חדש: ליצור קשר', payload->>'content', 'open', v_rep,
+            now(), now() + interval '30 minutes', 'high', '{"auto": true}');
+  end if;
+
+  return jsonb_build_object('lead_id', v_lead, 'contact_id', v_contact.id, 'new_contact', v_new, 'rep_id', v_rep);
 end $$;
+
+-- מפתח קליטה לממשק: נוצר פעם אחת, נשמר רק כ-hash. הקישור לקליטה נושא את המפתח.
+create or replace function create_interface_key(p_interface uuid) returns text
+language plpgsql security definer set search_path = public, extensions as $$
+declare v_key text;
+begin
+  if not is_manager() then raise exception 'forbidden'; end if;
+  v_key := 'lk_' || replace(gen_random_uuid()::text, '-', '') || replace(gen_random_uuid()::text, '-', '');
+  update interfaces set key_hash = encode(sha256(v_key::bytea), 'hex'), key_prefix = left(v_key, 9)
+   where id = p_interface and account_id = current_account_id();
+  if not found then raise exception 'interface not found'; end if;
+  return v_key;
+end $$;
+
+-- קליטה חיצונית לפי מפתח ממשק (דפי נחיתה, Zapier / Make, פונקציית ה-webhook של פייסבוק)
+create or replace function ingest_lead_by_key(p_key text, payload jsonb) returns jsonb
+language plpgsql security definer set search_path = public, extensions as $$
+declare v_if interfaces;
+begin
+  select * into v_if from interfaces
+   where key_hash = encode(sha256(p_key::bytea), 'hex') and is_active and deleted_at is null;
+  if v_if.id is null then raise exception 'invalid key' using errcode = '28000'; end if;
+  return ingest_lead(v_if.account_id, payload || jsonb_build_object('interface_id', v_if.id));
+end $$;
+revoke execute on function create_interface_key(uuid) from public, anon;
+grant execute on function create_interface_key(uuid) to authenticated;
+grant execute on function ingest_lead_by_key(text, jsonb) to anon, authenticated, service_role;
 
 -- נתוני ברירת מחדל לחשבון חדש (הסטטוסים והמקורות של פרו גריס כפי שמופו מ-Bmby)
 create or replace function seed_account_defaults(p_account uuid) returns void

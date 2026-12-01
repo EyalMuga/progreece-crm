@@ -8,7 +8,7 @@ import { Badge, Btn, Empty, ErrorNote, Spinner } from '../components/ui'
 import { Avatar, eur, hue } from '../components/charts'
 
 const net = (o: Opportunity) => (o.price ?? 0) - (o.discount ?? 0)
-const statusLabel: Record<Opportunity['status'], [string, string]> = { open: ['פתוחה', '#2166e0'], won: ['מכירה', '#109c5f'], lost: ['הפסד', '#94a3b8'], cancelled: ['בוטלה', '#94a3b8'] }
+const statusLabel: Record<Opportunity['status'], [string, string]> = { open: ['פתוחה', '#29abe2'], won: ['מכירה', '#8cc63f'], lost: ['הפסד', '#94a3b8'], cancelled: ['בוטלה', '#94a3b8'] }
 
 export default function Pipeline() {
   const { lookups, userName, openOpportunity, openContact, isManager, user } = useApp()
@@ -65,7 +65,7 @@ export default function Pipeline() {
                         </div>
                         <div className="mt-2 truncate text-xs text-slate-500">{[o.project_name, o.unit_number && `דירה ${o.unit_number}`].filter(Boolean).join(' · ') || 'ללא יחידה'}</div>
                         <div className="mt-2 flex items-center justify-between"><span className="text-sm font-bold text-ink">{eur(net(o))}</span><span className="text-[11px] text-slate-400">{userName(o.owner_id)}</span></div>
-                        {stale(o) && <div className="mt-2 rounded bg-[#fdecec] px-1.5 py-0.5 text-[11px] text-alert">מוזנחת · עודכנה {timeAgo(o.updated_at)}</div>}
+                        {stale(o) && <div className="mt-2 rounded bg-[#fde6f0] px-1.5 py-0.5 text-[11px] text-alert">מוזנחת · עודכנה {timeAgo(o.updated_at)}</div>}
                       </article>
                     ))}
                   </div>

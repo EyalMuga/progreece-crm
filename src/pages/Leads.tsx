@@ -8,17 +8,17 @@ import { addDays, downloadCsv, endOfDay, fmtDateTime, fmtDuration, leadStatusLab
 import { Badge, Btn, Empty, ErrorNote, Pager, Spinner } from '../components/ui'
 import { Donut, Gauge } from '../components/charts'
 
-const statusColor: Record<LeadStatus, string> = { new: '#e0424a', handled: '#109c5f', not_relevant: '#94a3b8' }
+const statusColor: Record<LeadStatus, string> = { new: '#ed1e79', handled: '#8cc63f', not_relevant: '#94a3b8' }
 type App = ReturnType<typeof useApp>
 type Col = { key: string; label: string; sort?: string; on: boolean; render: (l: LeadRow, x: App) => ReactNode; text: (l: LeadRow, x: App) => string }
 const media = (l: LeadRow, x: App) => x.lookups.media.find((m) => m.id === l.media_id)?.name ?? ''
 const t = (f: (l: LeadRow, x: App) => string | null | undefined) => ({ render: (l: LeadRow, x: App) => f(l, x) ?? '', text: (l: LeadRow, x: App) => f(l, x) ?? '' })
 const cstatus = (l: LeadRow, x: App) => x.lookups.statuses.find((s) => s.id === l.contact_status_id)
-const yn = (ok: boolean) => <span className={`inline-flex h-5 w-5 items-center justify-center rounded-full text-[11px] font-bold ${ok ? 'bg-[#e6f5ee] text-[#0c8551]' : 'bg-[#fdecec] text-alert'}`} aria-label={ok ? 'כן' : 'לא'}>{ok ? '✓' : '✕'}</span>
+const yn = (ok: boolean) => <span className={`inline-flex h-5 w-5 items-center justify-center rounded-full text-[11px] font-bold ${ok ? 'bg-[#eff8e2] text-[#5f9a17]' : 'bg-[#fde6f0] text-alert'}`} aria-label={ok ? 'כן' : 'לא'}>{ok ? '✓' : '✕'}</span>
 // ברירת המחדל: העמודות והסדר של טבלת "מתעניינים חדשים" ב-Bmby. שאר העמודות ב"בחירת עמודות".
 const allCols: Col[] = [
   { key: 'owner', label: 'איש מכירות', on: true, ...t((l, x) => x.userName(l.contact_owner_id ?? l.rep_id)) },
-  { key: 'name', label: 'שם המתעניין', on: true, render: (l, x) => <button className="font-semibold text-[#0f172a] hover:text-brand hover:underline" onClick={() => x.openContact(l.contact_id)}>{l.contact_name || 'ללא שם'}{l.is_returning && <span className="mr-1.5 text-[11px] font-normal text-violet">חוזר</span>}</button>, text: (l) => l.contact_name },
+  { key: 'name', label: 'שם המתעניין', on: true, render: (l, x) => <button className="font-semibold text-[#33434f] hover:text-brand hover:underline" onClick={() => x.openContact(l.contact_id)}>{l.contact_name || 'ללא שם'}{l.is_returning && <span className="mr-1.5 text-[11px] font-normal text-violet">חוזר</span>}</button>, text: (l) => l.contact_name },
   { key: 'media', label: 'מקור הגעה', on: true, ...t(media) },
   { key: 'project', label: 'מוצר', on: true, ...t((l, x) => x.lookups.projects.find((p) => p.id === l.project_id)?.name) },
   { key: 'cstatus', label: 'סטטוס', on: true, ...t((l, x) => cstatus(l, x)?.name) },
@@ -226,7 +226,7 @@ export default function Leads() {
             </ul>
             <div className="hidden items-center gap-3 border-b border-line px-4 py-2 text-xs text-slate-500 sm:flex">
               <span>{list.data?.total.toLocaleString()} רשומות נמצאו, מראה את עמוד מספר {page + 1} מתוך {Math.max(1, Math.ceil((list.data?.total ?? 0) / 50))}</span>
-              <button onClick={exportCsv} title="ייצוא ל-Excel" aria-label="ייצוא ל-Excel" className="mr-auto rounded p-1 text-[#0c8551] hover:bg-slate-100"><FileSpreadsheet size={18} /></button>
+              <button onClick={exportCsv} title="ייצוא ל-Excel" aria-label="ייצוא ל-Excel" className="mr-auto rounded p-1 text-[#5f9a17] hover:bg-slate-100"><FileSpreadsheet size={18} /></button>
               <button onClick={() => window.print()} title="הדפסה" aria-label="הדפסה" className="rounded p-1 text-slate-500 hover:bg-slate-100"><Printer size={18} /></button>
             </div>
             <div id="print-area" className={`hidden max-h-[70vh] overflow-auto sm:block ${list.isPlaceholderData ? 'opacity-60' : ''}`}>
@@ -254,7 +254,7 @@ export default function Leads() {
                       <tr key={l.id} className={fresh.has(l.id) ? 'row-new' : ''}>
                         <td><input type="checkbox" aria-label={`בחירת ${l.contact_name}`} checked={sel.has(l.id)} onChange={() => toggle(l.id)} /></td>
                         <td className="!text-slate-400">{page * 50 + i + 1}</td>
-                        <td title={wa ? 'ליד וואטסאפ' : 'ליד'}>{wa ? <MessageCircle size={16} className="mx-auto text-[#25d366]" /> : <Crown size={16} className="mx-auto text-[#2166e0]" />}</td>
+                        <td title={wa ? 'ליד וואטסאפ' : 'ליד'}>{wa ? <MessageCircle size={16} className="mx-auto text-[#25d366]" /> : <Crown size={16} className="mx-auto text-[#29abe2]" />}</td>
                         {cols.map((c) => <td key={c.key}>{c.render(l, app)}</td>)}
                         <td>
                           <div className="flex items-center justify-center gap-0.5 text-slate-400">

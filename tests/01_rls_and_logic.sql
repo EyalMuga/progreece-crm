@@ -57,10 +57,26 @@ update contacts set is_blocked=true where first_name='יוסי';
 select 'blocked number not ingested', ingest_lead(current_account_id(), '{"name":"יוסי","phone":"0541112222"}') ->> 'blocked', (select count(*) from leads);
 update contacts set is_blocked=false where first_name='יוסי';
 
+-- ממשק + מפתח + קליטה חיצונית (אנונימית) + סבב נציגים + משימה אוטומטית
+insert into interfaces(name, kind) values ('Facebook Lead Ads','webhook');
+select set_config('test.key', create_interface_key((select id from interfaces where name='Facebook Lead Ads')), false) is not null as key_created;
+reset role; set role anon; select set_config('request.jwt.claim.sub','',false);
+select 'ingest by key (anon)', (ingest_lead_by_key(current_setting('test.key'), '{"name":"פייסבוק ליד","phone":"0509998877","media":"facebook","campaign":"c1"}') ->> 'rep_id') is not null as rep_assigned;
+do $$ begin
+  begin perform ingest_lead_by_key('lk_wrong', '{"phone":"0501"}'); raise exception 'FAIL: bad key accepted';
+  exception when invalid_authorization_specification then raise notice 'ok: wrong key rejected'; end;
+end $$;
+reset role; set role authenticated; select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-0000000000a1',false);
+select 'fb lead: interface, auto task, still unhandled', (select name from interfaces i where i.id=l.interface_id), l.status,
+  (select count(*) from activities a where a.lead_id=l.id and a.kind='task' and a.owner_id=l.rep_id) from leads l where campaign='c1';
+select 'rotation picks other rep next', count(distinct rep_id) from (
+  select (ingest_lead(current_account_id(), jsonb_build_object('name','r'||g,'phone','05011100'||g)) ->> 'rep_id') rep_id from generate_series(10,13) g) x;
+select 'key stored hashed only', key_hash <> current_setting('test.key'), key_prefix from interfaces where name='Facebook Lead Ads';
+
 -- נציג 1: רואה רק את שלו
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-0000000000a2',false);
-select 'rep1 sees contacts (1)', count(*) from contacts;
-select 'rep1 sees leads (2)', count(*) from leads;
+select 'rep1 sees only own or unassigned contacts', count(*), bool_and(owner_id = auth.uid() or owner_id is null or is_public) from contacts;
+select 'rep1 sees only own leads', count(*), bool_and(rep_id = auth.uid() or rep_id is null) from leads;
 select 'rep1 search cannot find other rep contact (0)', count(*) from search_contacts('יוסי');
 with u as (update contacts set notes='x' where first_name='יוסי' returning 1) select 'rep1 update other contact affects (0)', count(*) from u;
 with u as (update contact_statuses set name='hack' returning 1) select 'rep1 cannot edit settings (0)', count(*) from u;

@@ -133,14 +133,14 @@ function SalesBoard({ from, to, reps }: { from: string; to: string; reps: string
   const target = (uid: string | null) => (goals.data ?? []).filter((g) => g.metric === 'won' && months.has(g.month.slice(0, 7)) && (uid ? g.user_id === uid : !g.user_id)).reduce((t, g) => t + Number(g.target), 0)
   const teamTarget = target(null)
   const board: [string, number, string, string, string, string][] = [
-    ['מתעניינים', L.handled, 'טופלו בתקופה', `${L.leads - L.ret} מתעניינים חדשים (${pct(L.leads - L.ret, L.leads)})`, `${L.nr} לא רלוונטי (${pct(L.nr, L.leads)})`, '#2166e0'],
-    ['פגישות', ms.length, 'נקבעו בתקופה', `${again.length} פגישה 2+ (${pct(again.length, ms.length)})`, `${cancelledM} בוטלו (${pct(cancelledM, ms.length + cancelledM)})`, '#e39a12'],
-    ['הזדמנויות מכירה', opened.length, 'נפתחו בתקופה', `${opened.filter((o) => o.status === 'won').length} הפכו לעסקה (${pct(opened.filter((o) => o.status === 'won').length, opened.length)})`, `${lost.length} לא רלוונטי (${pct(lost.length, opened.length)})`, '#6d55e8'],
-    ['עסקאות', won.length, 'נחתמו', eur(wonVal) || '€0', `${lost.length} בוטלו`, '#109c5f'],
+    ['מתעניינים', L.handled, 'טופלו בתקופה', `${L.leads - L.ret} מתעניינים חדשים (${pct(L.leads - L.ret, L.leads)})`, `${L.nr} לא רלוונטי (${pct(L.nr, L.leads)})`, '#29abe2'],
+    ['פגישות', ms.length, 'נקבעו בתקופה', `${again.length} פגישה 2+ (${pct(again.length, ms.length)})`, `${cancelledM} בוטלו (${pct(cancelledM, ms.length + cancelledM)})`, '#f5a623'],
+    ['הזדמנויות מכירה', opened.length, 'נפתחו בתקופה', `${opened.filter((o) => o.status === 'won').length} הפכו לעסקה (${pct(opened.filter((o) => o.status === 'won').length, opened.length)})`, `${lost.length} לא רלוונטי (${pct(lost.length, opened.length)})`, '#a763c9'],
+    ['עסקאות', won.length, 'נחתמו', eur(wonVal) || '€0', `${lost.length} בוטלו`, '#8cc63f'],
   ]
   const users = lookups.users.filter((u) => u.is_active && (!reps.length || reps.includes(u.id)))
   const projects = lookups.projects.map((p) => ({ label: p.name, value: (top === 'won' ? won : opened).filter((o) => o.project_id === p.id).length })).sort((a, b) => b.value - a.value)
-  const stat = (label: string, value: string, sub?: string) => <div className="border-b border-line py-3 last:border-0"><div className="text-xs text-slate-600">{label}</div><div className="mt-0.5 text-2xl font-semibold leading-tight text-[#0f172a]">{value}</div>{sub && <div className="text-[11px] text-slate-500">{sub}</div>}</div>
+  const stat = (label: string, value: string, sub?: string) => <div className="border-b border-line py-3 last:border-0"><div className="text-xs text-slate-600">{label}</div><div className="mt-0.5 text-2xl font-semibold leading-tight text-[#33434f]">{value}</div>{sub && <div className="text-[11px] text-slate-500">{sub}</div>}</div>
   const cell = (n: number | string, sub?: string, tone = '') => <td className={`!text-center ${tone}`}>{n || ''}{sub && n ? <div className="text-[11px] text-slate-500">{sub}</div> : null}</td>
   const head2 = ['קיימים', 'חדשים', 'סה"כ בפרויקט', 'שתואמו', 'פגישה ראשונה', 'פגישה 2+', 'נפתחו', 'הפכו לעסקה', 'מוזנחות', 'לא רלוונטי', 'יעד', 'נחתמו', 'הפרש מיעד', 'בוטלו']
 
@@ -176,7 +176,7 @@ function SalesBoard({ from, to, reps }: { from: string; to: string; reps: string
       <section className="card p-5">
         <div className="mb-3 flex items-center justify-between"><h2 className="text-[15px] font-semibold text-ink">מוצרים מובילים</h2>
           <div className="seg"><button data-on={top === 'won'} onClick={() => setTop('won')}>עסקאות</button><button data-on={top === 'opps'} onClick={() => setTop('opps')}>הזדמנויות</button></div></div>
-        <HBars rows={projects} color="#6d55e8" />
+        <HBars rows={projects} color="#a763c9" />
       </section>
       <section className="card p-5">
         <h2 className="mb-3 text-[15px] font-semibold text-ink">סקירת מכירות</h2>
@@ -186,8 +186,8 @@ function SalesBoard({ from, to, reps }: { from: string; to: string; reps: string
           const sumIn = (x: number, y: number) => all.filter((o) => o.status === 'won' && o.closed_at && new Date(o.closed_at).getTime() >= x && new Date(o.closed_at).getTime() < y).reduce((t, o) => t + net(o), 0)
           const labels = Array.from({ length: 6 }, (_, i) => { const d = new Date(a + i * step); return `${d.getDate()}.${d.getMonth() + 1}` })
           return <Lines labels={labels} series={[
-            { name: 'התקופה הנמדדת (€ אלפים)', color: '#109c5f', values: labels.map((_, i) => Math.round(sumIn(a + i * step, a + (i + 1) * step + (i === 5 ? 1 : 0)) / 1000)) },
-            { name: 'התקופה הקודמת (€ אלפים)', color: '#2166e0', values: labels.map((_, i) => Math.round(sumIn(a - (b - a) + i * step, a - (b - a) + (i + 1) * step) / 1000)) },
+            { name: 'התקופה הנמדדת (€ אלפים)', color: '#8cc63f', values: labels.map((_, i) => Math.round(sumIn(a + i * step, a + (i + 1) * step + (i === 5 ? 1 : 0)) / 1000)) },
+            { name: 'התקופה הקודמת (€ אלפים)', color: '#29abe2', values: labels.map((_, i) => Math.round(sumIn(a - (b - a) + i * step, a - (b - a) + (i + 1) * step) / 1000)) },
           ]} />
         })()}
       </section>
@@ -196,7 +196,7 @@ function SalesBoard({ from, to, reps }: { from: string; to: string; reps: string
         <table className="tbl mt-3">
           <thead>
             <tr><th rowSpan={2}>שם הנציג</th>
-              {([['מתעניינים שטופלו', 3, '#2166e0'], ['פגישות', 3, '#e39a12'], ['הזדמנויות מכירה', 4, '#6d55e8'], ['עסקאות', 4, '#109c5f']] as [string, number, string][]).map(([t, n, c]) => <th key={t} colSpan={n} className="!text-center !text-slate-700" style={{ borderBottom: `3px solid ${c}` }}>{t}</th>)}</tr>
+              {([['מתעניינים שטופלו', 3, '#29abe2'], ['פגישות', 3, '#f5a623'], ['הזדמנויות מכירה', 4, '#a763c9'], ['עסקאות', 4, '#8cc63f']] as [string, number, string][]).map(([t, n, c]) => <th key={t} colSpan={n} className="!text-center !text-slate-700" style={{ borderBottom: `3px solid ${c}` }}>{t}</th>)}</tr>
             <tr>{head2.map((h) => <th key={h} className="!text-center">{h}</th>)}</tr>
           </thead>
           <tbody>

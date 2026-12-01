@@ -12,7 +12,7 @@ export function Donut({ parts, size = 132, label, sub }: { parts: { value: numbe
         off += len
         return el
       })}
-      <text x="60" y="60" textAnchor="middle" fontSize="24" fontWeight="700" fill="#0f172a">{label}</text>
+      <text x="60" y="60" textAnchor="middle" fontSize="24" fontWeight="700" fill="#33434f">{label}</text>
       {sub && <text x="60" y="77" textAnchor="middle" fontSize="10" fill="#64748b">{sub}</text>}
     </svg>
   )
@@ -23,7 +23,7 @@ export function Gauge({ value, max, size = 170 }: { value: number; max: number; 
   const pct = Math.min(1, max ? value / max : 0)
   const a = Math.PI * (1 - pct)
   const x = 80 + 62 * Math.cos(a), y = 84 - 62 * Math.sin(a)
-  const color = pct < 0.15 ? '#109c5f' : pct < 0.35 ? '#e39a12' : '#e0424a'
+  const color = pct < 0.15 ? '#8cc63f' : pct < 0.35 ? '#f5a623' : '#ed1e79'
   return (
     <svg width={size} height={size * 0.62} viewBox="0 0 160 100" role="img" aria-label={`${value} לידים לא טופלו מתוך ${max}`}>
       <path d="M18 84 A62 62 0 0 1 142 84" fill="none" stroke="#edf0f4" strokeWidth="12" strokeLinecap="round" />
@@ -34,7 +34,7 @@ export function Gauge({ value, max, size = 170 }: { value: number; max: number; 
   )
 }
 
-export function Bars({ data, height = 150, color = '#2166e0' }: { data: { label: string; value: number; title?: string }[]; height?: number; color?: string }) {
+export function Bars({ data, height = 150, color = '#29abe2' }: { data: { label: string; value: number; title?: string }[]; height?: number; color?: string }) {
   const max = Math.max(1, ...data.map((d) => d.value))
   const every = Math.ceil(data.length / 8)
   return (
@@ -49,7 +49,7 @@ export function Bars({ data, height = 150, color = '#2166e0' }: { data: { label:
   )
 }
 
-export function HBars({ rows, color = '#2166e0', fmt = (n: number) => n.toLocaleString() }: { rows: { label: string; value: number; hint?: string }[]; color?: string; fmt?: (n: number) => string }) {
+export function HBars({ rows, color = '#29abe2', fmt = (n: number) => n.toLocaleString() }: { rows: { label: string; value: number; hint?: string }[]; color?: string; fmt?: (n: number) => string }) {
   const max = Math.max(1, ...rows.map((r) => r.value))
   return (
     <ul className="space-y-2.5">
@@ -66,13 +66,13 @@ export function HBars({ rows, color = '#2166e0', fmt = (n: number) => n.toLocale
   )
 }
 
-export function Avatar({ name, color = '#2166e0', size = 36 }: { name: string; color?: string; size?: number }) {
+export function Avatar({ name, color = '#29abe2', size = 36 }: { name: string; color?: string; size?: number }) {
   const initials = name.trim().split(/\s+/).slice(0, 2).map((w) => w[0]).join('')
   return <span className="inline-flex shrink-0 items-center justify-center rounded-full font-semibold" style={{ width: size, height: size, fontSize: size * 0.38, background: color + '1f', color }}>{initials || '?'}</span>
 }
 /** צבע עקבי לפי שם */
 export function hue(name: string) {
-  const palette = ['#2166e0', '#0f766e', '#7c3aed', '#b45309', '#be185d', '#0369a1', '#4d7c0f']
+  const palette = ['#29abe2', '#0f766e', '#7c3aed', '#b45309', '#be185d', '#0369a1', '#4d7c0f']
   let h = 0
   for (const ch of name) h = (h * 31 + ch.charCodeAt(0)) >>> 0
   return palette[h % palette.length]

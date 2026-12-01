@@ -31,6 +31,15 @@ npm run test:db      # בדיקות בסיס נתונים (דורש Postgres מ�
 
 אם המערכת רק לפרו גריס: אחרי הקמת החשבון לכבות הרשמה חופשית ב-Supabase Auth, אחרת כל מי שנרשם יכול לפתוח חשבון חברה משלו (מבודד לגמרי, אבל מיותר). להשאיר אימות מייל פעיל: הזמנה ממומשת רק ממייל מאומת.
 
+## קישור לקליטת לידים (כולל פייסבוק)
+
+1. `supabase functions deploy leads --no-verify-jwt`
+2. לפייסבוק: `supabase secrets set FB_PAGE_ACCESS_TOKEN=... FB_APP_SECRET=...`
+3. באפליקציה: הגדרות ← מרכז ממשקים ← יצירת קישור. הכתובת: `{SUPABASE_URL}/functions/v1/leads?key=lk_...`
+4. פייסבוק: Webhooks ← Page ← `leadgen`, Callback URL = הקישור, Verify token = המפתח.
+
+הפונקציה (`supabase/functions/leads/index.ts`) עוד לא רצה מול פייסבוק אמיתי. הלוגיקה שמאחוריה (`ingest_lead_by_key`: מפתח, זיהוי כפילות, סבב נציגים, משימה אוטומטית) נבדקת ב-`tests/`.
+
 ## מה נבדק ומה לא
 
 - הסכמה, ה-RLS, קליטת הלידים, זיהוי כפילויות, הלוג וההזמנות נבדקו מול Postgres 16 מקומי (`tests/01_rls_and_logic.sql`).

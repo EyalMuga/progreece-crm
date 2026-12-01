@@ -82,7 +82,7 @@ export default function Agenda() {
     const r = dmap.get(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`)
     dayLabels.push(`${d.getDate()}.${d.getMonth() + 1}`); dayTotal.push(r?.leads ?? 0); dayUnique.push(r ? r.leads - r.returning_leads : 0)
   }
-  const pal = ['#109c5f', '#2166e0', '#e0424a', '#e39a12', '#6d55e8', '#1b75bc', '#e0424a', '#0c8551']
+  const pal = ['#8cc63f', '#29abe2', '#ed1e79', '#f5a623', '#a763c9', '#1b75bc', '#ed1e79', '#5f9a17']
   const mediaRows = byMedia.data ?? []
   const mTot = mediaRows.reduce((t, r) => ({ leads: t.leads + r.leads, ret: t.ret + r.returning_leads }), { leads: 0, ret: 0 })
   const month = sTo.slice(0, 7)
@@ -152,7 +152,7 @@ export default function Agenda() {
                 <tbody>{incoming.data.rows.map((l) => (
                   <tr key={l.id} className="cursor-pointer" onClick={() => openContact(l.contact_id)}>
                     <td>{fmtDate(l.created_at)}</td><td className="font-medium !text-ink">{l.contact_name}</td><td>{lookups.media.find((m) => m.id === l.media_id)?.name}</td><td>{userName(l.rep_id)}</td>
-                    <td><Badge color={l.status === 'new' ? '#e0424a' : l.status === 'handled' ? '#109c5f' : '#94a3b8'}>{leadStatusLabel[l.status]}</Badge></td>
+                    <td><Badge color={l.status === 'new' ? '#ed1e79' : l.status === 'handled' ? '#8cc63f' : '#94a3b8'}>{leadStatusLabel[l.status]}</Badge></td>
                   </tr>
                 ))}</tbody></table></div>
             ) : <Empty title="לא נכנסו לידים ב-7 הימים האחרונים" />)}
@@ -166,7 +166,7 @@ export default function Agenda() {
       </div>
 
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
-        {panel('דוח לידים', `${fmtDate(sf)} – ${fmtDate(st)}`, null, <div className="p-4">{byDay.isLoading ? <Spinner /> : <Lines labels={dayLabels} series={[{ name: 'סה"כ לידים', color: '#109c5f', values: dayTotal }, { name: 'לידים יחודיים', color: '#2166e0', values: dayUnique }]} />}</div>)}
+        {panel('דוח לידים', `${fmtDate(sf)} – ${fmtDate(st)}`, null, <div className="p-4">{byDay.isLoading ? <Spinner /> : <Lines labels={dayLabels} series={[{ name: 'סה"כ לידים', color: '#8cc63f', values: dayTotal }, { name: 'לידים יחודיים', color: '#29abe2', values: dayUnique }]} />}</div>)}
         {panel('דו"ח מדיה', `${fmtDate(sf)} – ${fmtDate(st)}`, null, byMedia.isLoading ? <Spinner /> : mediaRows.length === 0 ? <Empty title="אין לידים בתקופה" /> : (
           <div className="flex flex-col items-center gap-4 p-4 md:flex-row md:items-start">
             <div className="shrink-0 text-center">
@@ -185,7 +185,7 @@ export default function Agenda() {
         {panel('מכירות לפי יעדים', `${month.slice(5)}/${month.slice(0, 4)}`, <div className="seg"><button data-on={goalMode === 'money'} onClick={() => setGoalMode('money')}>כסף (€)</button><button data-on={goalMode === 'items'} onClick={() => setGoalMode('items')}>פריטים</button></div>, (
           <div className="p-4">
             {goal ? <>
-              <div className="mb-1.5 flex items-baseline justify-between text-sm"><span className="text-slate-600">כמות בפועל</span><span className="text-xl font-semibold text-[#0f172a]">{goalMode === 'money' ? eur(actual) || '€0' : actual} <span className="text-sm font-normal text-slate-400">/ {goalMode === 'money' ? eur(Number(goal.target)) : goal.target}</span></span></div>
+              <div className="mb-1.5 flex items-baseline justify-between text-sm"><span className="text-slate-600">כמות בפועל</span><span className="text-xl font-semibold text-[#33434f]">{goalMode === 'money' ? eur(actual) || '€0' : actual} <span className="text-sm font-normal text-slate-400">/ {goalMode === 'money' ? eur(Number(goal.target)) : goal.target}</span></span></div>
               <div className="h-3 overflow-hidden rounded-full bg-slate-100"><div className="h-full rounded-full bg-ok transition-all" style={{ width: `${Math.min(100, (actual / (Number(goal.target) || 1)) * 100)}%` }} /></div>
               <p className="mt-1.5 text-xs text-slate-500">{Math.round((actual / (Number(goal.target) || 1)) * 100)}% מהיעד, לפי עסקאות שנסגרו בתקופת הסטטיסטיקה.</p>
             </> : <p className="text-sm text-slate-500">לא הוגדר יעד {goalMode === 'money' ? 'כספי' : 'בפריטים'} לחודש הזה. <Link to="/settings" className="text-brand hover:underline">הגדרת יעדים</Link></p>}

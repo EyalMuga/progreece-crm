@@ -220,6 +220,10 @@ export function createSupabaseApi(url: string, anonKey: string): Api {
       for (const [k, v] of Object.entries(eq ?? {})) qb = qb.eq(k, v)
       return check(await qb.order('created_at').limit(2000)) as T[]
     },
+    async createInterfaceKey(interfaceId) {
+      const key = check(await sb.rpc('create_interface_key', { p_interface: interfaceId })) as string
+      return { key, url: `${url}/functions/v1/leads?key=${key}` }
+    },
     async auditLog(from, to) {
       return check(await sb.from('audit_log').select('*').gte('created_at', from).lte('created_at', to).order('created_at', { ascending: false }).limit(500)) as (AuditEntry & { contact_id: string | null })[]
     },

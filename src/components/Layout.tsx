@@ -3,7 +3,7 @@ import { NavLink, useNavigate } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import {
   BarChart3, Bell, Building2, HelpCircle, CalendarDays, ClipboardList, Gauge as GaugeIcon, HandCoins, LogOut, Mail, Megaphone, Menu, MessageCircle,
-  MoreHorizontal, PhoneCall, Plus, Search, Send, Settings as Cog, Users, X, type LucideIcon,
+  MoreHorizontal, PhoneCall, Plus, Search, Send, Settings as Cog, UserCheck, Users, X, type LucideIcon,
 } from 'lucide-react'
 import { api } from '../lib/api'
 import { useApp } from '../lib/store'
@@ -22,6 +22,7 @@ const groups: { title?: string; items: Item[] }[] = [
   { title: 'פרסום ושיווק', items: [{ to: '/leads', label: 'לידים', icon: Megaphone }] },
   { title: 'מתעניינים ומכירות', items: [
     { to: '/contacts', label: 'מתעניינים', icon: Users },
+    { to: '/team', label: 'אנשי מכירות', icon: UserCheck },
     { to: '/pipeline', label: 'הזדמנויות מכירה', icon: HandCoins },
     { to: '/inventory', label: 'פרויקטים ומלאי', icon: Building2 },
   ] },
@@ -29,7 +30,6 @@ const groups: { title?: string; items: Item[] }[] = [
 ]
 const later: Item[] = [
   { to: '/soon/telephony', label: 'טלפוניה', icon: PhoneCall },
-  { to: '/soon/whatsapp', label: 'וואטסאפ ו-SMS', icon: MessageCircle },
   { to: '/soon/mail', label: 'דואר', icon: Mail },
   { to: '/soon/mailing', label: 'דיוור ישיר', icon: Send },
 ]
@@ -80,14 +80,14 @@ export default function Layout({ children }: { children: ReactNode }) {
 
   // סרגל צד צר עם אייקון מעל שם המסך, כמו ב-Bmby
   const railItems: Item[] = [...groups.flatMap((g) => g.items), ...later, { to: '/settings', label: 'הגדרות', icon: Cog }]
-  const short: Record<string, string> = { '/leads': 'פרסום ושיווק', '/pipeline': 'מכירות', '/inventory': 'מלאי', '/soon/whatsapp': 'וואטסאפ' }
+  const short: Record<string, string> = { '/leads': 'פרסום ושיווק', '/pipeline': 'מכירות', '/inventory': 'מלאי', '/team': 'אנשי מכירות' }
   const rail = (
     <nav aria-label="תפריט ראשי" className="flex h-full flex-col items-stretch gap-0.5 overflow-y-auto bg-ink py-3">
       <div className="mx-auto mb-1.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white text-base font-bold text-ink">{account.name.slice(0, 1)}</div>
       {railItems.map((n) => (
         <NavLink key={n.to} to={n.to} end={n.end} title={n.label}
           className={({ isActive }) => `group mx-2 flex flex-col items-center gap-0.5 rounded-xl px-1 py-1.5 text-center text-[10.5px] font-medium leading-tight transition-colors ${isActive ? 'bg-white/10 text-white' : n.to.startsWith('/soon') ? 'text-white/35 hover:text-white/70' : 'text-white/65 hover:bg-white/5 hover:text-white'}`}>
-          {({ isActive }) => <><span className={`flex h-8 w-8 items-center justify-center rounded-lg transition-colors ${isActive ? 'bg-brand text-white shadow-[0_4px_12px_rgb(33_102_224/0.5)]' : ''}`}><n.icon size={19} strokeWidth={1.7} /></span>{short[n.to] ?? n.label}</>}
+          {({ isActive }) => <><span className={`flex h-8 w-8 items-center justify-center rounded-lg transition-colors ${isActive ? 'bg-brand text-white shadow-[0_4px_12px_rgb(41_171_226/0.5)]' : ''}`}><n.icon size={19} strokeWidth={1.7} /></span>{short[n.to] ?? n.label}</>}
         </NavLink>
       ))}
     </nav>
@@ -159,7 +159,7 @@ function Notifications() {
     <div ref={ref} className="relative">
       <button onClick={() => setOpen(!open)} aria-label={`התראות: ${count}`} className="relative rounded-full p-2 text-slate-600 hover:bg-slate-100">
         <Bell size={19} strokeWidth={1.75} />
-        {count > 0 && <span className="num absolute -left-0.5 -top-0.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-[#e0424a] px-1 text-[10px] font-bold text-white">{count > 99 ? '99+' : count}</span>}
+        {count > 0 && <span className="num absolute -left-0.5 -top-0.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-[#ed1e79] px-1 text-[10px] font-bold text-white">{count > 99 ? '99+' : count}</span>}
       </button>
       {open && (
         <div className="anim-pop absolute left-0 top-full z-40 mt-2 w-80 max-w-[calc(100vw-1.5rem)] overflow-hidden rounded-2xl border border-line bg-white shadow-pop">
@@ -260,7 +260,7 @@ function AddMenu() {
   return (
     <div ref={ref} className="relative">
       <button onClick={() => setOpen(!open)} aria-haspopup="menu" aria-expanded={open}
-        className="mr-1 flex items-center gap-1.5 rounded-full bg-brand py-2 pl-4 pr-3 text-sm font-medium text-white shadow-[0_2px_8px_rgb(33_102_224/0.35)] hover:bg-ink-2">
+        className="mr-1 flex items-center gap-1.5 rounded-full bg-brand py-2 pl-4 pr-3 text-sm font-medium text-white shadow-[0_2px_8px_rgb(41_171_226/0.35)] hover:bg-ink-2">
         <Plus size={17} /><span className="hidden sm:inline">חדש</span>
       </button>
       {open && (

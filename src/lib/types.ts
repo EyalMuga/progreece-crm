@@ -3,7 +3,7 @@ export type ActivityKind = 'task' | 'meeting' | 'note' | 'call' | 'email' | 'ser
 export type ActivityStatus = 'open' | 'done' | 'cancelled'
 export type LeadStatus = 'new' | 'handled' | 'not_relevant'
 
-export interface Account { id: string; name: string; logo_url?: string | null; timezone: string; default_country_code: string }
+export interface Account { id: string; name: string; logo_url?: string | null; timezone: string; default_country_code: string; auto_assign?: boolean }
 export interface User {
   id: string; account_id: string; full_name: string; email: string; phone?: string | null
   role: Role; team?: string | null; color: string; is_active: boolean
@@ -112,7 +112,7 @@ export interface Opportunity {
 export type OpportunityInput = Partial<Omit<Opportunity, 'id' | 'created_at' | 'updated_at' | 'contact_name' | 'contact_phone' | 'project_name' | 'unit_number'>>
 export interface Interface {
   id: string; name: string; kind: 'form' | 'api' | 'webhook'; default_media_id: string | null; default_rep_id: string | null
-  project_id: string | null; landing_url: string | null; is_active: boolean; last_lead_at: string | null
+  project_id: string | null; landing_url: string | null; is_active: boolean; last_lead_at: string | null; key_prefix?: string | null
 }
 export interface SavedView { id: string; screen: string; name: string; filters: Record<string, unknown>; columns: string[] }
 export interface Goal { id: string; user_id: string | null; month: string; metric: string; target: number }
@@ -135,7 +135,7 @@ export type Session =
 
 export interface NewLeadInput {
   name: string; phone: string; email?: string; media?: string; project?: string; content?: string; city?: string; rep_id?: string
-  direction?: 'inbound' | 'outbound'
+  direction?: 'inbound' | 'outbound'; interface_id?: string; campaign?: string
 }
 
 export interface Api {
@@ -153,7 +153,7 @@ export interface Api {
   leadStats(q: LeadQuery): Promise<LeadStats>
   updateLeads(ids: string[], patch: Partial<Pick<Lead, 'status' | 'rep_id' | 'stage_id' | 'project_id' | 'media_id'>>): Promise<void>
   updateLead(id: string, patch: Partial<Pick<Lead, 'status' | 'rep_id' | 'stage_id' | 'project_id' | 'media_id'>>): Promise<void>
-  ingestLead(input: NewLeadInput): Promise<{ contact_id: string; lead_id: string; new_contact: boolean }>
+  ingestLead(input: NewLeadInput): Promise<{ contact_id: string; lead_id: string; new_contact: boolean; rep_id?: string | null }>
 
   listContacts(q: ContactQuery): Promise<Paged<Contact>>
   searchContacts(q: string): Promise<Contact[]>
@@ -174,7 +174,7 @@ export interface Api {
   saveSetting(table: SettingsTable, row: Record<string, unknown> & { id?: string }): Promise<void>
   deleteSetting(table: SettingsTable, id: string): Promise<void>
   updateUser(id: string, patch: Partial<Pick<User, 'full_name' | 'phone' | 'role' | 'team' | 'color' | 'is_active'>>): Promise<void>
-  updateAccount(patch: Partial<Pick<Account, 'name' | 'timezone'>>): Promise<void>
+  updateAccount(patch: Partial<Pick<Account, 'name' | 'timezone' | 'auto_assign'>>): Promise<void>
   listInvites(): Promise<Invite[]>
   createInvite(i: Pick<Invite, 'email' | 'full_name' | 'role'>): Promise<void>
   deleteInvite(id: string): Promise<void>
@@ -182,6 +182,8 @@ export interface Api {
   summary(from: string, to: string, repIds?: string[]): Promise<Summary>
   report(dim: ReportDim, from: string, to: string, repIds?: string[]): Promise<ReportRow[]>
   listRows<T>(table: 'units' | 'interfaces' | 'goals' | 'saved_views', eq?: Record<string, string>): Promise<T[]>
+  /** יוצר מפתח חדש לממשק ומחזיר את קישור הקליטה המלא. המפתח מוצג פעם אחת בלבד. */
+  createInterfaceKey(interfaceId: string): Promise<{ key: string; url: string }>
   auditLog(from: string, to: string): Promise<(AuditEntry & { contact_id: string | null })[]>
   listOpportunities(q: { status?: Opportunity['status']; ownerIds?: string[]; contactId?: string }): Promise<Opportunity[]>
 

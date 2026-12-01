@@ -1,18 +1,18 @@
 @import "tailwindcss";
 
-/* שפה עיצובית: מבנה מוכר של CRM נדל"ן, בגימור נקי. כחול עמוק אחד, ירוק / אדום / ענבר לאותות בלבד. */
+/* שפה עיצובית: הצבעים של Bmby (תכלת, ירוק ליים, ורוד, סגול, אפור-כחול) בגימור נקי */
 @theme {
   --font-sans: "Heebo", "Assistant", "Segoe UI", system-ui, -apple-system, "Arial Hebrew", Arial, sans-serif;
-  --color-ink: #0f172a;
-  --color-ink-2: #1a56c4;
-  --color-brand: #2166e0;
-  --color-brand-soft: #edf3ff;
-  --color-sand: #f4f5f8;
+  --color-ink: #33434f;
+  --color-ink-2: #1c95cb;
+  --color-brand: #29abe2;
+  --color-brand-soft: #e8f6fd;
+  --color-sand: #f1f2f8;
   --color-line: #e5e8ee;
-  --color-alert: #e0424a;
-  --color-ok: #109c5f;
-  --color-wait: #e39a12;
-  --color-violet: #6d55e8;
+  --color-alert: #ed1e79;
+  --color-ok: #8cc63f;
+  --color-wait: #f5a623;
+  --color-violet: #a763c9;
   --shadow-card: 0 1px 2px rgb(15 23 42 / 0.04), 0 1px 1px rgb(15 23 42 / 0.03);
   --shadow-pop: 0 18px 40px -12px rgb(15 23 42 / 0.28), 0 4px 10px rgb(15 23 42 / 0.06);
 }
@@ -36,7 +36,9 @@ input[type="checkbox"] { accent-color: var(--color-brand); width: 15px; height: 
 .tbl tbody td { @apply whitespace-nowrap border-b border-[#eef0f4] px-3.5 py-2.5 text-slate-700; }
 .tbl tbody tr:last-child td { border-bottom: 0; }
 .tbl tbody tr:hover td { @apply bg-[#f7f9fd]; }
-.tbl-bar tbody tr.total td { @apply bg-[#f1f3f8] font-semibold text-ink; }
+.tbl-bar thead th { @apply border-0 bg-brand font-medium text-white; }
+.tbl-bar tbody tr.total td { @apply bg-violet font-semibold text-white; }
+.tbl-bar tbody tr.total:hover td { @apply bg-violet; }
 .tbl-center thead th, .tbl-center tbody td { text-align: center; }
 .digits { font-weight: 700; letter-spacing: -0.02em; }
 @keyframes slide-in { from { transform: translateX(-24px); opacity: 0 } to { transform: none; opacity: 1 } }

@@ -3,7 +3,8 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Pencil, Trash2 } from 'lucide-react'
 import { api } from '../lib/api'
 import { useApp } from '../lib/store'
-import type { Role, SettingsTable, User } from '../lib/types'
+import type { Interface, Role, SettingsTable, User } from '../lib/types'
+import { fmtDateTime } from '../lib/util'
 import { roleLabel } from '../lib/util'
 import { Badge, Btn, ErrorNote, Field, Modal } from '../components/ui'
 
@@ -40,7 +41,7 @@ sections.push(
       { key: 'metric', label: 'מדד', type: 'select', options: [['leads', 'לידים'], ['meetings', 'פגישות'], ['won', 'מכירות'], ['won_value', 'היקף מכירות (€)']], def: 'leads' },
       { key: 'target', label: 'יעד', type: 'number', required: true, def: '' },
       { key: 'user_id', label: 'נציג', type: 'select', from: 'users', none: 'כל החברה', def: null }] },
-  { id: 'interfaces', title: 'מרכז ממשקים', hint: 'מקורות קליטת לידים: טפסים, API ו-webhooks. מפתחות API וקליטה חיצונית יופעלו עם חיבור בסיס הנתונים והאינטגרציות.', table: 'interfaces', rows: 'interfaces',
+  { id: 'interfaces', title: 'מרכז ממשקים', hint: 'מקורות קליטת לידים: פייסבוק, דפי נחיתה, טפסים ו-API. לכל ממשק קישור משלו, מקור ברירת מחדל ואיש מכירות.', table: 'interfaces', rows: 'interfaces',
     fields: [name, { key: 'kind', label: 'סוג', type: 'select', options: [['form', 'טופס'], ['api', 'API'], ['webhook', 'Webhook']], def: 'api' },
       { key: 'default_media_id', label: 'מקור ברירת מחדל', type: 'select', from: 'media', none: 'ללא', def: null },
       { key: 'default_rep_id', label: 'נציג ברירת מחדל', type: 'select', from: 'users', none: 'לפי כללי חלוקה', def: null },
@@ -64,6 +65,7 @@ export default function Settings() {
         <div>
           <p className="mb-3 text-sm text-slate-600">{s.hint}{!isManager && ' לצפייה בלבד: עריכה פתוחה למנהלים.'}</p>
           {s.id === 'company' ? <Company /> : s.id === 'users' ? <Users /> : <ListEditor key={s.id} s={s} />}
+          {s.id === 'interfaces' && <InterfaceLinks />}
         </div>
       </div>
     </div>
@@ -178,6 +180,74 @@ function Users() {
   )
 }
 
+/** קישורי קליטה: לכל ממשק כתובת אחת שמקבלת לידים, כולל חיבור Facebook Lead Ads */
+function InterfaceLinks() {
+  const { lookups, isManager, userName, openContact } = useApp()
+  const qc = useQueryClient()
+  const q = useQuery({ queryKey: ['rows', 'interfaces'], queryFn: () => api.listRows<Interface>('interfaces') })
+  const [link, setLink] = useState<{ id: string; url: string; key: string } | null>(null)
+  const [copied, setCopied] = useState(''); const [test, setTest] = useState<{ id: string; text: string; contact?: string } | null>(null)
+  const refresh = () => { for (const k of ['rows', 'leads', 'activities', 'summary']) void qc.invalidateQueries({ queryKey: [k] }) }
+  const make = useMutation({ mutationFn: (id: string) => api.createInterfaceKey(id).then((r) => ({ id, ...r })), onSuccess: (r) => { setLink(r); refresh() } })
+  const send = useMutation({
+    mutationFn: (i: Interface) => api.ingestLead({ name: 'ליד בדיקה', phone: `050-${Math.floor(1000000 + Math.random() * 8999999)}`, content: `בדיקת הממשק "${i.name}"`, interface_id: i.id, campaign: 'test' }).then((r) => ({ i, r })),
+    onSuccess: ({ i, r }) => { setTest({ id: i.id, text: `הליד נקלט ושויך ל${userName(r.rep_id) || 'אף נציג (אין נציג ברירת מחדל וסבב כבוי)'}. נפתחה משימת "ליצור קשר".`, contact: r.contact_id }); refresh() },
+  })
+  const copy = (t: string, id: string) => { void navigator.clipboard?.writeText(t).then(() => { setCopied(id); setTimeout(() => setCopied(''), 1500) }).catch(() => undefined) }
+  const rows = q.data ?? []
+  return (
+    <div className="mt-6 space-y-4">
+      <h2 className="text-[15px] font-semibold text-ink">קישורי קליטת לידים</h2>
+      {api.mode === 'demo' && <p className="rounded-lg bg-[#fdf2d8] px-3 py-2 text-xs text-[#7a5a10]">במצב הדגמה הקישור הוא דוגמה בלבד. קישור אמיתי ייווצר אחרי חיבור בסיס הנתונים. "ליד בדיקה" עובד כבר עכשיו ומראה את כל המסלול.</p>}
+      {rows.map((i) => (
+        <div key={i.id} className="card p-4">
+          <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+            <h3 className="text-sm font-semibold text-ink">{i.name}</h3>
+            <Badge color={i.is_active ? '#8cc63f' : '#94a3b8'}>{i.is_active ? 'פעיל' : 'כבוי'}</Badge>
+            <span className="text-xs text-slate-500">{i.kind === 'form' ? 'טופס' : i.kind === 'api' ? 'API' : 'Webhook'}</span>
+            <div className="mr-auto flex gap-2">
+              <Btn size="sm" disabled={send.isPending} onClick={() => send.mutate(i)}>ליד בדיקה</Btn>
+              {isManager && <Btn size="sm" variant="primary" disabled={make.isPending} onClick={() => make.mutate(i.id)}>{i.key_prefix ? 'קישור חדש' : 'יצירת קישור'}</Btn>}
+            </div>
+          </div>
+          <dl className="mt-3 grid grid-cols-2 gap-x-4 gap-y-2 text-[13px] sm:grid-cols-4">
+            {([['מקור ברירת מחדל', lookups.media.find((m) => m.id === i.default_media_id)?.name ?? 'לפי הפנייה'], ['איש מכירות', userName(i.default_rep_id) || 'סבב נציגים'],
+              ['פרויקט', lookups.projects.find((p) => p.id === i.project_id)?.name ?? 'לפי הפנייה'], ['ליד אחרון', i.last_lead_at ? fmtDateTime(i.last_lead_at) : 'עוד לא התקבל']] as [string, string][]).map(([l, v]) => (
+              <div key={l}><dt className="text-xs text-slate-500">{l}</dt><dd className="font-medium text-ink">{v}</dd></div>
+            ))}
+          </dl>
+          <p className="mt-2 text-xs text-slate-500">{i.key_prefix ? <>קיים קישור פעיל (מפתח שמתחיל ב-<span dir="ltr">{i.key_prefix}…</span>). יצירת קישור חדש מבטלת את הקודם.</> : 'עוד לא נוצר קישור לממשק הזה.'}</p>
+          {link?.id === i.id && (
+            <div className="mt-3 rounded-lg border border-brand/40 bg-brand-soft p-3">
+              <p className="mb-1.5 text-xs font-medium text-[#1787b8]">הקישור מוצג פעם אחת. להעתיק ולשמור עכשיו.</p>
+              <div className="flex gap-2"><input readOnly dir="ltr" className="field !bg-white text-xs" value={link.url} onFocus={(e) => e.target.select()} /><Btn size="sm" onClick={() => copy(link.url, 'url')}>{copied === 'url' ? 'הועתק' : 'העתקה'}</Btn></div>
+              <div className="mt-2 flex gap-2"><input readOnly dir="ltr" aria-label="Verify token" className="field !bg-white text-xs" value={link.key} onFocus={(e) => e.target.select()} /><Btn size="sm" onClick={() => copy(link.key, 'key')}>{copied === 'key' ? 'הועתק' : 'Verify token'}</Btn></div>
+            </div>
+          )}
+          {test?.id === i.id && <p className="mt-3 rounded-lg bg-[#eff8e2] px-3 py-2 text-xs text-[#5f9a17]">{test.text} {test.contact && <button className="font-semibold underline" onClick={() => openContact(test.contact!)}>פתיחת הכרטיס</button>}</p>}
+        </div>
+      ))}
+      {rows.length === 0 && <p className="text-sm text-slate-500">מוסיפים ממשק למעלה, ואז יוצרים לו קישור.</p>}
+      {(make.error ?? send.error) != null && <ErrorNote error={make.error ?? send.error} />}
+
+      <div className="card p-4 text-[13px] leading-relaxed text-slate-700">
+        <h3 className="mb-2 text-sm font-semibold text-ink">חיבור Facebook Lead Ads</h3>
+        <ol className="list-decimal space-y-1 pr-5">
+          <li>יוצרים כאן ממשק מסוג Webhook בשם "Facebook Lead Ads" ולוחצים "יצירת קישור".</li>
+          <li>ב-Meta for Developers: אפליקציה ← Webhooks ← אובייקט Page ← שדה <span dir="ltr">leadgen</span>.</li>
+          <li>ב-Callback URL מדביקים את הקישור, וב-Verify token את המפתח (מה שאחרי <span dir="ltr">key=</span>).</li>
+          <li>מחברים את עמוד הפייסבוק לאפליקציה עם הרשאת <span dir="ltr">leads_retrieval</span>, ושומרים את טוקן העמוד כסוד <span dir="ltr">FB_PAGE_ACCESS_TOKEN</span>.</li>
+          <li>שולחים ליד בדיקה מכלי הבדיקה של פייסבוק ורואים אותו נכנס לטבלת הלידים.</li>
+        </ol>
+        <p className="mt-2 text-xs text-slate-500">בלי אפליקציית Meta אפשר לחבר דרך Zapier או Make: טריגר "New Lead" ופעולת Webhook (POST) לאותו קישור.</p>
+        <h3 className="mb-1 mt-4 text-sm font-semibold text-ink">שדות שהקישור מקבל</h3>
+        <p dir="ltr" className="rounded-lg bg-sand px-3 py-2 text-left font-mono text-[11.5px] text-slate-700">name, phone, email, city, content, media, project, campaign, ad_group, ad, utm_source, utm_medium, utm_campaign, utm_content, utm_term, gclid, fbclid, fbc, campaign_id, adgroup_id, ad_id, device, rep_id, idempotency_key</p>
+        <p className="mt-2 text-xs text-slate-500">חובה טלפון או מייל. מתעניין קיים מזוהה לפי טלפון או מייל ונפתח לו ליד חוזר. שדות אחרים מהטופס נשמרים על הליד. איש מכירות: מהפנייה, אחרת ברירת המחדל של הממשק, אחרת איש המכירות של המתעניין, אחרת סבב.</p>
+      </div>
+    </div>
+  )
+}
+
 function Invites() {
   const qc = useQueryClient()
   const q = useQuery({ queryKey: ['invites'], queryFn: () => api.listInvites() })
@@ -212,10 +282,13 @@ function Company() {
   const qc = useQueryClient()
   const [n, setN] = useState(account.name)
   const save = useMutation({ mutationFn: () => api.updateAccount({ name: n.trim() }), onSuccess: () => qc.invalidateQueries({ queryKey: ['session'] }) })
+  const auto = useMutation({ mutationFn: (v: boolean) => api.updateAccount({ auto_assign: v }), onSuccess: () => qc.invalidateQueries({ queryKey: ['session'] }) })
   return (
     <div className="card max-w-md space-y-3 p-4">
       <Field label="שם החברה"><input className="field" disabled={user.role !== 'admin'} value={n} onChange={(e) => setN(e.target.value)} /></Field>
       <Field label="אזור זמן"><input className="field" disabled dir="ltr" value={account.timezone} /></Field>
+      <label className="flex items-start gap-2 text-sm text-slate-700"><input type="checkbox" className="mt-1" disabled={user.role !== 'admin'} checked={account.auto_assign !== false} onChange={(e) => auto.mutate(e.target.checked)} />
+        <span><b className="font-medium text-ink">סבב נציגים</b><br /><span className="text-xs text-slate-500">ליד שנכנס בלי איש מכירות משויך אוטומטית לנציג הפעיל שקיבל ליד לפני הכי הרבה זמן.</span></span></label>
       {save.error != null && <ErrorNote error={save.error} />}
       {user.role === 'admin' && <Btn variant="primary" disabled={save.isPending || !n.trim() || n === account.name} onClick={() => save.mutate()}>שמירה</Btn>}
     </div>

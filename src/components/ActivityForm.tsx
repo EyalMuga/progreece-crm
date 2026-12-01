@@ -22,7 +22,7 @@ export default function ActivityForm({ init, onClose }: { init: ActivityInit; on
   const [start, setStart] = useState(toLocalInput(a?.start_at ? new Date(a.start_at) : defStart))
   const [end, setEnd] = useState(toLocalInput(a?.end_at ? new Date(a.end_at) : new Date(defStart.getTime() + 60 * 6e4)))
   const [location, setLocation] = useState(a?.location ?? '')
-  const [ownerId, setOwnerId] = useState(a?.owner_id ?? user.id)
+  const [ownerId, setOwnerId] = useState(a?.owner_id ?? init.ownerId ?? user.id)
   const [participants, setParticipants] = useState<string[]>(a?.participants ?? [])
   const [reminder, setReminder] = useState(a?.reminder_minutes != null ? String(a.reminder_minutes) : '15')
   const [isPrivate, setPrivate] = useState(a?.is_private ?? false)

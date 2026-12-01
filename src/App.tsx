@@ -19,6 +19,7 @@ import Dashboard from './pages/Dashboard'
 import Pipeline from './pages/Pipeline'
 import Inventory from './pages/Inventory'
 import Reports from './pages/Reports'
+import Team from './pages/Team'
 import OpportunityForm from './components/OpportunityForm'
 
 export default function App() {
@@ -66,6 +67,7 @@ function Shell({ user, account }: { user: import('./lib/types').User; account: i
           <Route path="/pipeline" element={<Pipeline />} />
           <Route path="/inventory" element={<Inventory />} />
           <Route path="/reports" element={<Reports />} />
+          <Route path="/team" element={<Team />} />
           <Route path="/contacts" element={<Contacts />} />
           <Route path="/settings/*" element={<Settings />} />
           <Route path="/soon/:what" element={<ComingSoon />} />

@@ -13,9 +13,9 @@ const iso = (d: Date) => d.toISOString()
 const daysAgo = (n: number, h = 10, m = 0) => { const d = new Date(); d.setDate(d.getDate() - n); d.setHours(h, m, 0, 0); return d }
 const wait = <T,>(v: T) => new Promise<T>((r) => setTimeout(() => r(structuredClone(v)), 60))
 
-const account: Account = { id: 'acc', name: 'פרו גריס', timezone: 'Asia/Jerusalem', default_country_code: '972' }
+const account: Account = { id: 'acc', name: 'פרו גריס', timezone: 'Asia/Jerusalem', default_country_code: '972', auto_assign: true }
 const users: User[] = [
-  { id: 'u1', account_id: 'acc', full_name: 'מוגה', email: 'muga@example.com', role: 'admin', color: '#2166e0', is_active: true },
+  { id: 'u1', account_id: 'acc', full_name: 'מוגה', email: 'muga@example.com', role: 'admin', color: '#29abe2', is_active: true },
   { id: 'u2', account_id: 'acc', full_name: 'נועם שחר', email: 'noam@example.com', role: 'rep', color: '#0f766e', is_active: true },
   { id: 'u3', account_id: 'acc', full_name: 'מאיה רון', email: 'maya@example.com', role: 'rep', color: '#b45309', is_active: true },
   { id: 'u4', account_id: 'acc', full_name: 'עידו בר', email: 'ido@example.com', role: 'manager', color: '#7c3aed', is_active: true },
@@ -278,17 +278,26 @@ export const demoApi: Api = {
     let c = contacts.find((x) => (e164 && x.phone_e164 === e164) || (input.email && x.email === input.email.toLowerCase()))
     const isNew = !c
     if (c?.is_blocked) return { contact_id: c.id, lead_id: '', new_contact: false }
+    const itf = interfaces.find((x) => x.id === input.interface_id)
+    // שיוך איש מכירות: מהפנייה ← ברירת המחדל של הממשק ← איש המכירות של המתעניין ← סבב
+    let rep = input.rep_id ?? itf?.default_rep_id ?? c?.owner_id ?? null
+    if (!rep && account.auto_assign !== false) {
+      const last = (u: User) => leads.filter((l) => l.rep_id === u.id).reduce((m, l) => (l.created_at > m ? l.created_at : m), '')
+      rep = users.filter((u) => u.is_active && u.role === 'rep').sort((a, b) => (last(a) < last(b) ? -1 : 1))[0]?.id ?? null
+    }
     if (!c) {
       const [fn, ...rest] = input.name.trim().split(' ')
-      c = await demoApi.createContact({ first_name: fn, last_name: rest.join(' ') || null, phone: input.phone, email: input.email || null, city: input.city || null, owner_id: input.rep_id ?? null })
+      c = await demoApi.createContact({ first_name: fn, last_name: rest.join(' ') || null, phone: input.phone, email: input.email || null, city: input.city || null, owner_id: rep })
       c = findC(c.id)
-    }
-    const m = media.find((x) => x.name === input.media)
-    const p = projects.find((x) => x.name === input.project)
-    const l = addLead(c, new Date(), { media_id: m?.id ?? null, project_id: p?.id ?? null, content: input.content ?? null, is_returning: !isNew, rep_id: input.rep_id ?? c.owner_id, campaign: null, utm_source: null, utm_medium: null, utm_campaign: null })
-    activities.push(act({ contact_id: c.id, kind: 'lead', subject: isNew ? 'ליד חדש' : 'ליד חוזר', body: input.content ?? null, status: 'done', lead_id: l.id }))
-    emit('leads', 'INSERT')
-    return { contact_id: c.id, lead_id: l.id, new_contact: isNew }
+    } else if (!c.owner_id && rep) c.owner_id = rep
+    const m = media.find((x) => x.name === input.media) ?? media.find((x) => x.id === itf?.default_media_id)
+    const p = projects.find((x) => x.name === input.project) ?? projects.find((x) => x.id === itf?.project_id)
+    const l = addLead(c, new Date(), { media_id: m?.id ?? null, project_id: p?.id ?? null, content: input.content ?? null, is_returning: !isNew, rep_id: rep, campaign: input.campaign ?? null, utm_source: null, utm_medium: null, utm_campaign: null })
+    if (itf) itf.last_lead_at = iso(new Date())
+    activities.push(act({ contact_id: c.id, kind: 'lead', subject: isNew ? 'ליד חדש' : 'ליד חוזר', body: input.content ?? null, status: 'done', lead_id: l.id, owner_id: rep }))
+    if (rep) activities.push(act({ contact_id: c.id, kind: 'task', subject: 'ליד חדש: ליצור קשר', body: input.content ?? null, lead_id: l.id, owner_id: rep, priority: 'high', start_at: iso(new Date()), end_at: iso(new Date(Date.now() + 30 * 6e4)), custom: { auto: true } }))
+    emit('leads', 'INSERT'); emit('activities', 'INSERT')
+    return { contact_id: c.id, lead_id: l.id, new_contact: isNew, rep_id: rep }
   },
 
   async listContacts(q) {
@@ -361,7 +370,7 @@ export const demoApi: Api = {
   async createActivity(input: ActivityInput) {
     const a = act({ ...input, created_at: iso(new Date()) })
     activities.push(a)
-    if (a.kind !== 'lead') touch(a.contact_id)
+    if (a.kind !== 'lead' && !a.custom?.auto) touch(a.contact_id)
     if (a.contact_id) log(a.contact_id, 'activities', 'create')
     emit('activities', 'INSERT')
     return wait(a)
@@ -450,6 +459,11 @@ export const demoApi: Api = {
       cost: dim === 'media' ? ((c) => (c == null ? null : Math.round(c * months)))(media.find((m) => m.name === r.key)?.monthly_cost) : null,
     })).sort((a, b) => b.leads - a.leads))
   },
+  async createInterfaceKey(interfaceId) {
+    const key = 'lk_' + Array.from({ length: 32 }, () => Math.floor(Math.random() * 16).toString(16)).join('')
+    const i = interfaces.find((x) => x.id === interfaceId); if (i) i.key_prefix = key.slice(0, 9)
+    return wait({ key, url: `https://YOUR-PROJECT.supabase.co/functions/v1/leads?key=${key}` })
+  },
   auditLog: (from, to) => wait(audit.filter((a) => a.created_at >= from && a.created_at <= to).sort((a, b) => (a.created_at < b.created_at ? 1 : -1)).slice(0, 500)),
   async listRows<T>(table: 'units' | 'interfaces' | 'goals' | 'saved_views', eq?: Record<string, string>) {
     const rows = (tables[table] as unknown as Record<string, unknown>[]).filter((r) => Object.entries(eq ?? {}).every(([k, v]) => r[k] === v))
@@ -474,7 +488,7 @@ if (typeof window !== 'undefined') {
     const m = pick(media.filter((x) => x.is_active))
     void demoApi.ingestLead({
       name: `${pick(firstNames)} ${pick(lastNames)}`, phone: `05${Math.floor(Math.random() * 9)}-${Math.floor(1000000 + Math.random() * 8999999)}`,
-      media: m?.name, project: pick(projects).name, content: pick(contents), city: pick(cities), rep_id: pick(['u1', 'u2', 'u3']),
+      media: m?.name, project: pick(projects).name, content: pick(contents), city: pick(cities),
     })
   }, 60000)
 }

@@ -4,11 +4,11 @@ import { X } from 'lucide-react'
 type BtnProps = ButtonHTMLAttributes<HTMLButtonElement> & { variant?: 'primary' | 'confirm' | 'ghost' | 'outline' | 'danger'; size?: 'sm' | 'md' }
 export function Btn({ variant = 'outline', size = 'md', className = '', ...p }: BtnProps) {
   const v = {
-    primary: 'bg-brand text-white hover:bg-ink-2 border-transparent shadow-[0_1px_2px_rgb(33_102_224/0.35)]',
-    confirm: 'bg-brand text-white hover:bg-ink-2 border-transparent shadow-[0_1px_2px_rgb(33_102_224/0.35)]',
+    primary: 'bg-brand text-white hover:bg-ink-2 border-transparent shadow-[0_1px_2px_rgb(41_171_226/0.35)]',
+    confirm: 'bg-ok text-white hover:bg-[#7ab317] border-transparent shadow-[0_1px_2px_rgb(140_198_63/0.4)]',
     outline: 'bg-white text-slate-700 border-[#d7dbe3] hover:bg-slate-50',
     ghost: 'bg-transparent text-slate-600 border-transparent hover:bg-slate-100',
-    danger: 'bg-white text-alert border-alert/40 hover:bg-[#fdecec]',
+    danger: 'bg-white text-alert border-alert/40 hover:bg-[#fde6f0]',
   }[variant]
   const s = size === 'sm' ? 'px-2.5 py-1.5 text-xs' : 'px-3.5 py-2 text-sm'
   return <button type="button" {...p} className={`inline-flex items-center justify-center gap-1.5 rounded-lg border font-medium transition-colors disabled:opacity-50 ${v} ${s} ${className}`} />
@@ -32,7 +32,7 @@ export function Modal({ title, onClose, children, footer, wide }: { title: strin
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-ink/45 backdrop-blur-[2px] sm:items-center sm:p-4" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div role="dialog" aria-modal="true" aria-label={title} className={`anim-pop flex max-h-[92dvh] w-full flex-col rounded-t-2xl bg-white shadow-pop sm:rounded-2xl ${wide ? 'sm:max-w-2xl' : 'sm:max-w-lg'}`}>
         <div className="flex items-center justify-between border-b border-line px-5 py-3.5">
-          <h2 className="text-[17px] font-semibold text-[#0f172a]">{title}</h2>
+          <h2 className="text-[17px] font-semibold text-[#33434f]">{title}</h2>
           <button onClick={onClose} aria-label="סגירה" className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100"><X size={18} /></button>
         </div>
         <div className="overflow-y-auto px-5 py-4">{children}</div>
