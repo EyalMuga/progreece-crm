@@ -1,13 +1,14 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { NavLink, useNavigate } from 'react-router-dom'
+import { NavLink } from 'react-router-dom'
+import NotificationCenter from './NotificationCenter'
 import { useQuery } from '@tanstack/react-query'
 import {
-  BarChart3, Bell, Building2, HelpCircle, CalendarDays, ClipboardList, Gauge as GaugeIcon, HandCoins, LogOut, Mail, Megaphone, Menu, MessageCircle,
+  BarChart3, Building2, HelpCircle, CalendarDays, ClipboardList, Gauge as GaugeIcon, HandCoins, LogOut, Mail, Megaphone, Menu, MessageCircle,
   MoreHorizontal, PhoneCall, Plus, PlusCircle, Search, Send, Settings as Cog, UserCheck, Users, X, type LucideIcon,
 } from 'lucide-react'
 import { api } from '../lib/api'
 import { useApp } from '../lib/store'
-import { endOfDay, roleLabel, startOfDay, timeAgo } from '../lib/util'
+import { roleLabel } from '../lib/util'
 import { Badge } from './ui'
 import { Avatar } from './charts'
 import { KindIcon } from './icons'
@@ -120,7 +121,7 @@ export default function Layout({ children }: { children: ReactNode }) {
             <NavLink to="/settings" aria-label="הגדרות" title="הגדרות" className="hidden rounded-full p-1.5 text-[#222] hover:bg-slate-100 sm:block"><Cog size={21} strokeWidth={1.8} /></NavLink>
             <NavLink to="/soon/help" aria-label="עזרה" title="עזרה" className="hidden rounded-full p-1.5 text-[#222] hover:bg-slate-100 sm:block"><HelpCircle size={21} strokeWidth={1.8} /></NavLink>
             <AddMenu />
-            <Notifications />
+            <NotificationCenter />
             <WaButton />
             <span className="mr-3 hidden h-10 w-10 shrink-0 items-center justify-center rounded-[6px] bg-brand text-base font-bold text-white sm:flex" title={account.name}>{account.name.slice(0, 1)}</span>
           </div>
@@ -148,65 +149,6 @@ function useOutside(fn: () => void) {
   return ref
 }
 
-/** התראות: לידים שלא טופלו + משימות באיחור של המשתמש */
-function Notifications() {
-  const { user, openContact, lookups } = useApp()
-  const [open, setOpen] = useState(false)
-  const ref = useOutside(() => setOpen(false))
-  const nav = useNavigate()
-  const today = startOfDay(new Date()).toISOString()
-  const leads = useQuery({ queryKey: ['leads', 'unhandled', user.id], queryFn: () => api.listLeads({ page: 0, pageSize: 8, status: 'new', repIds: [user.id] }) })
-  const late = useQuery({ queryKey: ['activities', 'overdue', user.id, today], queryFn: () => api.listActivities({ ownerIds: [user.id], kinds: ['task', 'meeting'], overdueBefore: today, status: 'open' }) })
-  const soon = useQuery({ queryKey: ['activities', 'todayOpen', user.id, today], queryFn: () => api.listActivities({ ownerIds: [user.id], kinds: ['meeting'], from: new Date().toISOString(), to: endOfDay(new Date()).toISOString(), status: 'open' }) })
-  const { isManager, userName, account } = useApp()
-  // התראת ליד שלא טופל: פעילה רק אם הופעלה בהגדרות ← פרטי החברה ← אוטומציות
-  const alertOn = account.settings?.lead_alert?.on === true; const alertMin = account.settings?.lead_alert?.minutes ?? 15
-  const twoH = new Date(Math.floor(Date.now() / 6e4) * 6e4 - alertMin * 6e4).toISOString()
-  const stuck = useQuery({ queryKey: ['leads', 'stuck', twoH], queryFn: () => api.listLeads({ page: 0, pageSize: 8, status: 'new', to: twoH, sort: { col: 'created_at', dir: 'asc' } }), enabled: isManager && alertOn, refetchInterval: 60_000 })
-  const count = (leads.data?.total ?? 0) + (late.data?.length ?? 0) + (isManager && alertOn ? stuck.data?.rows.filter((l) => l.rep_id !== user.id).length ?? 0 : 0)
-  return (
-    <div ref={ref} className="relative">
-      <button onClick={() => setOpen(!open)} aria-label={`התראות: ${count}`} className="relative rounded-full p-1.5 text-[#222] hover:bg-slate-100">
-        <Bell size={21} strokeWidth={1.8} />
-        {count > 0 && <span className="num absolute -left-0.5 -top-0.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-[#5b5fe3] px-1 text-[10px] font-bold text-white">{count > 99 ? '99+' : count}</span>}
-      </button>
-      {open && (
-        <div className="anim-pop absolute left-0 top-full z-40 mt-2 w-80 max-w-[calc(100vw-1.5rem)] overflow-hidden rounded-2xl border border-line bg-white shadow-pop">
-          <div className="border-b border-line px-4 py-2.5 text-sm font-semibold text-ink">התראות</div>
-          <div className="max-h-[60vh] overflow-y-auto">
-            {count === 0 && !soon.data?.length && <p className="px-4 py-8 text-center text-sm text-slate-500">אין התראות. הכול מטופל.</p>}
-            {!!leads.data?.total && <div className="bg-slate-50 px-4 py-1.5 text-[11px] font-medium text-slate-500">לידים שלא טופלו ({leads.data.total})</div>}
-            {leads.data?.rows.map((l) => (
-              <button key={l.id} onClick={() => { setOpen(false); openContact(l.contact_id) }} className="flex w-full items-center justify-between gap-2 px-4 py-2 text-right hover:bg-slate-50">
-                <span className="min-w-0"><span className="block truncate text-sm font-medium text-ink">{l.contact_name}</span><span className="block truncate text-xs text-slate-500">{lookups.media.find((m) => m.id === l.media_id)?.name ?? 'ללא מקור'}</span></span>
-                <span className="shrink-0 text-xs text-alert">{timeAgo(l.created_at)}</span>
-              </button>
-            ))}
-            {isManager && alertOn && !!stuck.data?.total && <div className="bg-[#fde6f0] px-4 py-1.5 text-[11px] font-medium text-[#a3124f]">לידים שמחכים מעל {alertMin} דקות, כל הנציגים ({stuck.data.total})</div>}
-            {isManager && alertOn && stuck.data?.rows.map((l) => (
-              <button key={'s' + l.id} onClick={() => { setOpen(false); openContact(l.contact_id) }} className="flex w-full items-center justify-between gap-2 px-4 py-2 text-right hover:bg-slate-50">
-                <span className="min-w-0"><span className="block truncate text-sm font-medium text-ink">{l.contact_name}</span><span className="block truncate text-xs text-slate-500">{userName(l.rep_id) || 'לא משויך'}</span></span>
-                <span className="shrink-0 text-xs text-alert">{timeAgo(l.created_at)}</span>
-              </button>
-            ))}
-            {!!late.data?.length && <div className="bg-slate-50 px-4 py-1.5 text-[11px] font-medium text-slate-500">משימות ופגישות באיחור ({late.data.length})</div>}
-            {late.data?.slice(0, 6).map((a) => (
-              <button key={a.id} onClick={() => { setOpen(false); if (a.contact_id) openContact(a.contact_id); else nav('/') }} className="block w-full px-4 py-2 text-right hover:bg-slate-50">
-                <span className="block truncate text-sm font-medium text-ink">{a.subject}</span><span className="block truncate text-xs text-slate-500">{a.contact_name} · {timeAgo(a.start_at)}</span>
-              </button>
-            ))}
-            {!!soon.data?.length && <div className="bg-slate-50 px-4 py-1.5 text-[11px] font-medium text-slate-500">פגישות בהמשך היום ({soon.data.length})</div>}
-            {soon.data?.slice(0, 4).map((a) => (
-              <button key={a.id} onClick={() => { setOpen(false); if (a.contact_id) openContact(a.contact_id) }} className="block w-full px-4 py-2 text-right hover:bg-slate-50">
-                <span className="block truncate text-sm font-medium text-ink">{a.subject}</span><span className="block truncate text-xs text-slate-500">{a.contact_name}</span>
-              </button>
-            ))}
-          </div>
-        </div>
-      )}
-    </div>
-  )
-}
 
 function GlobalSearch() {
   const { openContact, lookups } = useApp()
