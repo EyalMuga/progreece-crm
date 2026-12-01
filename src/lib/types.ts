@@ -193,6 +193,8 @@ export interface Api {
 
   saveSetting(table: SettingsTable, row: Record<string, unknown> & { id?: string }): Promise<void>
   deleteSetting(table: SettingsTable, id: string): Promise<void>
+  /** ניהול משתמשים בידי אדמין: הוספה עם סיסמה, החלפת סיסמה, חסימה */
+  adminUsers(action: 'create' | 'set_password' | 'set_active', body: Record<string, unknown>): Promise<{ ok: boolean; id?: string }>
   updateUser(id: string, patch: Partial<Pick<User, 'full_name' | 'phone' | 'role' | 'team' | 'color' | 'is_active'>>): Promise<void>
   updateAccount(patch: Partial<Pick<Account, 'name' | 'timezone' | 'auto_assign'>>): Promise<void>
   listInvites(): Promise<Invite[]>

@@ -219,6 +219,14 @@ export function createSupabaseApi(url: string, anonKey: string): Api {
       for (const [k, v] of Object.entries(eq ?? {})) qb = qb.eq(k, v)
       return check(await qb.order('created_at').limit(2000)) as T[]
     },
+    async adminUsers(action, body) {
+      const { data, error } = await sb.functions.invoke('admin-users', { body: { action, ...body } })
+      if (error) {
+        const b = await (error as { context?: Response }).context?.json?.().catch(() => null)
+        throw new Error(b?.error ?? error.message)
+      }
+      return data
+    },
     async wa(action, body = {}) {
       const { data, error } = await sb.functions.invoke('whatsapp', { body: { action, ...body } })
       if (error) {

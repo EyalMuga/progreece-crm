@@ -599,6 +599,17 @@ export const demoApi: Api = {
     }
     return out({})
   },
+  async adminUsers(action, body) {
+    if (action === 'create') {
+      if (String(body.password ?? '').length < 8) throw new Error('הסיסמה צריכה לפחות 8 תווים')
+      if (users.some((u) => u.email === String(body.email).toLowerCase())) throw new Error('המשתמש כבר קיים במערכת')
+      const u = { ...users[1], id: uid(), full_name: String(body.full_name), email: String(body.email).toLowerCase(), role: body.role as User['role'], phone: (body.phone as string) || null, is_active: true, color: '#0f766e' }
+      users.push(u); return wait({ ok: true, id: u.id })
+    }
+    if (action === 'set_password' && String(body.password ?? '').length < 8) throw new Error('הסיסמה צריכה לפחות 8 תווים')
+    if (action === 'set_active') { const u = users.find((x) => x.id === body.user_id); if (u) u.is_active = !!body.active }
+    return wait({ ok: true })
+  },
   async waStatus() { return wait({ configured: wa.configured, state: wa.state, phone: wa.phone, new_chat_as_lead: wa.new_chat_as_lead }) },
   async listMessages(q) { return wait(waMsgs.filter((m) => (q.contactId ? m.contact_id === q.contactId : m.chat_id === q.chatId)).sort((a, b) => (a.created_at < b.created_at ? -1 : 1))) },
   async listChats() {

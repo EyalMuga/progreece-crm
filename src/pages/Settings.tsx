@@ -175,33 +175,72 @@ function Users() {
   const { lookups, user } = useApp()
   const qc = useQueryClient()
   const [edit, setEdit] = useState<User | null>(null)
+  const [pw, setPw] = useState('')
+  const [adding, setAdding] = useState(false)
+  const [nf, setNf] = useState({ full_name: '', email: '', phone: '', role: 'rep' as Role, password: '' })
+  const [done, setDone] = useState('')
   const isAdmin = user.role === 'admin'
+  const refresh = () => { void qc.invalidateQueries({ queryKey: ['lookups'] }); void qc.invalidateQueries({ queryKey: ['session'] }) }
   const save = useMutation({
-    mutationFn: () => api.updateUser(edit!.id, { full_name: edit!.full_name, phone: edit!.phone ?? null, team: edit!.team ?? null, color: edit!.color, ...(isAdmin ? { role: edit!.role, is_active: edit!.is_active } : {}) }),
-    onSuccess: () => { setEdit(null); void qc.invalidateQueries({ queryKey: ['lookups'] }); void qc.invalidateQueries({ queryKey: ['session'] }) },
+    mutationFn: async () => {
+      await api.updateUser(edit!.id, { full_name: edit!.full_name, phone: edit!.phone ?? null, team: edit!.team ?? null, color: edit!.color, ...(isAdmin ? { role: edit!.role } : {}) })
+      const before = lookups.users.find((u) => u.id === edit!.id)
+      if (isAdmin && before && before.is_active !== edit!.is_active) await api.adminUsers('set_active', { user_id: edit!.id, active: edit!.is_active })
+      if (pw) await api.adminUsers('set_password', { user_id: edit!.id, password: pw })
+    },
+    onSuccess: () => { setDone(pw ? `הסיסמה של ${edit!.full_name} הוחלפה.` : 'נשמר.'); setEdit(null); setPw(''); refresh() },
   })
+  const add = useMutation({
+    mutationFn: () => api.adminUsers('create', nf),
+    onSuccess: () => { setDone(`${nf.full_name} נוסף. הוא נכנס עם ${nf.email} והסיסמה שקבעת.`); setNf({ full_name: '', email: '', phone: '', role: 'rep', password: '' }); setAdding(false); refresh() },
+  })
+  const gen = () => Array.from(crypto.getRandomValues(new Uint8Array(9))).map((b) => 'abcdefghjkmnpqrstuvwxyz23456789'[b % 31]).join('')
   return (
     <>
+      {done && <p className="mb-3 rounded-[3px] bg-[#eff8e2] px-3 py-2 text-sm text-[#5f9a17]">{done}</p>}
       <div className="card divide-y divide-line">
         {lookups.users.map((u) => (
           <div key={u.id} className={`flex items-center gap-3 px-4 py-2.5 text-sm ${u.is_active ? '' : 'opacity-50'}`}>
             <span className="flex h-7 w-7 items-center justify-center rounded-full text-xs font-semibold text-white" style={{ background: u.color }}>{u.full_name.slice(0, 1)}</span>
             <div className="min-w-0 flex-1"><div className="font-medium text-ink">{u.full_name}</div><div className="truncate text-xs text-slate-500" dir="ltr">{u.email}</div></div>
-            <span className="text-xs text-slate-600">{roleLabel[u.role]}{u.is_active ? '' : ' · לא פעיל'}</span>
-            {(isAdmin || u.id === user.id) && <button aria-label="עריכה" onClick={() => setEdit({ ...u })} className="rounded p-1.5 text-slate-400 hover:bg-slate-100 hover:text-brand"><Pencil size={15} /></button>}
+            <span className="text-xs text-slate-600">{roleLabel[u.role]}{u.is_active ? '' : ' · חסום'}</span>
+            {(isAdmin || u.id === user.id) && <button aria-label={`עריכת ${u.full_name}`} onClick={() => { setEdit({ ...u }); setPw(''); setDone('') }} className="rounded p-1.5 text-slate-400 hover:bg-slate-100 hover:text-brand"><Pencil size={15} /></button>}
           </div>
         ))}
       </div>
-      {isAdmin && <Invites />}
+      {isAdmin && !adding && <Btn className="mt-3" variant="primary" onClick={() => { setAdding(true); setDone(''); setNf({ ...nf, password: gen() }) }}>הוספת משתמש</Btn>}
+      {isAdmin && adding && (
+        <div className="card mt-3 space-y-3 p-4">
+          <h3 className="text-base font-semibold text-[#333c44]">משתמש חדש</h3>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Field label="שם מלא"><input className="field" value={nf.full_name} onChange={(e) => setNf({ ...nf, full_name: e.target.value })} /></Field>
+            <Field label="מייל (שם המשתמש לכניסה)"><input className="field" dir="ltr" type="email" autoComplete="off" value={nf.email} onChange={(e) => setNf({ ...nf, email: e.target.value })} /></Field>
+            <Field label="טלפון"><input className="field" dir="ltr" value={nf.phone} onChange={(e) => setNf({ ...nf, phone: e.target.value })} /></Field>
+            <Field label="תפקיד"><select className="field" value={nf.role} onChange={(e) => setNf({ ...nf, role: e.target.value as Role })}>{(Object.keys(roleLabel) as Role[]).map((r) => <option key={r} value={r}>{roleLabel[r]}</option>)}</select></Field>
+            <Field label="סיסמה (לפחות 8 תווים)" className="sm:col-span-2">
+              <div className="flex gap-2"><input className="field" dir="ltr" autoComplete="new-password" value={nf.password} onChange={(e) => setNf({ ...nf, password: e.target.value })} /><Btn onClick={() => setNf({ ...nf, password: gen() })}>סיסמה אקראית</Btn></div>
+            </Field>
+          </div>
+          <p className="text-xs text-slate-500">המשתמש נכנס מיד עם המייל והסיסמה, בלי אימות מייל. מעבירים לו את הסיסמה, והוא יכול להחליף אותה בעצמו.</p>
+          {add.error != null && <ErrorNote error={add.error} />}
+          <div className="flex gap-2">
+            <Btn variant="primary" disabled={add.isPending || !nf.full_name.trim() || !nf.email.includes('@') || nf.password.length < 8} onClick={() => add.mutate()}>{add.isPending ? 'מוסיף…' : 'הוספה'}</Btn>
+            <Btn onClick={() => setAdding(false)}>ביטול</Btn>
+          </div>
+        </div>
+      )}
       {edit && (
-        <Modal title="עריכת משתמש" onClose={() => setEdit(null)} footer={<><Btn onClick={() => setEdit(null)}>ביטול</Btn><Btn variant="primary" disabled={save.isPending || !edit.full_name.trim()} onClick={() => save.mutate()}>שמירה</Btn></>}>
+        <Modal title={edit.id === user.id ? 'הפרופיל שלי' : 'עריכת משתמש'} onClose={() => setEdit(null)} footer={<><Btn onClick={() => setEdit(null)}>ביטול</Btn><Btn variant="primary" disabled={save.isPending || !edit.full_name.trim() || (pw.length > 0 && pw.length < 8)} onClick={() => save.mutate()}>{save.isPending ? 'שומר…' : 'שמירה'}</Btn></>}>
           <div className="grid grid-cols-2 gap-3">
             <Field label="שם מלא" className="col-span-2"><input className="field" value={edit.full_name} onChange={(e) => setEdit({ ...edit, full_name: e.target.value })} /></Field>
             <Field label="טלפון"><input className="field" dir="ltr" value={edit.phone ?? ''} onChange={(e) => setEdit({ ...edit, phone: e.target.value })} /></Field>
             <Field label="צוות"><input className="field" value={edit.team ?? ''} onChange={(e) => setEdit({ ...edit, team: e.target.value })} /></Field>
-            <Field label="תפקיד"><select className="field" disabled={!isAdmin} value={edit.role} onChange={(e) => setEdit({ ...edit, role: e.target.value as Role })}>{(Object.keys(roleLabel) as Role[]).map((r) => <option key={r} value={r}>{roleLabel[r]}</option>)}</select></Field>
+            <Field label="תפקיד"><select className="field" disabled={!isAdmin || edit.id === user.id} value={edit.role} onChange={(e) => setEdit({ ...edit, role: e.target.value as Role })}>{(Object.keys(roleLabel) as Role[]).map((r) => <option key={r} value={r}>{roleLabel[r]}</option>)}</select></Field>
             <Field label="צבע ביומן"><input type="color" className="h-9 w-16 rounded border border-line" value={edit.color} onChange={(e) => setEdit({ ...edit, color: e.target.value })} /></Field>
-            {isAdmin && edit.id !== user.id && <label className="col-span-2 flex items-center gap-2 text-sm"><input type="checkbox" checked={edit.is_active} onChange={(e) => setEdit({ ...edit, is_active: e.target.checked })} />משתמש פעיל</label>}
+            <Field label={edit.id === user.id ? 'סיסמה חדשה (לא חובה)' : 'סיסמה חדשה למשתמש (לא חובה)'} className="col-span-2">
+              <div className="flex gap-2"><input className="field" dir="ltr" autoComplete="new-password" placeholder="השאירו ריק כדי לא לשנות" value={pw} onChange={(e) => setPw(e.target.value)} />{isAdmin && edit.id !== user.id && <Btn onClick={() => setPw(gen())}>סיסמה אקראית</Btn>}</div>
+            </Field>
+            {isAdmin && edit.id !== user.id && <label className="col-span-2 flex items-center gap-2 text-sm"><input type="checkbox" checked={edit.is_active} onChange={(e) => setEdit({ ...edit, is_active: e.target.checked })} />משתמש פעיל (ביטול הסימון חוסם את הכניסה שלו)</label>}
             {save.error != null && <div className="col-span-2"><ErrorNote error={save.error} /></div>}
           </div>
         </Modal>
@@ -210,7 +249,6 @@ function Users() {
   )
 }
 
-/** קישורי קליטה: לכל ממשק כתובת אחת שמקבלת לידים, כולל חיבור Facebook Lead Ads */
 function InterfaceLinks() {
   const { lookups, isManager, userName, openContact } = useApp()
   const qc = useQueryClient()
@@ -275,35 +313,6 @@ function InterfaceLinks() {
         <p dir="ltr" className="rounded-lg bg-sand px-3 py-2 text-left font-mono text-[11.5px] text-slate-700">name, phone, email, city, content, media, project, campaign, ad_group, ad, utm_source, utm_medium, utm_campaign, utm_content, utm_term, gclid, fbclid, fbc, campaign_id, adgroup_id, ad_id, device, rep_id, idempotency_key</p>
         <p className="mt-2 text-xs text-slate-500">חובה טלפון או מייל. מתעניין קיים מזוהה לפי טלפון או מייל ונפתח לו ליד חוזר. שדות אחרים מהטופס נשמרים על הליד. איש מכירות: מהפנייה, אחרת ברירת המחדל של הממשק, אחרת איש המכירות של המתעניין, אחרת סבב.</p>
       </div>
-    </div>
-  )
-}
-
-function Invites() {
-  const qc = useQueryClient()
-  const q = useQuery({ queryKey: ['invites'], queryFn: () => api.listInvites() })
-  const [f, setF] = useState({ email: '', full_name: '', role: 'rep' as Role })
-  const refresh = () => qc.invalidateQueries({ queryKey: ['invites'] })
-  const add = useMutation({ mutationFn: () => api.createInvite(f), onSuccess: () => { setF({ email: '', full_name: '', role: 'rep' }); void refresh() } })
-  const del = useMutation({ mutationFn: (id: string) => api.deleteInvite(id), onSuccess: refresh })
-  return (
-    <div className="mt-5">
-      <h2 className="mb-1 text-sm font-semibold text-ink">הזמנת משתמש</h2>
-      <p className="mb-2 text-xs text-slate-500">המוזמן נרשם במסך הכניסה עם אותו מייל ומצורף לחשבון אוטומטית, אחרי אימות המייל.</p>
-      <div className="card grid grid-cols-2 gap-2 p-3 sm:grid-cols-[1fr_1fr_auto_auto]">
-        <input className="field" placeholder="שם מלא" value={f.full_name} onChange={(e) => setF({ ...f, full_name: e.target.value })} />
-        <input className="field" dir="ltr" type="email" placeholder="email" value={f.email} onChange={(e) => setF({ ...f, email: e.target.value })} />
-        <select aria-label="תפקיד" className="field" value={f.role} onChange={(e) => setF({ ...f, role: e.target.value as Role })}>{(Object.keys(roleLabel) as Role[]).map((r) => <option key={r} value={r}>{roleLabel[r]}</option>)}</select>
-        <Btn variant="primary" disabled={add.isPending || !f.full_name.trim() || !f.email.includes('@')} onClick={() => add.mutate()}>הזמנה</Btn>
-        {add.error != null && <div className="col-span-full"><ErrorNote error={add.error} /></div>}
-      </div>
-      {(q.data ?? []).map((i) => (
-        <div key={i.id} className="mt-2 flex items-center gap-3 rounded-lg border border-dashed border-line bg-white px-4 py-2 text-sm">
-          <span className="font-medium text-ink">{i.full_name}</span><span className="flex-1 truncate text-xs text-slate-500" dir="ltr">{i.email}</span>
-          <span className="text-xs text-slate-500">{roleLabel[i.role]} · ממתין להרשמה</span>
-          <button aria-label="ביטול הזמנה" onClick={() => del.mutate(i.id)} className="rounded p-1.5 text-slate-400 hover:bg-red-50 hover:text-red-600"><Trash2 size={15} /></button>
-        </div>
-      ))}
     </div>
   )
 }

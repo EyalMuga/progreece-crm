@@ -1,0 +1,15 @@
+{
+  "name": "progreece-wa-bridge",
+  "private": true,
+  "version": "1.0.0",
+  "description": "שרת וואטסאפ של ה-CRM: מכשיר מקושר (סריקת QR) שרץ אצלנו, כמו הבוט נועה",
+  "type": "module",
+  "main": "server.mjs",
+  "scripts": { "start": "node server.mjs" },
+  "engines": { "node": ">=20" },
+  "dependencies": {
+    "@whiskeysockets/baileys": "7.0.0",
+    "pino": "^9.6.0",
+    "qrcode": "^1.5.4"
+  }
+}

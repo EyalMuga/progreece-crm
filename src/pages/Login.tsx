@@ -6,7 +6,7 @@ import { Btn, ErrorNote, Field } from '../components/ui'
 
 export default function Login({ session }: { session: Exclude<Session, { state: 'ready' }> }) {
   const qc = useQueryClient()
-  const [mode, setMode] = useState<'in' | 'up'>('in')
+  const mode = 'in' as 'in' | 'up'
   const [email, setEmail] = useState(''); const [password, setPassword] = useState('')
   const [company, setCompany] = useState(''); const [fullName, setFullName] = useState('')
   const [busy, setBusy] = useState(false); const [error, setError] = useState<unknown>(null); const [info, setInfo] = useState('')
@@ -46,7 +46,7 @@ export default function Login({ session }: { session: Exclude<Session, { state: 
         <Btn type="submit" variant="primary" className="w-full" disabled={busy}>{busy ? 'רגע…' : needsAccount ? 'הקמת החשבון' : mode === 'in' ? 'כניסה' : 'הרשמה'}</Btn>
         {needsAccount
           ? <button type="button" className="w-full text-center text-xs text-slate-500 hover:underline" onClick={() => api.signOut()}>יציאה</button>
-          : <button type="button" className="w-full text-center text-xs text-slate-500 hover:underline" onClick={() => setMode(mode === 'in' ? 'up' : 'in')}>{mode === 'in' ? 'אין לך משתמש? הרשמה' : 'יש לך משתמש? כניסה'}</button>}
+          : <p className="text-center text-xs text-slate-500">אין לך משתמש? מנהל המערכת מוסיף משתמשים בהגדרות ← משתמשים.</p>}
         <a href="?demo=1" className="block text-center text-xs text-brand hover:underline">לצפייה בהדגמה עם נתוני דוגמה</a>
       </form>
     </div>

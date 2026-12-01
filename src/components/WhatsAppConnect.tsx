@@ -29,7 +29,7 @@ export default function WhatsAppConnect() {
   const qc = useQueryClient()
   const status = useQuery({ queryKey: ['wa', 'status', 'live'], queryFn: () => api.wa<WaStatus>('status'), refetchInterval: (q) => (q.state.data?.state === 'authorized' ? false : 5000) })
   const st = status.data
-  const [f, setF] = useState({ api_url: 'https://api.green-api.com', id_instance: '', api_token: '' })
+  const [f, setF] = useState({ api_url: '', id_instance: '1', api_token: '' })
   const [edit, setEdit] = useState(false)
   const needsScan = !!st?.configured && st.state !== 'authorized'
   // QR מתחלף כל כמה שניות; מבקשים חדש כל 2 שניות עד שהמספר מחובר
@@ -49,7 +49,7 @@ export default function WhatsAppConnect() {
         {st?.state === 'authorized' ? <CheckCircle2 className="text-[#25d366]" /> : <Smartphone className="text-slate-400" />}
         <div className="min-w-0">
           <div className="font-semibold text-[#333c44]">{!st?.configured ? 'לא מחובר' : st.state === 'authorized' ? 'מחובר ופעיל' : st.state === 'starting' ? 'מתחבר…' : st.state === 'blocked' ? 'המספר נחסם על ידי וואטסאפ' : 'ממתין לסריקת QR'}</div>
-          <div className="text-xs text-slate-500">{st?.phone ? <>מספר: <span dir="ltr" className="num">+{String(st.phone).replace(/^\+/, '')}</span></> : st?.configured ? `מופע ${st.id_instance ?? ''}` : 'מזינים את פרטי החיבור וסורקים את הקוד מהטלפון.'}</div>
+          <div className="text-xs text-slate-500">{st?.phone ? <>מספר: <span dir="ltr" className="num">+{String(st.phone).replace(/^\+/, '')}</span></> : st?.configured ? 'השרת מחובר, ממתין לסריקה' : 'מריצים את שרת הוואטסאפ, מזינים את הכתובת שלו וסורקים את הקוד מהטלפון.'}</div>
         </div>
         {st?.state === 'authorized' && <Link to="/whatsapp" className="mr-auto rounded-[3px] bg-[#00a884] px-3 py-1.5 text-sm font-semibold text-white hover:bg-[#008f72]">לתיבת הוואטסאפ</Link>}
         {status.error != null && <div className="w-full"><ErrorNote error={status.error} /></div>}
@@ -78,24 +78,24 @@ export default function WhatsAppConnect() {
         </div>
       )}
 
-      {/* פרטי חיבור */}
+      {/* פרטי חיבור לשרת הוואטסאפ שלנו */}
       {showForm && (
         <div className="card space-y-3 p-4">
-          <h3 className="text-base font-semibold text-[#333c44]">פרטי החיבור (GREEN-API)</h3>
+          <h3 className="text-base font-semibold text-[#333c44]">חיבור לשרת הוואטסאפ שלנו</h3>
+          <p className="text-[13px] text-[#5b6770]">השרת רץ אצלנו, כמו הבוט "נועה": מחשב במשרד או שרת בענן. הקוד שלו בתיקייה <span dir="ltr" className="font-mono">wa-bridge</span> במאגר, עם הוראות הרצה.</p>
           <ol className="list-decimal space-y-1 pr-5 text-[13px] text-[#5b6770]">
-            <li>נרשמים ב-<a className="text-brand underline" href="https://green-api.com/he/" target="_blank" rel="noreferrer">green-api.com</a> ויוצרים מופע (Instance) לוואטסאפ.</li>
-            <li>מעתיקים מהמופע את apiUrl, idInstance ו-apiTokenInstance ומדביקים כאן.</li>
-            <li>אחרי "חיבור" מופיע כאן קוד QR לסריקה. ההודעות מתחילות להיכנס מיד אחרי הסריקה.</li>
+            <li>מריצים את השרת (במחשב: <span dir="ltr" className="font-mono">start.bat</span>, בשרת: Docker).</li>
+            <li>מדביקים כאן את הכתובת שלו (https) ואת הסיסמה מהקובץ <span dir="ltr" className="font-mono">.env</span> (BRIDGE_TOKEN).</li>
+            <li>לוחצים "חיבור" וסורקים את הקוד שמופיע מהטלפון של החברה.</li>
           </ol>
-          <div className="grid gap-3 sm:grid-cols-3">
-            <Field label="apiUrl"><input className="field" dir="ltr" value={f.api_url} onChange={(e) => setF({ ...f, api_url: e.target.value })} /></Field>
-            <Field label="idInstance"><input className="field" dir="ltr" inputMode="numeric" value={f.id_instance} onChange={(e) => setF({ ...f, id_instance: e.target.value })} /></Field>
-            <Field label="apiTokenInstance"><input className="field" dir="ltr" type="password" autoComplete="off" value={f.api_token} onChange={(e) => setF({ ...f, api_token: e.target.value })} /></Field>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Field label="כתובת השרת"><input className="field" dir="ltr" placeholder="https://wa.progreece.co.il" value={f.api_url} onChange={(e) => setF({ ...f, api_url: e.target.value.trim() })} /></Field>
+            <Field label="סיסמת השרת (BRIDGE_TOKEN)"><input className="field" dir="ltr" type="password" autoComplete="off" value={f.api_token} onChange={(e) => setF({ ...f, api_token: e.target.value })} /></Field>
           </div>
-          <p className="text-xs text-slate-500">הטוקן נשמר רק בשרת ולא מוצג שוב, גם לא למנהלים.</p>
+          <p className="text-xs text-slate-500">הסיסמה נשמרת רק בשרת של ה-CRM ולא מוצגת שוב, גם לא למנהלים.</p>
           {connect.error != null && <ErrorNote error={connect.error} />}
           <div className="flex gap-2">
-            <Btn variant="primary" disabled={connect.isPending || (api.mode !== 'demo' && (!/^\d+$/.test(f.id_instance.trim()) || f.api_token.trim().length < 10))} onClick={() => connect.mutate()}>{connect.isPending ? 'מתחבר…' : 'חיבור'}</Btn>
+            <Btn variant="primary" disabled={connect.isPending || (api.mode !== 'demo' && (!/^https:\/\/[a-z0-9.-]+\/?$/i.test(f.api_url) || f.api_token.trim().length < 16))} onClick={() => connect.mutate()}>{connect.isPending ? 'מתחבר…' : 'חיבור'}</Btn>
             {edit && <Btn onClick={() => setEdit(false)}>ביטול</Btn>}
           </div>
         </div>
@@ -117,7 +117,7 @@ export default function WhatsAppConnect() {
       {!isAdmin && <p className="text-sm text-slate-500">את החיבור מגדיר אדמין המערכת.</p>}
 
       <div className="rounded-[4px] border border-[#f3d27a] bg-[#fdf6dc] p-3 text-xs leading-relaxed text-[#7a5a10]">
-        <b>כדאי לדעת:</b> החיבור בסריקת QR הוא דרך לא רשמית של וואטסאפ (כמו WhatsApp Web), ולכן יש סיכון שמספר ששולח הרבה הודעות לאנשים שלא פנו אליו ייחסם. לשיחות עם לידים שפנו בעצמם זה עובד טוב. לדיוור המוני עדיף בהמשך WhatsApp Business API הרשמי.
+        <b>כדאי לדעת:</b> החיבור בסריקת QR הוא דרך לא רשמית של וואטסאפ (כמו WhatsApp Web והבוט נועה), ולכן יש סיכון שמספר ששולח הרבה הודעות לאנשים שלא פנו אליו ייחסם. לשיחות עם לידים שפנו בעצמם זה עובד טוב. השרת חייב לרוץ כל הזמן: כשהוא כבוי, הודעות לא נכנסות ל-CRM (הן לא הולכות לאיבוד בטלפון).
       </div>
     </div>
   )
