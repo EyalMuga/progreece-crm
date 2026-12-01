@@ -163,3 +163,6 @@ begin
   return jsonb_build_object('projects_new', n_proj, 'units_new', n_units, 'opportunities', n_opps, 'skipped_no_contact', n_skipped);
 end $$;
 revoke execute on function bmby_apply_offers(uuid) from public, anon, authenticated;
+
+-- הסכומים שנרשמו ב-Bmby בשקלים הם למעשה אירו: המטבע תמיד EUR, הסכום לא משתנה
+create or replace function bmby_cur(s text) returns text language sql immutable as $$ select 'EUR'::text $$;

@@ -21,13 +21,14 @@ export default function OpportunityForm({ init, onClose }: { init: OppInit; onCl
   const [f, setF] = useState({
     project_id: o?.project_id ?? '', unit_id: o?.unit_id ?? '', stage_id: o?.stage_id ?? lookups.stages.find((s) => s.kind === 'open')?.id ?? '',
     owner_id: o?.owner_id ?? user.id, price: o?.price != null ? String(o.price) : '', discount: o?.discount != null ? String(o.discount) : '',
-    status: o?.status ?? 'open' as Opportunity['status'], expected_close: o?.expected_close ?? '', lost_reason: o?.lost_reason ?? '',
+    status: o?.status ?? 'open' as Opportunity['status'], currency: o?.currency ?? 'EUR', expected_close: o?.expected_close ?? '', lost_reason: o?.lost_reason ?? '',
   })
   const [quote, setQuote] = useState(false)
   const found = useQuery({ queryKey: ['contacts', 'search', search], queryFn: () => api.searchContacts(search), enabled: !contactId && search.trim().length >= 2 })
   const units = useQuery({ queryKey: ['units', f.project_id], queryFn: () => api.listRows<Unit>('units', { project_id: f.project_id }), enabled: !!f.project_id })
   const unit = units.data?.find((u) => u.id === f.unit_id)
   const net = (Number(f.price) || 0) - (Number(f.discount) || 0)
+  const sign = ({ EUR: '€', ILS: '₪', USD: '$' } as Record<string, string>)[f.currency] ?? f.currency
 
   const save = useMutation({
     mutationFn: () => {
@@ -35,7 +36,7 @@ export default function OpportunityForm({ init, onClose }: { init: OppInit; onCl
       const status = f.status !== 'open' ? f.status : stage?.kind === 'won' ? 'won' : stage?.kind === 'lost' ? 'lost' : 'open'
       return api.saveSetting('opportunities', {
         id: o?.id, contact_id: contactId, project_id: f.project_id || null, unit_id: f.unit_id || null, stage_id: f.stage_id || null, owner_id: f.owner_id || null,
-        price: f.price === '' ? null : Number(f.price), discount: f.discount === '' ? null : Number(f.discount), status,
+        price: f.price === '' ? null : Number(f.price), discount: f.discount === '' ? null : Number(f.discount), status, currency: f.currency,
         expected_close: f.expected_close || null, lost_reason: status === 'lost' ? f.lost_reason || null : null,
       })
     },
@@ -57,9 +58,9 @@ export default function OpportunityForm({ init, onClose }: { init: OppInit; onCl
               <tr><td className="text-slate-500">דירה</td><td className="font-medium">{unit.unit_number}{unit.building ? ` · בניין ${unit.building}` : ''}{unit.floor != null ? ` · קומה ${unit.floor}` : ''}</td></tr>
               <tr><td className="text-slate-500">סוג ושטח</td><td className="font-medium">{[unit.unit_type, unit.sqm && `${unit.sqm} מ"ר`, unit.balcony_sqm ? `מרפסת ${unit.balcony_sqm} מ"ר` : null].filter(Boolean).join(' · ')}</td></tr>
             </>}
-            <tr><td className="text-slate-500">מחיר מחירון</td><td className="font-medium">{eur(Number(f.price) || 0)}</td></tr>
-            {Number(f.discount) > 0 && <tr><td className="text-slate-500">הנחה</td><td className="font-medium">−{eur(Number(f.discount))}</td></tr>}
-            <tr><td className="font-semibold text-ink">מחיר סופי</td><td className="text-lg font-bold text-ink">{eur(net)}</td></tr>
+            <tr><td className="text-slate-500">מחיר מחירון</td><td className="font-medium">{money(Number(f.price) || 0, f.currency)}</td></tr>
+            {Number(f.discount) > 0 && <tr><td className="text-slate-500">הנחה</td><td className="font-medium">−{money(Number(f.discount), f.currency)}</td></tr>}
+            <tr><td className="font-semibold text-ink">מחיר סופי</td><td className="text-lg font-bold text-ink">{money(net, f.currency)}</td></tr>
           </tbody>
         </table>
         <p className="text-xs text-slate-500">ההצעה אינה כוללת מיסים, אגרות והוצאות נלוות, ואינה מהווה התחייבות עד לחתימת הסכם.</p>
@@ -89,8 +90,9 @@ export default function OpportunityForm({ init, onClose }: { init: OppInit; onCl
             {(units.data ?? []).filter((u) => u.status === 'available' || u.id === o?.unit_id).map((u) => <option key={u.id} value={u.id}>{u.unit_number} · {u.unit_type ?? ''} · {eur(u.list_price)}</option>)}
           </select>
         </Field>
-        <Field label="מחיר (€)"><input className="field" type="number" inputMode="numeric" value={f.price} onChange={(e) => setF({ ...f, price: e.target.value })} /></Field>
-        <Field label="הנחה (€)"><input className="field" type="number" inputMode="numeric" value={f.discount} onChange={(e) => setF({ ...f, discount: e.target.value })} /></Field>
+        <Field label="מטבע"><select className="field" value={f.currency} onChange={(e) => setF({ ...f, currency: e.target.value })}>{[['EUR', 'אירו €'], ['ILS', 'שקל ₪'], ['USD', 'דולר $']].map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></Field>
+        <Field label={`מחיר (${sign})`}><input className="field" type="number" inputMode="numeric" value={f.price} onChange={(e) => setF({ ...f, price: e.target.value })} /></Field>
+        <Field label={`הנחה (${sign})`}><input className="field" type="number" inputMode="numeric" value={f.discount} onChange={(e) => setF({ ...f, discount: e.target.value })} /></Field>
         <Field label="תחנת פייפליין"><select className="field" value={f.stage_id} onChange={(e) => setF({ ...f, stage_id: e.target.value })}>{lookups.stages.filter((s) => s.is_active).map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}</select></Field>
         <Field label="תאריך צפי לסגירה"><input className="field" type="date" value={f.expected_close} onChange={(e) => setF({ ...f, expected_close: e.target.value })} /></Field>
         <Field label="איש מכירות"><select className="field" value={f.owner_id ?? ''} onChange={(e) => setF({ ...f, owner_id: e.target.value })}>{lookups.users.filter((u) => u.is_active).map((u) => <option key={u.id} value={u.id}>{u.full_name}</option>)}</select></Field>
@@ -101,8 +103,8 @@ export default function OpportunityForm({ init, onClose }: { init: OppInit; onCl
             <table className="tbl w-full text-[13px]">
               <thead><tr><th>מוצר</th><th>כמות</th><th>יחידת מידה</th><th>מחיר ליחידה</th><th>הנחה</th><th>סטאטוס</th><th>תאריך מסירה</th><th>הערות</th><th>סה"כ</th></tr></thead>
               <tbody>{o.custom.items.map((i, k) => (
-                <tr key={k}><td>{i.product}</td><td className="num">{i.quantity}</td><td>{i.unit_type}</td><td className="num">{money(i.price, o.currency)}</td>
-                  <td className="num">{i.discount ? `${i.discount}%` : ''}</td><td>{i.status}</td><td className="num">{i.delivery_date}</td><td>{i.comment}</td><td className="num font-semibold">{money(i.total, o.currency)}</td></tr>
+                <tr key={k}><td>{i.product}</td><td className="num">{i.quantity}</td><td>{i.unit_type}</td><td className="num">{money(i.price, f.currency)}</td>
+                  <td className="num">{i.discount ? `${i.discount}%` : ''}</td><td>{i.status}</td><td className="num">{i.delivery_date}</td><td>{i.comment}</td><td className="num font-semibold">{money(i.total, f.currency)}</td></tr>
               ))}</tbody>
             </table>
           </div>
@@ -116,7 +118,7 @@ export default function OpportunityForm({ init, onClose }: { init: OppInit; onCl
             {o.custom.notes && <div className="sm:col-span-2"><span className="text-slate-500">הערות להצעה: </span>{o.custom.notes}</div>}
           </div>
         )}
-        <div className="col-span-2 flex items-center justify-between rounded-xl bg-sand px-4 py-3"><span className="text-sm text-slate-600">מחיר סופי</span><span className="text-xl font-bold text-ink">{money(net, o?.currency ?? 'EUR') || '€0'}</span></div>
+        <div className="col-span-2 flex items-center justify-between rounded-xl bg-sand px-4 py-3"><span className="text-sm text-slate-600">מחיר סופי</span><span className="text-xl font-bold text-ink">{money(net, f.currency) || '0'}</span></div>
         {save.error != null && <div className="col-span-2"><ErrorNote error={save.error} /></div>}
       </div>
     </Modal>
