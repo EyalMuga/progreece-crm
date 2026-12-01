@@ -227,6 +227,8 @@ export interface Api {
   updateAccount(patch: Partial<Pick<Account, 'name' | 'timezone' | 'auto_assign' | 'settings'>>): Promise<void>
   /** קישור המנוי האישי ליומן (ICS). rotate מחליף את הקישור ומבטל את הקודם */
   calendarFeed(rotate?: boolean): Promise<string>
+  /** מה מסתנכרן ליומן: בלי פרמטר מחזיר את הבחירה, עם פרמטר שומר אותה */
+  calendarKinds(kinds?: ('meeting' | 'task')[]): Promise<('meeting' | 'task')[]>
   listInvites(): Promise<Invite[]>
   createInvite(i: Pick<Invite, 'email' | 'full_name' | 'role'>): Promise<void>
   deleteInvite(id: string): Promise<void>

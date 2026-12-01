@@ -210,6 +210,7 @@ export function createSupabaseApi(url: string, anonKey: string): Api {
       const t = check(await sb.rpc('calendar_feed', { p_rotate: rotate })) as string
       return `${url}/functions/v1/calendar?t=${t}`
     },
+    async calendarKinds(kinds) { return check(await sb.rpc('calendar_feed_kinds', { p_kinds: kinds ?? null })) as ('meeting' | 'task')[] },
     async updateAccount(patch) {
       const s = await api.getSession()
       if (s.state !== 'ready') return

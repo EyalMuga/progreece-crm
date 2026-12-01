@@ -8,6 +8,11 @@ export default function CalendarSync({ onClose }: { onClose: () => void }) {
   const qc = useQueryClient()
   const q = useQuery({ queryKey: ['calendar-feed'], queryFn: () => api.calendarFeed() })
   const rotate = useMutation({ mutationFn: () => api.calendarFeed(true), onSuccess: (u) => qc.setQueryData(['calendar-feed'], u) })
+  // הבחירה נשמרת רק אחרי שהקישור נוצר
+  const kq = useQuery({ queryKey: ['calendar-kinds'], queryFn: () => api.calendarKinds(), enabled: !!q.data })
+  const setKinds = useMutation({ mutationFn: (k: ('meeting' | 'task')[]) => api.calendarKinds(k), onSuccess: (k) => qc.setQueryData(['calendar-kinds'], k) })
+  const kinds = kq.data ?? ['meeting', 'task']
+  const mode = kinds.length === 2 ? 'both' : kinds[0]
   const [copied, setCopied] = useState(false)
   const url = q.data ?? ''
   const webcal = url.replace(/^https?:/, 'webcal:')
@@ -15,12 +20,21 @@ export default function CalendarSync({ onClose }: { onClose: () => void }) {
   return (
     <Modal title="סנכרון ליומן" onClose={onClose} wide>
       <div className="space-y-4 text-[13px] leading-relaxed text-slate-700">
-        <p>הפגישות והמשימות הפתוחות שלך יופיעו ביומן שלך, עם שם הלקוח, הטלפון וקישור לכרטיס. הקישור אישי: מי שמחזיק בו רואה את היומן שלך.</p>
+        <p>הפגישות והמשימות הפתוחות שלך, לפי הבחירה למטה, יופיעו ביומן שלך, עם שם הלקוח, הטלפון וקישור לכרטיס. הקישור אישי: מי שמחזיק בו רואה את היומן שלך.</p>
         {q.error != null && <ErrorNote error={q.error} />}
         <div className="flex gap-2">
           <input readOnly dir="ltr" aria-label="קישור היומן" className="field text-xs" value={q.isLoading ? 'טוען…' : url} onFocus={(e) => e.target.select()} />
           <Btn size="sm" variant="primary" disabled={!url} onClick={copy}>{copied ? 'הועתק' : 'העתקה'}</Btn>
         </div>
+        <div className="flex flex-wrap items-center gap-3">
+          <span className="text-sm font-medium text-ink">מה לסנכרן</span>
+          <div className="seg">
+            {([['both', 'פגישות ומשימות', ['meeting', 'task']], ['meeting', 'רק פגישות', ['meeting']], ['task', 'רק משימות', ['task']]] as [string, string, ('meeting' | 'task')[]][]).map(([k, l, v]) => (
+              <button key={k} data-on={mode === k} disabled={!q.data || setKinds.isPending} onClick={() => mode !== k && setKinds.mutate(v)}>{l}</button>
+            ))}
+          </div>
+        </div>
+        {setKinds.error != null && <ErrorNote error={setKinds.error} />}
         <div className="grid gap-3 sm:grid-cols-3">
           <div className="card p-3">
             <h3 className="mb-1.5 text-sm font-semibold text-ink">יומן גוגל</h3>
@@ -38,7 +52,7 @@ export default function CalendarSync({ onClose }: { onClose: () => void }) {
             <a className="text-xs font-semibold text-[#1787b8] underline" href={url ? webcal : undefined}>הוספה ליומן אפל</a>
           </div>
         </div>
-        <p className="text-xs text-slate-500">הסנכרון חד-כיווני, מה-CRM ליומן. היומן מושך עדכונים בקצב שלו: גוגל בדרך כלל כמה שעות, Outlook ואפל מהר יותר.</p>
+        <p className="text-xs text-slate-500">שינוי הבחירה חל על היומן שכבר הוספת, בלי להוסיף אותו מחדש. הסנכרון חד-כיווני, מה-CRM ליומן. היומן מושך עדכונים בקצב שלו: גוגל בדרך כלל כמה שעות, Outlook ואפל מהר יותר.</p>
         <div className="flex items-center gap-2 border-t border-line pt-3">
           <Btn size="sm" variant="danger" disabled={rotate.isPending} onClick={() => rotate.mutate()}>החלפת קישור</Btn>
           <span className="text-xs text-slate-500">מבטל את הקישור הקודם. צריך להוסיף את החדש ליומן מחדש.</span>

@@ -290,6 +290,7 @@ const invites: Invite[] = []
 let signedIn = true
 const authCbs = new Set<() => void>()
 
+let demoKinds: ('meeting' | 'task')[] = ['meeting', 'task']
 export const demoApi: Api = {
   mode: 'demo',
   async getSession(): Promise<Session> { return signedIn ? { state: 'ready', user: me(), account } : { state: 'signed_out' } },
@@ -504,6 +505,7 @@ export const demoApi: Api = {
   async deleteSetting(table, id) { const l = tables[table]; const i = l.findIndex((x) => x.id === id); if (i >= 0) l.splice(i, 1) },
   async updateUser(id, patch) { Object.assign(users.find((u) => u.id === id)!, patch) },
   async calendarFeed() { return 'https://example.supabase.co/functions/v1/calendar?t=cal_demo' },
+  async calendarKinds(kinds) { if (kinds) demoKinds = kinds; return demoKinds },
   async updateAccount(patch) { Object.assign(account, patch) },
 
   async summary(from, to, repIds) {

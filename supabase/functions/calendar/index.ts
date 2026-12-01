@@ -26,16 +26,18 @@ function fold(line: string) {
 Deno.serve(async (req) => {
   const t = new URL(req.url).searchParams.get('t') ?? ''
   if (!/^cal_[0-9a-f]{48}$/.test(t)) return new Response('not found', { status: 404 })
-  const { data: feed } = await supabase.from('calendar_feeds').select('user_id, account_id').eq('token', t).maybeSingle()
+  const { data: feed } = await supabase.from('calendar_feeds').select('user_id, account_id, kinds').eq('token', t).maybeSingle()
   if (!feed) return new Response('not found', { status: 404 })
   const { data: user } = await supabase.from('users').select('full_name, is_active, deleted_at').eq('id', feed.user_id).maybeSingle()
   if (!user || !user.is_active || user.deleted_at) return new Response('not found', { status: 404 })
 
+  const kinds = ((feed.kinds as string[] | null) ?? []).filter((k) => k === 'meeting' || k === 'task')
+  if (!kinds.length) kinds.push('meeting', 'task')
   const from = new Date(Date.now() - 30 * 864e5).toISOString()
   const to = new Date(Date.now() + 365 * 864e5).toISOString()
   const { data: rows, error } = await supabase.from('activities')
     .select('id, kind, subject, body, start_at, end_at, all_day, location, status, updated_at, reminder_minutes, contact:contacts(id, first_name, last_name, phone)')
-    .eq('account_id', feed.account_id).is('deleted_at', null).in('kind', ['meeting', 'task']).neq('status', 'cancelled')
+    .eq('account_id', feed.account_id).is('deleted_at', null).in('kind', kinds).neq('status', 'cancelled')
     .or(`owner_id.eq.${feed.user_id},participants.cs.{${feed.user_id}}`)
     .gte('start_at', from).lte('start_at', to).order('start_at').limit(2000)
   if (error) return new Response('error', { status: 500 })
