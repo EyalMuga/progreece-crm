@@ -6,7 +6,7 @@ import { useApp, type OppInit } from '../lib/store'
 import type { Opportunity, Unit } from '../lib/types'
 import { fmtDate } from '../lib/util'
 import { Btn, ErrorNote, Field, Modal } from './ui'
-import { eur, money } from './charts'
+import { defaultCurrency, eur, money } from './charts'
 
 const statusLabel: Record<Opportunity['status'], string> = { open: 'פתוחה', won: 'נסגרה (מכירה)', lost: 'הפסד', cancelled: 'בוטלה' }
 
@@ -21,7 +21,7 @@ export default function OpportunityForm({ init, onClose }: { init: OppInit; onCl
   const [f, setF] = useState({
     project_id: o?.project_id ?? '', unit_id: o?.unit_id ?? '', stage_id: o?.stage_id ?? lookups.stages.find((s) => s.kind === 'open')?.id ?? '',
     owner_id: o?.owner_id ?? user.id, price: o?.price != null ? String(o.price) : '', discount: o?.discount != null ? String(o.discount) : '',
-    status: o?.status ?? 'open' as Opportunity['status'], currency: o?.currency ?? 'EUR', expected_close: o?.expected_close ?? '', lost_reason: o?.lost_reason ?? '',
+    status: o?.status ?? 'open' as Opportunity['status'], currency: o?.currency ?? defaultCurrency(), expected_close: o?.expected_close ?? '', lost_reason: o?.lost_reason ?? '',
   })
   const [quote, setQuote] = useState(false)
   const found = useQuery({ queryKey: ['contacts', 'search', search], queryFn: () => api.searchContacts(search), enabled: !contactId && search.trim().length >= 2 })

@@ -504,6 +504,7 @@ export const demoApi: Api = {
   },
   async deleteSetting(table, id) { const l = tables[table]; const i = l.findIndex((x) => x.id === id); if (i >= 0) l.splice(i, 1) },
   async updateUser(id, patch) { Object.assign(users.find((u) => u.id === id)!, patch) },
+  async importContacts(rows) { return { created: rows.length, duplicates: 0, skipped: 0 } },
   async facebook() { return { ready: true, pages: [{ page_id: '1', name: 'Pro Greece', subscribed: true, connected_at: new Date().toISOString() }] } },
   async calendarFeed() { return 'https://example.supabase.co/functions/v1/calendar?t=cal_demo' },
   async calendarKinds(kinds) { if (kinds) demoKinds = kinds; return demoKinds },

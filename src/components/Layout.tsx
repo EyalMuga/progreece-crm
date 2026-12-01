@@ -56,7 +56,7 @@ export default function Layout({ children }: { children: ReactNode }) {
   const sidebar = (
     <div className="flex h-full flex-col overflow-y-auto bg-ink px-3 py-4">
       <div className="mb-5 flex items-center gap-2.5 px-2">
-        <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-white text-base font-bold text-ink">{account.name.slice(0, 1)}</div>
+        <div className="flex h-9 w-9 items-center justify-center overflow-hidden rounded-xl bg-white text-base font-bold text-ink">{account.logo_url ? <img src={account.logo_url} alt="" className="max-h-full max-w-full object-contain" /> : account.name.slice(0, 1)}</div>
         <div className="min-w-0">
           <div className="truncate text-[15px] font-semibold text-white">{account.name}</div>
           <div className="text-[11px] text-white/45">ניהול לידים ומכירות</div>
@@ -123,7 +123,7 @@ export default function Layout({ children }: { children: ReactNode }) {
             <AddMenu />
             <NotificationCenter />
             <WaButton />
-            <span className="mr-3 hidden h-10 w-10 shrink-0 items-center justify-center rounded-[6px] bg-brand text-base font-bold text-white sm:flex" title={account.name}>{account.name.slice(0, 1)}</span>
+            {account.logo_url ? <img src={account.logo_url} alt={account.name} className="mr-3 hidden h-10 max-w-[120px] shrink-0 object-contain sm:block" /> : <span className="mr-3 hidden h-10 w-10 shrink-0 items-center justify-center rounded-[6px] bg-brand text-base font-bold text-white sm:flex" title={account.name}>{account.name.slice(0, 1)}</span>}
           </div>
         </header>
         <main className="min-h-0 flex-1 overflow-y-auto pb-16 lg:pb-0">{children}</main>

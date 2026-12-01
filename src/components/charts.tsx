@@ -83,10 +83,15 @@ export function hue(name: string) {
   for (const ch of name) h = (h * 31 + ch.charCodeAt(0)) >>> 0
   return palette[h % palette.length]
 }
-export const eur = (n: number | null | undefined) => (n == null ? '' : '€' + Math.round(n).toLocaleString('en-US'))
 const curSign: Record<string, string> = { EUR: '€', ILS: '₪', USD: '$', GBP: '£' }
-/** סכום במטבע של העסקה */
-export const money = (n: number | null | undefined, cur = 'EUR') => (n == null ? '' : (curSign[cur] ?? cur + ' ') + Math.round(n).toLocaleString('en-US'))
+/** מטבע ברירת המחדל של החברה, נקבע כשהחשבון נטען */
+let defCur = 'EUR'
+export const setDefaultCurrency = (c?: string | null) => { if (c) defCur = c }
+export const defaultCurrency = () => defCur
+/** סכום במטבע של העסקה, ובלי מטבע: במטבע החברה */
+export const money = (n: number | null | undefined, cur: string = defCur) => (n == null ? '' : (curSign[cur] ?? cur + ' ') + Math.round(n).toLocaleString('en-US'))
+/** סכום במטבע החברה */
+export const eur = (n: number | null | undefined) => money(n)
 
 /** גרף קווים: כמה סדרות על אותו ציר */
 export function Lines({ labels, series, height = 190 }: { labels: string[]; series: { name: string; color: string; values: number[] }[]; height?: number }) {

@@ -234,6 +234,7 @@ export function createSupabaseApi(url: string, anonKey: string): Api {
       for (const [k, v] of Object.entries(eq ?? {})) qb = qb.eq(k, v)
       return check(await qb.order('created_at').limit(2000)) as T[]
     },
+    async importContacts(rows) { return check(await sb.rpc('import_contacts', { p_rows: rows })) as { created: number; duplicates: number; skipped: number } },
     async facebook(action, pageId) {
       const { data, error } = await sb.functions.invoke('facebook', { body: { action, page_id: pageId } })
       if (error) {

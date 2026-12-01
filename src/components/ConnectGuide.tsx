@@ -22,7 +22,7 @@ export default function ConnectGuide({ url, project }: { url?: string | null; pr
   const [tab, setTab] = useState('site')
   const projJs = project ? `project: '${project}', ` : ''
 
-  const siteScript = `<!-- CRM פרו גריס: שולח כל טופס לידים באתר גם ל-CRM. לא משנה ולא עוצר את השליחה הקיימת (במבי וכו') -->
+  const siteScript = `<!-- CRM: שולח כל טופס לידים באתר גם ל-CRM. לא משנה ולא עוצר את השליחה הקיימת (במבי וכו') -->
 <script>
 (function () {
   var CRM = '${u}';

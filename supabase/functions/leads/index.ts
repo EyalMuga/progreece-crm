@@ -172,7 +172,7 @@ Deno.serve(async (req) => {
         const v = ch.value
         // טוקן העמוד: מהחיבור בהגדרות (fb_pages), אחרת מהסוד הישן
         const pageId = String(v.page_id ?? entry.id ?? '')
-        const { data: pg } = pageId ? await supabase.from('fb_pages').select('access_token').eq('page_id', pageId).maybeSingle() : { data: null }
+        const { data: pg } = pageId ? await supabase.from('fb_pages').select('access_token, subscribed').eq('page_id', pageId).maybeSingle() : { data: null }
         const token = pg?.access_token ?? Deno.env.get('FB_PAGE_ACCESS_TOKEN')
         if (!token) { results.push({ leadgen_id: v.leadgen_id, error: 'page is not connected' }); continue }
         const r = await fetch(`https://graph.facebook.com/v21.0/${v.leadgen_id}?fields=field_data,form_id,campaign_name,adset_name,ad_name,campaign_id,adset_id,ad_id,platform,is_organic&access_token=${token}`)
@@ -195,7 +195,11 @@ Deno.serve(async (req) => {
           campaign_id: lead.campaign_id ?? v.campaign_id, adgroup_id: lead.adset_id ?? v.adgroup_id, ad_id: lead.ad_id ?? v.ad_id,
           idempotency_key: `fb_${v.leadgen_id}`,
         }
-        const { data, error } = await supabase.rpc('ingest_lead_by_key', { p_key: key, payload })
+        // עמוד שחובר בהגדרות קובע לאיזו חברה הליד שייך (רק כשחתימת פייסבוק נבדקה); אחרת לפי המפתח שבכתובת
+        const byPage = !!pg?.subscribed && !!Deno.env.get('FB_APP_SECRET')
+        const { data, error } = byPage
+          ? await supabase.rpc('ingest_lead_for_page', { p_page: pageId, payload })
+          : await supabase.rpc('ingest_lead_by_key', { p_key: key, payload })
         results.push(error ? { leadgen_id: v.leadgen_id, error: error.message } : data)
       }
     }

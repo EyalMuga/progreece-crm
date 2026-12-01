@@ -1,4 +1,6 @@
 import FacebookConnect from '../components/FacebookConnect'
+import ImportContacts from '../components/ImportContacts'
+import { CompanyBrand } from '../components/CompanyBrand'
 import { useState } from 'react'
 import { useLocation } from 'react-router-dom'
 import WhatsAppConnect from '../components/WhatsAppConnect'
@@ -59,6 +61,7 @@ sections.push(
     fields: [name, { key: 'project_id', label: 'פרויקט', type: 'select', from: 'projects', none: 'כל הפרויקטים', def: null },
       { key: 'media_id', label: 'מקור הגעה', type: 'select', from: 'media', none: 'כל המקורות', def: null },
       { key: 'rep_id', label: 'איש מכירות', type: 'select', from: 'users', none: 'בחירה', def: null, required: true }, order, active] },
+  { id: 'import', title: 'ייבוא מתעניינים', hint: 'העלאת רשימת מתעניינים קיימת מקובץ אקסל או CSV, למשל ייצוא ממערכת קודמת.' },
   { id: 'whatsapp', title: 'וואטסאפ', hint: 'חיבור המספר של החברה בסריקת QR, כמו WhatsApp Web. אחרי החיבור כל השיחות נכנסות למערכת, ואפשר לכתוב ללקוחות מכרטיס המתעניין ומתיבת הוואטסאפ.' },
   { id: 'interfaces', title: 'מרכז ממשקים', hint: 'מקורות קליטת לידים: פייסבוק, דפי נחיתה, טפסים ו-API. לכל ממשק קישור משלו, מקור ברירת מחדל ואיש מכירות.', table: 'interfaces', rows: 'interfaces',
     fields: [name, { key: 'kind', label: 'סוג', type: 'select', options: [['form', 'טופס'], ['api', 'API'], ['webhook', 'Webhook']], def: 'api' },
@@ -84,7 +87,7 @@ export default function Settings() {
         </nav>
         <div className="min-w-0">
           <p className="mb-3 text-sm text-slate-600">{s.hint}{!isManager && ' לצפייה בלבד: עריכה פתוחה למנהלים.'}</p>
-          {s.id === 'company' ? <Company /> : s.id === 'users' ? <Users /> : s.id === 'whatsapp' ? <WhatsAppConnect /> : <ListEditor key={s.id} s={s} />}
+          {s.id === 'company' ? <Company /> : s.id === 'users' ? <Users /> : s.id === 'whatsapp' ? <WhatsAppConnect /> : s.id === 'import' ? (isManager ? <div className="card max-w-3xl p-4"><ImportContacts /></div> : null) : <ListEditor key={s.id} s={s} />}
           {s.id === 'interfaces' && <InterfaceLinks />}
           {s.id === 'projects' && <ProjectLinks />}
         </div>
@@ -315,17 +318,14 @@ function InterfaceLinks() {
 function Company() {
   const { account, user } = useApp()
   const qc = useQueryClient()
-  const [n, setN] = useState(account.name)
-  const save = useMutation({ mutationFn: () => api.updateAccount({ name: n.trim() }), onSuccess: () => qc.invalidateQueries({ queryKey: ['session'] }) })
   const auto = useMutation({ mutationFn: (v: boolean) => api.updateAccount({ auto_assign: v }), onSuccess: () => qc.invalidateQueries({ queryKey: ['session'] }) })
   return (
     <div className="card max-w-md space-y-3 p-4">
-      <Field label="שם החברה"><input className="field" disabled={user.role !== 'admin'} value={n} onChange={(e) => setN(e.target.value)} /></Field>
+      <CompanyBrand />
       <Field label="אזור זמן"><input className="field" disabled dir="ltr" value={account.timezone} /></Field>
       <label className="flex items-start gap-2 text-sm text-slate-700"><input type="checkbox" className="mt-1" disabled={user.role !== 'admin'} checked={account.auto_assign !== false} onChange={(e) => auto.mutate(e.target.checked)} />
         <span><b className="font-medium text-ink">סבב נציגים</b><br /><span className="text-xs text-slate-500">ליד שנכנס בלי איש מכירות משויך אוטומטית לנציג הפעיל שקיבל ליד לפני הכי הרבה זמן.</span></span></label>
-      {save.error != null && <ErrorNote error={save.error} />}
-      {user.role === 'admin' && <Btn variant="primary" disabled={save.isPending || !n.trim() || n === account.name} onClick={() => save.mutate()}>שמירה</Btn>}
+      {auto.error != null && <ErrorNote error={auto.error} />}
       <Automations />
     </div>
   )

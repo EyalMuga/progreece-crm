@@ -22,6 +22,8 @@ import Inventory from './pages/Inventory'
 import Reports from './pages/Reports'
 import Team from './pages/Team'
 import OpportunityForm from './components/OpportunityForm'
+import Onboarding from './components/Onboarding'
+import { setDefaultCurrency } from './components/charts'
 
 export default function App() {
   const session = useSession()
@@ -29,6 +31,7 @@ export default function App() {
   if (session.error) return <div className="mx-auto max-w-md p-6"><ErrorNote error={session.error} /></div>
   const s = session.data!
   if (s.state !== 'ready') return <Login session={s} />
+  setDefaultCurrency(s.account.currency)
   return <Shell user={s.user} account={s.account} />
 }
 
@@ -82,6 +85,7 @@ function Shell({ user, account }: { user: import('./lib/types').User; account: i
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </Layout>)}
+      {user.role === 'admin' && account.settings?.onboarded !== true && api.mode === 'supabase' && <Onboarding />}
       {contactId && <ContactDrawer id={contactId} onClose={() => openContact(null)} />}
       {activity && <ActivityForm init={activity} onClose={() => openActivity(null)} />}
       {newContact && <ContactForm caller={newContact === 'caller'} onClose={() => openNewContact(false)} />}
