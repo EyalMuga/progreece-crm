@@ -84,9 +84,9 @@ export interface Activity {
   media_id?: string | null; unit_id?: string | null; file_url?: string | null
   custom: Record<string, unknown>
   completed_at?: string | null; created_by?: string | null; created_at: string
-  contact_name?: string | null; contact_phone?: string | null
+  contact_name?: string | null; contact_phone?: string | null; contact_status_id?: string | null
 }
-export type ActivityInput = Partial<Omit<Activity, 'id' | 'created_at' | 'contact_name' | 'contact_phone'>> & { kind: ActivityKind }
+export type ActivityInput = Partial<Omit<Activity, 'id' | 'created_at' | 'contact_name' | 'contact_phone' | 'contact_status_id'>> & { kind: ActivityKind }
 
 export interface AuditEntry {
   id: number; entity: string; action: string; user_id: string | null

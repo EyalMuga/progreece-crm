@@ -448,7 +448,7 @@ export const demoApi: Api = {
       if (q.from && a.start_at < q.from) return false
       if (q.to && a.start_at > q.to) return false
       return true
-    }).map((a) => ({ ...a, contact_name: a.contact_id ? findC(a.contact_id).full_name : null, contact_phone: a.contact_id ? findC(a.contact_id).phone : null }))
+    }).map((a) => ({ ...a, contact_name: a.contact_id ? findC(a.contact_id).full_name : null, contact_phone: a.contact_id ? findC(a.contact_id).phone : null, contact_status_id: a.contact_id ? findC(a.contact_id).status_id : null }))
     rows.sort((a, b) => q.contactId ? (a.created_at < b.created_at ? 1 : -1) : ((a.start_at ?? '') < (b.start_at ?? '') ? -1 : 1))
     return wait(rows)
   },

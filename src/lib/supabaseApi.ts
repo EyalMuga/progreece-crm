@@ -178,7 +178,7 @@ export function createSupabaseApi(url: string, anonKey: string): Api {
     },
 
     async listActivities(q) {
-      let qb = sb.from('activities').select('*, contacts(full_name, phone)').is('deleted_at', null)
+      let qb = sb.from('activities').select('*, contacts(full_name, phone, status_id)').is('deleted_at', null)
       if (q.contactId) qb = qb.eq('contact_id', q.contactId)
       if (q.ownerIds?.length) qb = qb.in('owner_id', q.ownerIds)
       if (q.kinds?.length) qb = qb.in('kind', q.kinds)
@@ -189,8 +189,8 @@ export function createSupabaseApi(url: string, anonKey: string): Api {
         if (q.to) qb = qb.lte('start_at', q.to)
       }
       const order = q.contactId ? 'created_at' : 'start_at'
-      const rows = check(await qb.order(order, { ascending: !q.contactId }).limit(500)) as (Activity & { contacts?: { full_name: string; phone: string | null } | null })[]
-      return rows.map(({ contacts, ...a }) => ({ ...a, contact_name: contacts?.full_name ?? null, contact_phone: contacts?.phone ?? null }))
+      const rows = check(await qb.order(order, { ascending: !q.contactId }).limit(500)) as (Activity & { contacts?: { full_name: string; phone: string | null; status_id: string | null } | null })[]
+      return rows.map(({ contacts, ...a }) => ({ ...a, contact_name: contacts?.full_name ?? null, contact_phone: contacts?.phone ?? null, contact_status_id: contacts?.status_id ?? null }))
     },
     async createActivity(input) { return check(await sb.from('activities').insert(input).select().single()) as Activity },
     async updateActivity(id, patch) { check(await sb.from('activities').update(patch).eq('id', id).select('id')) },

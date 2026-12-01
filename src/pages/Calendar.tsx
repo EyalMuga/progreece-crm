@@ -6,8 +6,9 @@ import { useApp } from '../lib/store'
 import type { Activity } from '../lib/types'
 import { addDays, endOfDay, fmtTime, kindLabel, sameDay, startOfDay, startOfWeek } from '../lib/util'
 import { Btn, ErrorNote } from '../components/ui'
+import TaskLog from '../components/TaskLog'
 
-type View = 'day' | 'week' | 'month' | 'agenda'
+type View = 'log' | 'day' | 'week' | 'month' | 'agenda'
 const H0 = 7, H1 = 21, HOUR = 52
 const dayNames = ['ראשון', 'שני', 'שלישי', 'רביעי', 'חמישי', 'שישי', 'שבת']
 const monthFmt = new Intl.DateTimeFormat('he-IL', { month: 'long', year: 'numeric' })
@@ -15,14 +16,14 @@ const shortFmt = new Intl.DateTimeFormat('he-IL', { day: 'numeric', month: 'nume
 
 export default function Calendar() {
   const { lookups, user, isManager, openActivity } = useApp()
-  const [view, setView] = useState<View>(() => (window.innerWidth < 768 ? 'day' : 'week'))
+  const [view, setView] = useState<View>(() => (window.innerWidth < 768 ? 'day' : 'log'))
   const [cursor, setCursor] = useState(() => startOfDay(new Date()))
   const [owners, setOwners] = useState<string[]>([user.id])
   const [show, setShow] = useState<'open' | 'done' | 'all'>('all')
 
   const [from, to] = useMemo((): [Date, Date] => {
     if (view === 'day') return [cursor, endOfDay(cursor)]
-    if (view === 'week') { const s = startOfWeek(cursor); return [s, endOfDay(addDays(s, 6))] }
+    if (view === 'week' || view === 'log') { const s = startOfWeek(cursor); return [s, endOfDay(addDays(s, 6))] }
     if (view === 'agenda') return [cursor, endOfDay(addDays(cursor, 13))]
     const first = new Date(cursor.getFullYear(), cursor.getMonth(), 1); const s = startOfWeek(first)
     return [s, endOfDay(addDays(s, 41))]
@@ -64,7 +65,7 @@ export default function Calendar() {
           <button aria-label="הבא" className="rounded-lg p-1.5 hover:bg-white" onClick={() => step(1)}><ChevronLeft size={18} /></button></div>
         <span className="text-sm font-medium text-slate-700">{title}</span>
         <div className="seg mr-auto">
-          {([['day', 'יום'], ['week', 'שבוע'], ['month', 'חודש'], ['agenda', 'אג׳נדה']] as [View, string][]).map(([k, l]) => <button key={k} data-on={view === k} onClick={() => setView(k)}>{l}</button>)}
+          {([['log', 'יומן משימות'], ['day', 'יום'], ['week', 'שבוע'], ['month', 'חודש'], ['agenda', 'אג׳נדה']] as [View, string][]).map(([k, l]) => <button key={k} data-on={view === k} onClick={() => setView(k)}>{l}</button>)}
         </div>
         <Btn size="sm" variant="primary" onClick={() => openActivity({ kind: 'meeting', start: new Date(cursor.getFullYear(), cursor.getMonth(), cursor.getDate(), 10) })}>הוספת פגישה</Btn>
       </div>
@@ -80,6 +81,8 @@ export default function Calendar() {
         </select>
       </div>
       {(q.error ?? move.error) != null && <ErrorNote error={q.error ?? move.error} />}
+
+      {view === 'log' && <TaskLog events={events} days={days} loading={q.isLoading} />}
 
       {(view === 'week' || view === 'day') && (
         <div className="card min-h-0 flex-1 overflow-auto">
