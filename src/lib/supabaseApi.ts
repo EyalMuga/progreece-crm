@@ -1,7 +1,5 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
-import type {
-  Api, Account, Activity, AuditEntry, Contact, ContactPerson, Invite, Lead, LeadQuery, LeadRow, Lookups, Opportunity, ReportRow, Session, Summary, User,
-} from './types'
+import type { Api, Account, Activity, AuditEntry, Contact, ContactPerson, Invite, Lead, LeadQuery, LeadRow, Lookups, Opportunity, ReportRow, Session, Summary, User, Message, WaChat, WaStatus } from './types'
 
 function check<T>(res: { data: T | null; error: { message: string } | null }): T {
   if (res.error) throw new Error(res.error.message)
@@ -221,6 +219,22 @@ export function createSupabaseApi(url: string, anonKey: string): Api {
       for (const [k, v] of Object.entries(eq ?? {})) qb = qb.eq(k, v)
       return check(await qb.order('created_at').limit(2000)) as T[]
     },
+    async wa(action, body = {}) {
+      const { data, error } = await sb.functions.invoke('whatsapp', { body: { action, ...body } })
+      if (error) {
+        const b = await (error as { context?: Response }).context?.json?.().catch(() => null)
+        throw new Error(b?.error ?? error.message)
+      }
+      return data
+    },
+    async waStatus() { return check(await sb.rpc('wa_status')) as WaStatus },
+    async listMessages(q) {
+      let qb = sb.from('messages').select('*').eq('channel', 'whatsapp').is('deleted_at', null).order('created_at', { ascending: true }).limit(500)
+      qb = q.contactId ? qb.eq('contact_id', q.contactId) : qb.eq('chat_id', q.chatId ?? '')
+      return check(await qb) as Message[]
+    },
+    async listChats() { return check(await sb.from('wa_chats').select('*').order('last_at', { ascending: false }).limit(300)) as WaChat[] },
+    async linkChat(chatId, contactId) { check(await sb.from('messages').update({ contact_id: contactId }).eq('chat_id', chatId).is('contact_id', null)) },
     async aiSummary(contactId) {
       const { data, error } = await sb.functions.invoke('ai-summary', { body: { contact_id: contactId } })
       if (error) {
@@ -247,7 +261,7 @@ export function createSupabaseApi(url: string, anonKey: string): Api {
 
     subscribe(cb) {
       const ch = sb.channel('crm-live')
-      for (const table of ['leads', 'activities', 'contacts'] as const) {
+      for (const table of ['leads', 'activities', 'contacts', 'messages'] as const) {
         ch.on('postgres_changes', { event: '*', schema: 'public', table }, (p) => {
           if (p.eventType === 'INSERT' || p.eventType === 'UPDATE') cb(table, p.eventType)
         })

@@ -47,6 +47,16 @@ export interface ContactPerson { id: string; contact_id: string; name: string; p
 export interface AdCreative { name?: string | null; title?: string | null; body?: string | null; image_url?: string | null; preview_url?: string | null; permalink?: string | null; is_video?: boolean }
 /** שדות נוספים על הליד: תשובות לשאלות הסינון בטופס, פרטי הטופס והמודעה */
 export interface LeadCustom { answers?: { q: string; a: string }[]; form_name?: string; form_id?: string; platform?: string; leadgen_id?: string; ad?: AdCreative; [k: string]: unknown }
+/** הודעת וואטסאפ (נכנסת או יוצאת) */
+export interface Message {
+  id: string; contact_id: string | null; channel: 'whatsapp' | 'sms' | 'email'; direction: 'in' | 'out'
+  body: string | null; media_url?: string | null; media_type?: string | null; file_name?: string | null
+  delivery_status?: string | null; sender_kind: 'user' | 'bot' | 'system' | 'contact'; sender_id?: string | null; sender_name?: string | null
+  chat_id: string | null; phone_e164?: string | null; read_at?: string | null; created_at: string
+}
+export interface WaChat { chat_id: string; contact_id: string | null; phone_e164: string | null; name: string; owner_id: string | null; last_body: string | null; last_media: string | null; last_direction: 'in' | 'out'; last_at: string; unread: number }
+export interface WaStatus { configured: boolean; state?: string | null; phone?: string | null; id_instance?: string; new_chat_as_lead?: boolean }
+export type WaAction = 'status' | 'connect' | 'qr' | 'logout' | 'disconnect' | 'settings' | 'send' | 'history' | 'read'
 export interface Lead {
   id: string; contact_id: string; project_id: string | null; media_id: string | null
   campaign?: string | null; ad_group?: string | null; ad?: string | null
@@ -200,5 +210,12 @@ export interface Api {
   listOpportunities(q: { status?: Opportunity['status']; ownerIds?: string[]; contactId?: string }): Promise<Opportunity[]>
 
   /** עדכוני זמן אמת: נקרא כשיש שינוי בטבלה */
-  subscribe(cb: (table: 'leads' | 'activities' | 'contacts', event: 'INSERT' | 'UPDATE') => void): () => void
+  subscribe(cb: (table: 'leads' | 'activities' | 'contacts' | 'messages', event: 'INSERT' | 'UPDATE') => void): () => void
+  /** וואטסאפ: פעולה בשרת (חיבור, QR, שליחה, היסטוריה, סימון כנקרא) */
+  wa<T = Record<string, unknown>>(action: WaAction, body?: Record<string, unknown>): Promise<T>
+  waStatus(): Promise<WaStatus>
+  listMessages(q: { contactId?: string; chatId?: string }): Promise<Message[]>
+  listChats(): Promise<WaChat[]>
+  /** משייך שיחה ממספר לא מוכר לכרטיס מתעניין */
+  linkChat(chatId: string, contactId: string): Promise<void>
 }

@@ -11,6 +11,7 @@ import ContactForm from './components/ContactForm'
 import Login from './pages/Login'
 import Agenda from './pages/Agenda'
 import Leads from './pages/Leads'
+import WhatsApp from './pages/WhatsApp'
 import Contacts from './pages/Contacts'
 import Calendar from './pages/Calendar'
 import Settings from './pages/Settings'
@@ -73,6 +74,7 @@ function Shell({ user, account }: { user: import('./lib/types').User; account: i
           <Route path="/reports" element={<Reports />} />
           <Route path="/team" element={<Team />} />
           <Route path="/contacts" element={<Contacts />} />
+          <Route path="/whatsapp" element={<WhatsApp />} />
           <Route path="/settings/*" element={<Settings />} />
           <Route path="/soon/:what" element={<ComingSoon />} />
           <Route path="*" element={<Navigate to="/" replace />} />

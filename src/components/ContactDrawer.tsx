@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Ban, CalendarPlus, Check, HandCoins, ListPlus, Mail, Maximize2, MessageCircle, MessageSquare, Minimize2, MoreVertical, Pencil, Phone, Pin, Printer, Sparkles, StickyNote, Table2, Trash2, X } from 'lucide-react'
 import { KindIcon } from './icons'
+import WhatsAppChat from './WhatsAppChat'
 import { LeadOrigin, LeadOriginButton } from './LeadOrigin'
 import { api } from '../lib/api'
 import { useApp } from '../lib/store'
@@ -17,7 +18,6 @@ const tabs: [Tab, string][] = [['file', 'תיק מתעניין'], ['calls', 'ש�
 const later: Partial<Record<Tab, [string, string]>> = {
   docs: ['מסמכי מתעניין', 'העלאת קבצים תיפתח עם חיבור אחסון הקבצים. בינתיים אפשר לצרף קישור לקובץ במשימה או בפגישה.'],
   mailing: ['דיוור ישיר', 'צירוף לרשימות דיוור ייפתח עם חיבור ספק הדיוור. אישור הדיוור של המתעניין נשמר כבר עכשיו בפרטי מתעניין.'],
-  whatsapp: ['וואטסאפ', 'היסטוריית השיחות תופיע כאן אחרי חיבור WhatsApp Business. בינתיים כפתור "הודעה מוכנה" פותח וואטסאפ עם הטקסט.'],
 }
 
 export default function ContactDrawer({ id, onClose }: { id: string; onClose: () => void }) {
@@ -95,7 +95,7 @@ export default function ContactDrawer({ id, onClose }: { id: string; onClose: ()
                 <div className="relative flex items-center justify-between border-y border-line py-1.5">
                   {icon('הוספת משימה', <ListPlus size={22} />, undefined, () => openActivity({ kind: 'task', contactId: c.id, contactName: c.full_name }))}
                   {icon('הוספת פגישה', <CalendarPlus size={22} />, undefined, () => openActivity({ kind: 'meeting', contactId: c.id, contactName: c.full_name }))}
-                  {c.phone && icon('וואטסאפ', <MessageCircle size={22} />, waLink(c.phone_e164), undefined, '#25d366')}
+                  {c.phone && icon('שיחת וואטסאפ', <MessageCircle size={22} />, undefined, () => setTab('whatsapp'), '#25d366')}
                   {c.phone && icon('הודעה מוכנה (SMS / וואטסאפ)', <MessageSquare size={22} />, undefined, () => setTpl(!tpl))}
                   {c.phone && icon('חיוג', <Phone size={22} />, `tel:${c.phone_e164 ?? c.phone}`)}
                   {c.email && icon('מייל', <Mail size={22} />, `mailto:${c.email}`)}
@@ -139,6 +139,7 @@ export default function ContactDrawer({ id, onClose }: { id: string; onClose: ()
               {tab === 'details' && <DetailsTab key={c.updated_at} c={c} saving={patch.isPending} onSave={(p) => patch.mutate(p)} />}
               {tab === 'persons' && <PersonsTab contactId={c.id} />}
               {tab === 'leads' && <LeadsTab contactId={c.id} />}
+              {tab === 'whatsapp' && (c.phone_e164 ? <WhatsAppChat contactId={c.id} contactName={c.full_name} height="h-[calc(100vh-140px)] lg:h-[calc(100vh-90px)]" /> : <div className="card"><Empty title="למתעניין אין מספר טלפון" hint="מוסיפים סלולרי בפרטי מתעניין, ואז אפשר לכתוב לו בוואטסאפ מכאן." /></div>)}
               {tab === 'log' && <LogTab contactId={c.id} />}
               {tab === 'calls' && <CallsTab contactId={c.id} />}
               {tab === 'opps' && <OppsTab contactId={c.id} name={c.full_name} />}

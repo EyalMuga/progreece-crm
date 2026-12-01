@@ -1,4 +1,6 @@
 import { useState } from 'react'
+import { useLocation } from 'react-router-dom'
+import WhatsAppConnect from '../components/WhatsAppConnect'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Pencil, Trash2 } from 'lucide-react'
 import { api } from '../lib/api'
@@ -55,6 +57,7 @@ sections.push(
     fields: [name, { key: 'project_id', label: 'פרויקט', type: 'select', from: 'projects', none: 'כל הפרויקטים', def: null },
       { key: 'media_id', label: 'מקור הגעה', type: 'select', from: 'media', none: 'כל המקורות', def: null },
       { key: 'rep_id', label: 'איש מכירות', type: 'select', from: 'users', none: 'בחירה', def: null, required: true }, order, active] },
+  { id: 'whatsapp', title: 'וואטסאפ', hint: 'חיבור המספר של החברה בסריקת QR, כמו WhatsApp Web. אחרי החיבור כל השיחות נכנסות למערכת, ואפשר לכתוב ללקוחות מכרטיס המתעניין ומתיבת הוואטסאפ.' },
   { id: 'interfaces', title: 'מרכז ממשקים', hint: 'מקורות קליטת לידים: פייסבוק, דפי נחיתה, טפסים ו-API. לכל ממשק קישור משלו, מקור ברירת מחדל ואיש מכירות.', table: 'interfaces', rows: 'interfaces',
     fields: [name, { key: 'kind', label: 'סוג', type: 'select', options: [['form', 'טופס'], ['api', 'API'], ['webhook', 'Webhook']], def: 'api' },
       { key: 'default_media_id', label: 'מקור ברירת מחדל', type: 'select', from: 'media', none: 'ללא', def: null },
@@ -65,7 +68,8 @@ sections.push(
 
 export default function Settings() {
   const { isManager } = useApp()
-  const [cur, setCur] = useState('statuses')
+  const loc = useLocation()
+  const [cur, setCur] = useState<string>((loc.state as { section?: string } | null)?.section ?? 'statuses')
   const s = sections.find((x) => x.id === cur)!
   return (
     <div className="mx-auto max-w-5xl p-4 sm:p-6">
@@ -78,7 +82,7 @@ export default function Settings() {
         </nav>
         <div>
           <p className="mb-3 text-sm text-slate-600">{s.hint}{!isManager && ' לצפייה בלבד: עריכה פתוחה למנהלים.'}</p>
-          {s.id === 'company' ? <Company /> : s.id === 'users' ? <Users /> : <ListEditor key={s.id} s={s} />}
+          {s.id === 'company' ? <Company /> : s.id === 'users' ? <Users /> : s.id === 'whatsapp' ? <WhatsAppConnect /> : <ListEditor key={s.id} s={s} />}
           {s.id === 'interfaces' && <InterfaceLinks />}
           {s.id === 'projects' && <ProjectLinks />}
         </div>

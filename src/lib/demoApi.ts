@@ -1,7 +1,7 @@
 // מצב הדגמה: אותו ממשק כמו Supabase, עם נתוני דוגמה בזיכרון. שום דבר לא נשמר.
 import type {
-  Api, Account, Activity, ActivityInput, AuditEntry, Contact, ContactInput, ContactPerson, Goal, Interface, Invite, Lead, LeadQuery, LeadRow,
-  Lookups, Opportunity, ReportDim, ReportRow, Session, SettingsTable, Summary, Unit, User, Project } from './types'
+  Api, Account, Activity, ActivityInput, AuditEntry, Contact, ContactInput, ContactPerson, Goal, Interface, Invite, Lead, LeadQuery, LeadRow, Lookups, Opportunity, ReportDim, ReportRow, Session, SettingsTable, Summary, Unit, User, Project, Message, WaChat,
+} from './types'
 
 let seed = 42
 const rnd = () => { seed = (seed * 1664525 + 1013904223) % 4294967296; return seed / 4294967296 }
@@ -222,7 +222,32 @@ function syncUnit(o: Opportunity, prevUnit?: string | null) {
 const me = (): User => users[0]
 const findC = (id: string) => contacts.find((c) => c.id === id)!
 const listeners = new Set<Parameters<Api['subscribe']>[0]>()
-const emit = (t: 'leads' | 'activities' | 'contacts', e: 'INSERT' | 'UPDATE') => listeners.forEach((l) => l(t, e))
+const emit = (t: 'leads' | 'activities' | 'contacts' | 'messages', e: 'INSERT' | 'UPDATE') => listeners.forEach((l) => l(t, e))
+
+/* ── וואטסאפ בהדגמה: שיחות לדוגמה, חיבור מדומה, ומענה אוטומטי של "הלקוח" ── */
+const waMsgs: Message[] = []
+const wa = { configured: false, state: 'notAuthorized' as string, phone: null as string | null, new_chat_as_lead: true }
+const chatOf = (e164: string) => e164.replace(/\D/g, '') + '@c.us'
+const addMsg = (m: Partial<Message> & Pick<Message, 'direction' | 'body' | 'chat_id'>, at = new Date()) => {
+  const x: Message = { id: uid(), contact_id: null, channel: 'whatsapp', sender_kind: m.direction === 'in' ? 'contact' : 'user', created_at: iso(at), read_at: m.direction === 'in' ? null : iso(at), delivery_status: m.direction === 'out' ? 'read' : null, ...m }
+  waMsgs.push(x); return x
+}
+{
+  const scripts = [
+    ['היי, ראיתי את המודעה על סלוניקי. אפשר פרטים?', 'היי! בשמחה. מה התקציב שאתה חושב עליו?', 'בערך 200 אלף יורו', 'מעולה, יש לנו כמה דירות מניבות בטווח הזה. מתי נוח לך לשיחה קצרה?', 'מחר אחרי 17:00'],
+    ['שלום, מעוניינת בגולדן ויזה', 'שלום! נשמח לעזור. את מתכוונת לרכישה לבד או עם משפחה?', 'עם בעלי ושני ילדים'],
+    ['כמה עולה דירה בחלקידיקי?', 'יש לנו וילות ודירות נופש מ-180 אלף €. רוצה שאשלח מצגת?', 'כן בבקשה'],
+    ['מתי אפשר להגיע למשרד ברמת גן?'],
+  ]
+  const withPhone = contacts.filter((c) => c.phone_e164).slice(0, 8)
+  withPhone.forEach((c, i) => {
+    const sc = scripts[i % scripts.length]
+    const start = Date.now() - (i * 5 + 1) * 3.6e6
+    sc.forEach((t, k) => addMsg({ contact_id: c.id, chat_id: chatOf(c.phone_e164!), phone_e164: c.phone_e164, direction: k % 2 === 0 ? 'in' : 'out', body: t, sender_id: k % 2 ? c.owner_id : null }, new Date(start + k * 4 * 6e4)))
+    if (i > 2) waMsgs.filter((m) => m.contact_id === c.id).forEach((m) => { m.read_at = m.read_at ?? iso(new Date()) })
+  })
+  addMsg({ chat_id: '972548881234@c.us', phone_e164: '+972548881234', direction: 'in', body: 'ערב טוב, קיבלתי את המספר מחבר. אתם עושים גם השקעות באתונה?', sender_name: 'רון' }, new Date(Date.now() - 50 * 6e4))
+}
 const digits = (s: string) => s.replace(/\D/g, '').replace(/^0+/, '')
 const normPhone = (p: string) => { const d = p.replace(/\D/g, ''); return d ? '+972' + d.replace(/^972/, '').replace(/^0/, '') : '' }
 
@@ -543,6 +568,51 @@ export const demoApi: Api = {
   async deleteInvite(id) { const i = invites.findIndex((x) => x.id === id); if (i >= 0) invites.splice(i, 1) },
 
   subscribe(cb) { listeners.add(cb); return () => listeners.delete(cb) },
+  async wa(action, body = {}) {
+    const out = (v: unknown) => wait(v) as never
+    switch (action) {
+      case 'status': return out({ ...wa })
+      case 'connect': Object.assign(wa, { configured: true, state: 'notAuthorized' }); return out({ configured: true, state: wa.state })
+      case 'qr':
+        if (body.scanned) { Object.assign(wa, { state: 'authorized', phone: '972586021864' }); return out({ type: 'alreadyLogged' }) }
+        return out(wa.state === 'authorized' ? { type: 'alreadyLogged' } : { type: 'demo', message: '' })
+      case 'logout': Object.assign(wa, { state: 'notAuthorized', phone: null }); return out({ ok: true })
+      case 'disconnect': Object.assign(wa, { configured: false, state: 'notAuthorized', phone: null }); return out({ ok: true })
+      case 'settings': wa.new_chat_as_lead = !!body.new_chat_as_lead; return out({ ok: true })
+      case 'history': return out({ imported: 0 })
+      case 'read': {
+        waMsgs.filter((m) => m.direction === 'in' && !m.read_at && (body.contact_id ? m.contact_id === body.contact_id : m.chat_id === body.chat_id)).forEach((m) => { m.read_at = iso(new Date()) })
+        emit('messages', 'UPDATE'); return out({ ok: true })
+      }
+      case 'send': {
+        const text = String(body.text ?? '').trim()
+        if (!text) throw new Error('הודעה ריקה')
+        const c = body.contact_id ? findC(String(body.contact_id)) : null
+        const chat = c?.phone_e164 ? chatOf(c.phone_e164) : String(body.chat_id ?? '')
+        const prev = waMsgs.find((m) => m.chat_id === chat)
+        const m = addMsg({ contact_id: c?.id ?? prev?.contact_id ?? null, chat_id: chat, phone_e164: c?.phone_e164 ?? prev?.phone_e164, direction: 'out', body: text, sender_id: users[0].id, delivery_status: 'sent' })
+        emit('messages', 'INSERT')
+        // בהדגמה "הלקוח" עונה אחרי כמה שניות
+        setTimeout(() => { m.delivery_status = 'read'; addMsg({ contact_id: m.contact_id, chat_id: chat, phone_e164: m.phone_e164, direction: 'in', body: pick(['תודה! אחזור אליך בערב', 'מעולה, מתאים לי', 'אפשר לקבל עוד פרטים במייל?', '👍']) }); emit('messages', 'INSERT') }, 3500)
+        return out({ ok: true, message: m })
+      }
+    }
+    return out({})
+  },
+  async waStatus() { return wait({ configured: wa.configured, state: wa.state, phone: wa.phone, new_chat_as_lead: wa.new_chat_as_lead }) },
+  async listMessages(q) { return wait(waMsgs.filter((m) => (q.contactId ? m.contact_id === q.contactId : m.chat_id === q.chatId)).sort((a, b) => (a.created_at < b.created_at ? -1 : 1))) },
+  async listChats() {
+    const by = new Map<string, Message[]>()
+    for (const m of waMsgs) by.set(m.chat_id!, [...(by.get(m.chat_id!) ?? []), m])
+    const rows: WaChat[] = [...by.entries()].map(([chat_id, list]) => {
+      const last = list.reduce((a, b) => (a.created_at > b.created_at ? a : b))
+      const c = last.contact_id ? contacts.find((x) => x.id === last.contact_id) : null
+      return { chat_id, contact_id: last.contact_id, phone_e164: last.phone_e164 ?? null, name: c?.full_name ?? list.find((x) => x.sender_name)?.sender_name ?? last.phone_e164 ?? chat_id, owner_id: c?.owner_id ?? null,
+        last_body: last.body, last_media: last.media_type ?? null, last_direction: last.direction, last_at: last.created_at, unread: list.filter((x) => x.direction === 'in' && !x.read_at).length }
+    })
+    return wait(rows.sort((a, b) => (a.last_at < b.last_at ? 1 : -1)))
+  },
+  async linkChat(chatId, contactId) { waMsgs.filter((m) => m.chat_id === chatId && !m.contact_id).forEach((m) => { m.contact_id = contactId }); emit('messages', 'UPDATE'); return wait(undefined) },
 }
 
 // הדגמת זמן אמת: ליד חדש נכנס כל כדקה, בלי רענון

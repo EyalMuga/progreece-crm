@@ -97,11 +97,25 @@ select 'project rep can open that contact (1)', count(*) from contacts where fir
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-0000000000a1',false);
 select 'manager sees all (2)', count(*) from leads l join projects p on p.id = l.project_id where p.name = 'פרויקט נפרד';
 
+-- וואטסאפ: מצב חיבור בלי טוקן, הודעות לפי הרשאת הכרטיס
+reset role;
+insert into wa_connections(account_id, id_instance, api_token) select id, '1101', 'secret-token' from accounts where name = 'פרו גריס';
+insert into messages(account_id, contact_id, channel, direction, body, chat_id) select account_id, id, 'whatsapp', 'in', 'שלום', '972541112222@c.us' from contacts where first_name = 'יוסי';
+insert into messages(account_id, channel, direction, body, chat_id, sender_name) select id, 'whatsapp', 'in', 'היי', '972500000001@c.us', 'זר' from accounts where name = 'פרו גריס';
+set role authenticated;
+select 'wa_status has no token (t,f)', (wa_status() ->> 'configured')::boolean, wa_status() ? 'api_token';
+do $$ begin
+  begin perform * from wa_connections; raise exception 'FAIL: token readable';
+  exception when insufficient_privilege then raise notice 'ok: wa_connections not readable'; end;
+end $$;
+select 'admin sees 2 chats', count(*) from wa_chats;
+
 -- נציג 1: רואה רק את שלו
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-0000000000a2',false);
 select 'rep1 sees only own or unassigned contacts', count(*), bool_and(owner_id = auth.uid() or owner_id is null or is_public) from contacts;
 select 'rep1 sees only own leads or leads of own contacts', count(*), bool_and(rep_id = auth.uid() or rep_id is null or (select owner_id from contacts c where c.id = contact_id) = auth.uid()) from leads;
 select 'rep1 search cannot find other rep contact (0)', count(*) from search_contacts('יוסי');
+select 'rep1 sees only the unassigned chat, not other rep contact chat (1)', count(*) from wa_chats;
 with u as (update contacts set notes='x' where first_name='יוסי' returning 1) select 'rep1 update other contact affects (0)', count(*) from u;
 with u as (update contact_statuses set name='hack' returning 1) select 'rep1 cannot edit settings (0)', count(*) from u;
 do $$ begin

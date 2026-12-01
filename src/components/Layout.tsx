@@ -30,6 +30,7 @@ const groups: { title?: string; items: Item[] }[] = [
   { items: [{ to: '/reports', label: 'דוחות', icon: BarChart3 }] },
 ]
 const later: Item[] = [
+  { to: '/whatsapp', label: 'וואטסאפ', icon: MessageCircle },
   { to: '/soon/telephony', label: 'טלפוניה', icon: PhoneCall },
   { to: '/soon/mail', label: 'דואר', icon: Mail },
   { to: '/soon/mailing', label: 'דיוור ישיר', icon: Send },
@@ -120,7 +121,7 @@ export default function Layout({ children }: { children: ReactNode }) {
             <NavLink to="/soon/help" aria-label="עזרה" title="עזרה" className="hidden rounded-full p-1.5 text-[#222] hover:bg-slate-100 sm:block"><HelpCircle size={21} strokeWidth={1.8} /></NavLink>
             <AddMenu />
             <Notifications />
-            <NavLink to="/soon/whatsapp" aria-label="וואטסאפ" title="וואטסאפ" className="hidden rounded-full p-1.5 text-[#222] hover:bg-slate-100 sm:block"><MessageCircle size={21} strokeWidth={1.8} /></NavLink>
+            <WaButton />
             <span className="mr-2 hidden h-8 w-8 shrink-0 items-center justify-center rounded-[6px] bg-brand text-base font-bold text-white sm:flex" title={account.name}>{account.name.slice(0, 1)}</span>
           </div>
         </header>
@@ -309,5 +310,17 @@ function ProjectSwitch() {
         {list.map((p) => <option key={p.id} value={p.id}>{p.name}{p.separate_leads ? ' (נפרד)' : ''}</option>)}
       </select>
     </label>
+  )
+}
+
+/** כפתור וואטסאפ בסרגל העליון, עם מספר ההודעות שלא נקראו */
+function WaButton() {
+  const chats = useQuery({ queryKey: ['messages', 'chats'], queryFn: () => api.listChats(), refetchInterval: 60_000, retry: false })
+  const n = (chats.data ?? []).reduce((t, c) => t + c.unread, 0)
+  return (
+    <NavLink to="/whatsapp" aria-label={`וואטסאפ${n ? `: ${n} הודעות שלא נקראו` : ''}`} title="וואטסאפ" className="relative hidden rounded-full p-1.5 text-[#222] hover:bg-slate-100 sm:block">
+      <MessageCircle size={21} strokeWidth={1.8} />
+      {n > 0 && <span className="num absolute -left-0.5 -top-0.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-[#25d366] px-1 text-[10px] font-bold text-white">{n > 99 ? '99+' : n}</span>}
+    </NavLink>
   )
 }
