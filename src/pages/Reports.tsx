@@ -120,6 +120,7 @@ function SalesBoard({ from, to, reps }: { from: string; to: string; reps: string
   const [top, setTop] = useState<'won' | 'opps'>('won')
   const nav = useNavigate()
   const [list, setList] = useState<{ title: string; opps?: Opportunity[]; meetings?: Activity[] } | null>(null)
+  const [repDrill, setRepDrill] = useState<{ k: string | null; metric: DrillMetric } | null>(null)
   const byRep = useQuery({ queryKey: ['leads', 'report', 'rep', from, to, reps], queryFn: () => api.report('rep', from, to, reps) })
   const opps = useQuery({ queryKey: ['opportunities', 'report', reps], queryFn: () => api.listOpportunities({ ownerIds: reps.length ? reps : undefined }) })
   const meets = useQuery({ queryKey: ['activities', 'report', from, to, reps], queryFn: () => api.listActivities({ from, to, kinds: ['meeting'], ownerIds: reps.length ? reps : undefined, status: 'all' }) })
@@ -159,11 +160,15 @@ function SalesBoard({ from, to, reps }: { from: string; to: string; reps: string
   const users = lookups.users.filter((u) => u.is_active && (!reps.length || reps.includes(u.id)))
   const projects = lookups.projects.map((p) => ({ label: p.name, value: (top === 'won' ? won : opened).filter((o) => o.project_id === p.id).length })).sort((a, b) => b.value - a.value)
   const stat = (label: string, value: string, sub?: string) => <div className="border-b border-line py-3 last:border-0"><div className="text-xs text-slate-600">{label}</div><div className="mt-0.5 text-2xl font-semibold leading-tight text-[#33434f]">{value}</div>{sub && <div className="text-[11px] text-slate-500">{sub}</div>}</div>
-  const cell = (n: number | string, sub?: string, tone = '') => <td className={`!text-center ${tone}`}>{n || ''}{sub && n ? <div className="text-[11px] text-slate-500">{sub}</div> : null}</td>
+  const cell = (n: number | string, sub?: string, tone = '', fn?: () => void) => <td className={`!text-center ${tone}`}>{n && fn ? <button title="ממי המספר מורכב? לחיצה מציגה את הרשימה" className="rounded px-1.5 text-inherit underline decoration-dotted underline-offset-4 hover:bg-brand-soft hover:text-brand" onClick={fn}>{n}</button> : n || ''}{sub && n ? <div className="text-[11px] text-slate-500">{sub}</div> : null}</td>
+  const L1 = (k: string | null, metric: DrillMetric) => () => setRepDrill({ k, metric })
+  const M = (t: string, meetings: Activity[]) => () => setList({ title: t, meetings })
+  const O = (t: string, o: Opportunity[]) => () => setList({ title: t, opps: o })
   const head2 = ['קיימים', 'חדשים', 'סה"כ בפרויקט', 'שתואמו', 'פגישה ראשונה', 'פגישה 2+', 'נפתחו', 'הפכו לעסקה', 'מוזנחות', 'לא רלוונטי', 'יעד', 'נחתמו', 'הפרש מיעד', 'בוטלו']
 
   return (
     <div className="space-y-4">
+      {repDrill && <Drill dim="rep" k={repDrill.k} metric={repDrill.metric} from={from} to={to} reps={reps} onClose={() => setRepDrill(null)} />}
       {list?.opps && <DealsDialog title={list.title} sub={`${fmtDateTime(from).slice(0, 8)} עד ${fmtDateTime(to).slice(0, 8)}`} opps={list.opps} onClose={() => setList(null)} />}
       {list?.meetings && <MeetingsDialog title={list.title} meetings={list.meetings} onClose={() => setList(null)} />}
       <section className="card grid gap-4 p-5 sm:grid-cols-3">
@@ -227,17 +232,17 @@ function SalesBoard({ from, to, reps }: { from: string; to: string; reps: string
               return (
                 <tr key={u.id}>
                   <td className="font-semibold">{userName(u.id)}</td>
-                  {cell(r?.returning_leads ?? 0)}{cell(r ? r.leads - r.returning_leads : 0, r ? `(${pct(r.leads - r.returning_leads, r.leads)})` : '')}{cell(handled)}
-                  {cell(um.length)}{cell(um.filter((m) => order.get(m.id) === 1).length, `(${pct(um.filter((m) => order.get(m.id) === 1).length, um.length)})`)}{cell(um.filter((m) => (order.get(m.id) ?? 0) > 1).length, `(${pct(um.filter((m) => (order.get(m.id) ?? 0) > 1).length, um.length)})`)}
-                  {cell(uo.length)}{cell(uo.filter((o) => o.status === 'won').length, `(${pct(uo.filter((o) => o.status === 'won').length, uo.length)})`)}{cell(stale.filter((o) => o.owner_id === u.id).length)}{cell(ul.length, '', '!text-alert')}
-                  {cell(tg)}{cell(uw.length, moneyAll(sumByCur(uw), ''))}{cell(tg ? uw.length - tg : '')}{cell(ul.length)}
+                  {cell(r?.returning_leads ?? 0, '', '', L1(u.full_name, 'returning'))}{cell(r ? r.leads - r.returning_leads : 0, r ? `(${pct(r.leads - r.returning_leads, r.leads)})` : '', '', L1(u.full_name, 'new'))}{cell(handled, '', '', L1(u.full_name, 'treated'))}
+                  {cell(um.length, '', '', M(`פגישות שתואמו: ${u.full_name}`, um))}{cell(um.filter((m) => order.get(m.id) === 1).length, `(${pct(um.filter((m) => order.get(m.id) === 1).length, um.length)})`, '', M(`פגישה ראשונה: ${u.full_name}`, um.filter((m) => order.get(m.id) === 1)))}{cell(um.filter((m) => (order.get(m.id) ?? 0) > 1).length, `(${pct(um.filter((m) => (order.get(m.id) ?? 0) > 1).length, um.length)})`, '', M(`פגישה 2+: ${u.full_name}`, um.filter((m) => (order.get(m.id) ?? 0) > 1)))}
+                  {cell(uo.length, '', '', O(`הזדמנויות שנפתחו: ${u.full_name}`, uo))}{cell(uo.filter((o) => o.status === 'won').length, `(${pct(uo.filter((o) => o.status === 'won').length, uo.length)})`, '', O(`הזדמנויות שהפכו לעסקה: ${u.full_name}`, uo.filter((o) => o.status === 'won')))}{cell(stale.filter((o) => o.owner_id === u.id).length, '', '', O(`הזדמנויות מוזנחות: ${u.full_name}`, stale.filter((o) => o.owner_id === u.id)))}{cell(ul.length, '', '!text-alert', O(`לא רלוונטי: ${u.full_name}`, ul))}
+                  {cell(tg)}{cell(uw.length, moneyAll(sumByCur(uw), ''), '', O(`עסקאות שנחתמו: ${u.full_name}`, uw))}{cell(tg ? uw.length - tg : '')}{cell(ul.length, '', '', O(`עסקאות שבוטלו: ${u.full_name}`, ul))}
                 </tr>
               )
             })}
-            <tr className="[&>td]:!bg-[#f1f3f8] [&>td]:!font-semibold [&>td]:!text-ink"><td>סה"כ</td><td className="!text-center">{L.ret}</td><td className="!text-center">{L.leads - L.ret}</td><td className="!text-center">{L.handled}</td>
-              <td className="!text-center">{ms.length}</td><td className="!text-center">{first.length}</td><td className="!text-center">{again.length}</td>
-              <td className="!text-center">{opened.length}</td><td className="!text-center">{opened.filter((o) => o.status === 'won').length}</td><td className="!text-center">{stale.length}</td><td className="!text-center">{lost.length}</td>
-              <td className="!text-center">{teamTarget || ''}</td><td className="!text-center">{won.length}</td><td className="!text-center">{teamTarget ? won.length - teamTarget : ''}</td><td className="!text-center">{lost.length}</td></tr>
+            <tr className="[&>td]:!bg-[#f1f3f8] [&>td]:!font-semibold [&>td]:!text-ink"><td>סה"כ</td>{cell(L.ret, '', '', L1(null, 'returning'))}{cell(L.leads - L.ret, '', '', L1(null, 'new'))}{cell(L.handled, '', '', L1(null, 'treated'))}
+              {cell(ms.length, '', '', M('פגישות שתואמו', ms))}{cell(first.length, '', '', M('פגישה ראשונה', first))}{cell(again.length, '', '', M('פגישה 2+', again))}
+              {cell(opened.length, '', '', O('הזדמנויות שנפתחו', opened))}{cell(opened.filter((o) => o.status === 'won').length, '', '', O('הזדמנויות שהפכו לעסקה', opened.filter((o) => o.status === 'won')))}{cell(stale.length, '', '', O('הזדמנויות מוזנחות', stale))}{cell(lost.length, '', '', O('לא רלוונטי', lost))}
+              {cell(teamTarget || '')}{cell(won.length, '', '', O('עסקאות שנחתמו', won))}{cell(teamTarget ? won.length - teamTarget : '')}{cell(lost.length, '', '', O('עסקאות שבוטלו', lost))}</tr>
           </tbody>
         </table>
       </section>

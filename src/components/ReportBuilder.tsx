@@ -11,8 +11,8 @@ import { DealsDialog, LeadsDialog, MeetingsDialog, moneyAll, sumByCur } from './
 import type { LeadRow } from '../lib/types'
 
 const pct = (a: number, b: number) => (b ? `${Math.round((a / b) * 100)}%` : '—')
-export type DrillMetric = 'leads' | 'new' | 'returning' | 'handled' | 'unhandled' | 'not_relevant' | 'meetings' | 'won'
-const drillLabel: Record<DrillMetric, string> = { leads: 'לידים', new: 'לידים חדשים', returning: 'לידים חוזרים', handled: 'לידים שטופלו', unhandled: 'לידים שלא טופלו', not_relevant: 'לא רלוונטי', meetings: 'פגישות', won: 'עסקאות' }
+export type DrillMetric = 'treated' | 'leads' | 'new' | 'returning' | 'handled' | 'unhandled' | 'not_relevant' | 'meetings' | 'won'
+const drillLabel: Record<DrillMetric, string> = { treated: 'מתעניינים שטופלו', leads: 'לידים', new: 'לידים חדשים', returning: 'לידים חוזרים', handled: 'לידים שטופלו', unhandled: 'לידים שלא טופלו', not_relevant: 'לא רלוונטי', meetings: 'פגישות', won: 'עסקאות' }
 export const isDrill = (k: string): k is DrillMetric => k in drillLabel
 const tzFmt = (o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Jerusalem', hour12: false, ...o })
 const fDay = tzFmt({ year: 'numeric', month: '2-digit', day: '2-digit' }), fHour = tzFmt({ hour: '2-digit' }), fWd = tzFmt({ weekday: 'short' })
@@ -46,7 +46,7 @@ export function Drill({ dim, k, metric, from, to, reps, label, onClose }: { dim:
   }
   const exact = dim !== 'city' && dim !== 'interface'   // בממדים האלה אין לנו את הנתון ברשימה, מציגים את כל התקופה
   const base = (leads.data?.rows ?? []).filter((l) => k == null || !exact || keyOf(l) === k)
-  const list = base.filter((l) => metric === 'new' ? !l.is_returning : metric === 'returning' ? l.is_returning : metric === 'handled' ? l.status === 'handled' : metric === 'unhandled' ? l.status === 'new' : metric === 'not_relevant' ? l.status === 'not_relevant' : true)
+  const list = base.filter((l) => metric === 'new' ? !l.is_returning : metric === 'returning' ? l.is_returning : metric === 'handled' ? l.status === 'handled' : metric === 'treated' ? l.status !== 'new' : metric === 'unhandled' ? l.status === 'new' : metric === 'not_relevant' ? l.status === 'not_relevant' : true)
   const title = `${drillLabel[metric]}${k != null ? `: ${label ?? k}` : ''}`
   const sub = !exact && k != null ? 'בממד הזה מוצגות כל הרשומות של התקופה' : undefined
   const first = new Map<string, string>(); for (const l of base) if (!first.has(l.contact_id) || l.created_at < first.get(l.contact_id)!) first.set(l.contact_id, l.created_at)
