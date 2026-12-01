@@ -130,20 +130,21 @@ Content-Type: application/json
           <Code code={fetchCode} />
         </>}
         {tab === 'fb' && <>
-          <p className="text-sm font-semibold text-[#333c44]">הדרך המהירה (בלי אפליקציה): Zapier / Make</p>
+          <p className="text-sm font-semibold text-[#333c44]">Zapier</p>
           <Steps items={[
-            'ב-Zapier: טריגר Facebook Lead Ads ← New Lead, בוחרים את העמוד והטופס (או "כל הטפסים").',
-            <>פעולה: Webhooks by Zapier ← POST, ב-URL מדביקים <Url url={u} />, Payload Type: Form.</>,
-            'ב-Data ממפים: name ← Full Name, phone ← Phone Number, email ← Email, media ← facebook, campaign ← Campaign Name, ad_group ← Adset Name, ad ← Ad Name. כל שאלת סינון מוסיפים כשורה עם נוסח השאלה.',
-            'הזאפ של במבי נשאר כמו שהוא. זה זאפ נוסף.',
+            'טריגר: Facebook Lead Ads ← New Lead. בוחרים את העמוד ואת הטופס, או "כל הטפסים". אם כבר יש זאפ שמעביר לידים למערכת אחרת, מוסיפים לו צעד ולא בונים חדש.',
+            <>פעולה: Webhooks by Zapier ← POST. ב-URL מדביקים <Url url={u} />, Payload Type: Form.</>,
+            'ב-Data ממפים: name ← Full Name, phone ← Phone Number, email ← Email, media ← facebook, campaign ← Campaign Name, ad_group ← Adset Name, ad ← Ad Name. לכל שאלת סינון מוסיפים שורה עם נוסח השאלה.',
+            'לוחצים Test ורואים את הליד בטבלת הלידים. אחר כך Publish.',
           ]} />
-          <p className="text-sm font-semibold text-[#333c44]">החיבור המלא (מומלץ): Webhook ישיר מ-Meta</p>
+          <p className="text-sm font-semibold text-[#333c44]">Make</p>
           <Steps items={[
-            'ב-Meta for Developers יוצרים אפליקציה (לא צריך לבטל את של במבי, עמוד יכול להיות מחובר לכמה אפליקציות).',
-            <>Webhooks ← Page ← שדה <span dir="ltr">leadgen</span>. Callback URL: <Url url={u} />, Verify token: מה שאחרי <span dir="ltr">key=</span>.</>,
-            <>שומרים ב-Supabase את הסודות <span dir="ltr">FB_PAGE_ACCESS_TOKEN</span> (הרשאת leads_retrieval) ו-<span dir="ltr">FB_APP_SECRET</span>, ולמודעה עצמה גם <span dir="ltr">FB_ADS_ACCESS_TOKEN</span> (ads_read).</>,
-            'כך נקלטים גם נוסח שאלות הסינון והמודעה (תמונה, טקסט, קישור), ולא רק השדות.',
+            'מודול ראשון: Facebook Lead Ads ← New Lead. מחברים את חשבון הפייסבוק ובוחרים עמוד וטופס.',
+            <>מודול שני: HTTP ← Make a request. URL: <Url url={u} />, Method: POST, Body type: Application/x-www-form-urlencoded.</>,
+            'בשדות: name, phone, email מהליד, media עם הערך facebook, ו-campaign, ad_group, ad משמות הקמפיין, הסדרה והמודעה. לכל שאלת סינון מוסיפים שדה עם נוסח השאלה.',
+            'מריצים Run once עם ליד בדיקה, ואז מפעילים את התרחיש (Scheduling: Immediately).',
           ]} />
+          <p className="text-xs text-[#5b6770]">חיבור ישיר בלי Zapier או Make: הכפתור "התחברות עם פייסבוק" שמעל. הוא שומר גם את המודעה עצמה (תמונה, טקסט, קישור).</p>
         </>}
         {tab === 'google' && <>
           <Steps items={[
