@@ -6,6 +6,7 @@ import { useApp } from '../lib/store'
 import type { LeadQuery, LeadRow, LeadStatus, SavedView } from '../lib/types'
 import { addDays, downloadCsv, endOfDay, fmtDateTime, fmtDuration, leadStatusLabel, startOfDay, toDateInput, waLink } from '../lib/util'
 import { Badge, Btn, Empty, ErrorNote, Modal, Pager, Spinner } from '../components/ui'
+import { LeadOriginButton, leadAnswers } from '../components/LeadOrigin'
 import { Donut, Gauge } from '../components/charts'
 
 const statusColor: Record<LeadStatus, string> = { new: '#ed1e79', handled: '#8cc63f', not_relevant: '#94a3b8' }
@@ -22,6 +23,10 @@ const allCols: Col[] = [
   { key: 'media', label: 'מקור הגעה', on: true, ...t(media) },
   { key: 'project', label: 'מוצר', on: true, ...t((l, x) => x.lookups.projects.find((p) => p.id === l.project_id)?.name) },
   { key: 'cstatus', label: 'סטטוס', on: true, ...t((l, x) => cstatus(l, x)?.name) },
+  { key: 'origin', label: 'קמפיין / מודעה', on: true, render: (l) => (l.campaign || l.ad || l.custom?.answers?.length || l.custom?.ad)
+      ? <span className="inline-flex max-w-52 items-center gap-1"><LeadOriginButton lead={l} /><span className="truncate text-right" title={[l.campaign, l.ad].filter(Boolean).join(' / ')}>{l.ad ?? l.campaign ?? 'פרטי הטופס'}</span></span> : '',
+    text: (l) => [l.campaign, l.ad_group, l.ad].filter(Boolean).join(' / ') },
+  { key: 'answers', label: 'תשובות סינון', on: false, render: (l) => <span className="block max-w-72 truncate" title={leadAnswers(l).map((x) => `${x.q} ${x.a}`).join('\n')}>{leadAnswers(l).map((x) => x.a).join(' · ')}</span>, text: (l) => leadAnswers(l).map((x) => `${x.q} ${x.a}`).join(' | ') },
   { key: 'phone_work', label: 'טלפון', on: true, render: (l) => <span className="num">{l.contact_phone_work}</span>, text: (l) => l.contact_phone_work ?? '' },
   { key: 'phone', label: 'סלולרי', on: true, render: (l) => <span className="num">{l.contact_phone}</span>, text: (l) => l.contact_phone ?? '' },
   { key: 'created_at', label: 'תאריך ליד', sort: 'created_at', on: true, render: (l) => <span className="num">{fmtDateTime(l.created_at)}</span>, text: (l) => fmtDateTime(l.created_at) },
@@ -58,10 +63,10 @@ export default function Leads() {
   const [sms, setSms] = useState(false)
   const [colsOpen, setColsOpen] = useState(false)
   const [on, setOn] = useState<Set<string>>(() => {
-    try { const s = localStorage.getItem('leads.cols.v3'); if (s) return new Set(JSON.parse(s) as string[]) } catch { /* אין אחסון */ }
+    try { const s = localStorage.getItem('leads.cols.v4'); if (s) return new Set(JSON.parse(s) as string[]) } catch { /* אין אחסון */ }
     return new Set(allCols.filter((c) => c.on).map((c) => c.key))
   })
-  useEffect(() => { try { localStorage.setItem('leads.cols.v3', JSON.stringify([...on])) } catch { /* אין אחסון */ } }, [on])
+  useEffect(() => { try { localStorage.setItem('leads.cols.v4', JSON.stringify([...on])) } catch { /* אין אחסון */ } }, [on])
   useEffect(() => { const x = setTimeout(() => setDeb(search), 200); return () => clearTimeout(x) }, [search])
   useEffect(() => { setPage(0); setSel(new Set()) }, [from, to, status, rep, mediaId, project, deb])
 

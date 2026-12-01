@@ -2,10 +2,11 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Ban, CalendarPlus, Check, HandCoins, ListPlus, Mail, Maximize2, MessageCircle, MessageSquare, Minimize2, MoreVertical, Pencil, Phone, Pin, Printer, Sparkles, StickyNote, Table2, Trash2, X } from 'lucide-react'
 import { KindIcon } from './icons'
+import { LeadOrigin, LeadOriginButton } from './LeadOrigin'
 import { api } from '../lib/api'
 import { useApp } from '../lib/store'
 import type { Activity, ActivityKind, Contact, ContactInput } from '../lib/types'
-import { fmtDate, fmtDateTime, fmtDuration, kindLabel, leadStatusLabel, timeAgo, waLink } from '../lib/util'
+import { fmtDate, fmtDateTime, kindLabel, leadStatusLabel, timeAgo, waLink } from '../lib/util'
 import { Badge, Btn, Empty, ErrorNote, Field, Spinner } from './ui'
 import { eur } from './charts'
 
@@ -287,7 +288,7 @@ function FileTab({ c, onPatch }: { c: Contact; onPatch: (p: ContactInput) => voi
                     <td>{fmtDate(l.created_at)}</td>
                     <td><KindIcon kind="lead" title="ליד" /></td>
                     <td>{userName(l.rep_id)}</td>
-                    <td className="!whitespace-normal"><b className="font-semibold">ליד</b> · {lookups.media.find((m) => m.id === l.media_id)?.name ?? 'ללא מדיה'}{l.campaign || l.utm_campaign ? ` · ${l.campaign ?? l.utm_campaign}` : ''}{l.content ? ` · ${l.content}` : ''}</td>
+                    <td className="!whitespace-normal"><b className="font-semibold">ליד</b> · {lookups.media.find((m) => m.id === l.media_id)?.name ?? 'ללא מדיה'}{l.campaign || l.utm_campaign ? ` · ${l.campaign ?? l.utm_campaign}` : ''}{l.ad ? ` · ${l.ad}` : ''}{l.content ? ` · ${l.content}` : ''} <LeadOriginButton lead={l} label="מודעה ותשובות" className="text-xs" /></td>
                     <td>{l.status === 'new' ? <span className="font-semibold text-alert" dir="ltr">To Contact</span> : <span className="text-slate-500">{leadStatusLabel[l.status]}</span>}</td>
                     <td />
                   </tr>
@@ -452,32 +453,11 @@ function PersonsTab({ contactId }: { contactId: string }) {
 }
 
 function LeadsTab({ contactId }: { contactId: string }) {
-  const { lookups, userName } = useApp()
   const q = useQuery({ queryKey: ['leads', 'contact', contactId], queryFn: () => api.contactLeads(contactId) })
   if (q.isLoading) return <Spinner />
   if (!q.data?.length) return <div className="card"><Empty title="אין לידים למתעניין הזה" /></div>
-  return (
-    <div className="space-y-2">
-      {q.data.map((l) => {
-        const utm = [['source', l.utm_source], ['medium', l.utm_medium], ['campaign', l.utm_campaign], ['content', l.utm_content], ['term', l.utm_term]].filter(([, v]) => v)
-        return (
-          <div key={l.id} className="card p-3 text-sm">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="font-medium text-ink">{lookups.media.find((m) => m.id === l.media_id)?.name ?? 'ללא מקור'}</span>
-              <Badge color={l.status === 'new' ? '#dc2626' : l.status === 'handled' ? '#16a34a' : '#94a3b8'}>{leadStatusLabel[l.status]}</Badge>
-              {l.is_returning && <Badge color="#7c3aed">ליד חוזר</Badge>}
-              <span className="mr-auto text-xs text-slate-500">{fmtDateTime(l.created_at)}</span>
-            </div>
-            <div className="mt-1 text-xs text-slate-600">
-              {[lookups.projects.find((p) => p.id === l.project_id)?.name, l.campaign, l.device, userName(l.rep_id) && `נציג: ${userName(l.rep_id)}`, l.response_seconds != null && `זמן תגובה: ${fmtDuration(l.response_seconds)}`].filter(Boolean).join(' · ')}
-            </div>
-            {l.content && <p className="mt-1.5 text-slate-700">{l.content}</p>}
-            {utm.length > 0 && <div className="mt-1.5 flex flex-wrap gap-1">{utm.map(([k, v]) => <span key={k} dir="ltr" className="rounded bg-slate-100 px-1.5 py-0.5 text-[11px] text-slate-600">utm_{k}={v}</span>)}</div>}
-          </div>
-        )
-      })}
-    </div>
-  )
+  // כל ליד: המודעה שממנה הגיע ותשובות לשאלות הסינון שלו
+  return <div className="space-y-3">{q.data.map((l) => <div key={l.id} className="card p-3"><LeadOrigin lead={l} /></div>)}</div>
 }
 
 const fieldNames: Record<string, string> = {

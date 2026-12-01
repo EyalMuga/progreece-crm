@@ -93,6 +93,16 @@ let auditId = 1
 const log = (contact_id: string, entity: string, action: string, before: AuditEntry['before'] = null, after: AuditEntry['after'] = null, at = new Date()) =>
   audit.push({ id: auditId++, contact_id, entity, action, user_id: 'u1', before, after, created_at: iso(at) })
 
+// מודעות לדוגמה למצב הדגמה (בלי תמונות אמיתיות)
+const demoAds = [
+  { id: '120210000000001', campaign: 'סלוניקי | לידים | נובמבר', adset: 'משקיעים 35-60 | ישראל', name: 'דירה מניבה בסלוניקי – וידאו', form: 'טופס השקעה בסלוניקי', video: true,
+    title: 'דירה מניבה בסלוניקי מ-120 אלף €', body: 'תשואה שנתית צפויה של 6–7%, ניהול מלא עד מפתח. השאירו פרטים ונחזור אליכם עם הדירות הזמינות.' },
+  { id: '120210000000002', campaign: 'Porfira 5 | השקה', adset: 'Lookalike 3% | רוכשים', name: 'Porfira 5 – קרוסלה', form: 'Porfira 5 – הרשמה מוקדמת', video: false,
+    title: 'Porfira 5: 12 דירות חדשות בקלמריה', body: 'מחירי השקה למשקיעים ישראלים, ליווי משפטי ומימון. הרשמה מוקדמת לפני הפתיחה לציבור.' },
+  { id: '120210000000003', campaign: 'גולדן ויזה | לידים', adset: 'Broad | 30-65', name: 'גולדן ויזה – תמונה', form: 'גולדן ויזה ביוון', video: false,
+    title: 'אזרחות אירופית דרך נדל"ן ביוון', body: 'כל התנאים של תוכנית הגולדן ויזה במקום אחד. השאירו פרטים לשיחת התאמה.' },
+]
+
 function addLead(c: Contact, at: Date, extra: Partial<Lead> = {}): Lead {
   const m = pick(media)
   const paid = m.channel === 'ממומן'
@@ -102,6 +112,23 @@ function addLead(c: Contact, at: Date, extra: Partial<Lead> = {}): Lead {
     utm_campaign: paid ? pick(campaigns) : null, device: pick(['mobile', 'mobile', 'desktop']), city: c.city ?? null,
     content: pick(contents), status: 'new', stage_id: stages[0].id, rep_id: c.owner_id, handled_at: null,
     response_seconds: null, is_returning: false, created_at: iso(at), ...extra,
+  }
+  if (/face|insta/i.test(m.name) && !extra.custom) {
+    const ad = pick(demoAds)
+    Object.assign(l, {
+      campaign: ad.campaign, ad_group: ad.adset, ad: ad.name, campaign_id: '1202' + Math.floor(rnd() * 1e9), adgroup_id: '1203' + Math.floor(rnd() * 1e9), ad_id: ad.id,
+      utm_source: rnd() < 0.3 ? 'instagram' : 'facebook',
+      custom: {
+        form_name: ad.form, platform: rnd() < 0.3 ? 'ig' : 'fb',
+        answers: [
+          { q: 'מה התקציב שלך להשקעה?', a: pick(['עד 150 אלף €', '150–250 אלף €', '250–400 אלף €', 'מעל 400 אלף €']) },
+          { q: 'מתי מתכננים לרכוש?', a: pick(['בחודשים הקרובים', 'תוך חצי שנה', 'תוך שנה', 'רק בודק']) },
+          { q: 'האם יש לך הון עצמי זמין?', a: pick(['כן', 'כן, חלקי', 'לא']) },
+          { q: 'איזה אזור מעניין אותך?', a: pick(['סלוניקי', 'אתונה', 'חלקידיקי', 'פתוח להצעות']) },
+        ],
+        ad: { name: ad.name, title: ad.title, body: ad.body, preview_url: null, is_video: ad.video },
+      },
+    })
   }
   leads.push(l)
   return l

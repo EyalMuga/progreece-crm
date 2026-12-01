@@ -43,6 +43,10 @@ export type ContactInput = Partial<Omit<Contact, 'id' | 'full_name' | 'created_a
 
 export interface ContactPerson { id: string; contact_id: string; name: string; phone?: string | null; email?: string | null; relation?: string | null }
 
+/** המודעה שממנה הגיע הליד (נשמרת על הליד ברגע הקליטה) */
+export interface AdCreative { name?: string | null; title?: string | null; body?: string | null; image_url?: string | null; preview_url?: string | null; permalink?: string | null; is_video?: boolean }
+/** שדות נוספים על הליד: תשובות לשאלות הסינון בטופס, פרטי הטופס והמודעה */
+export interface LeadCustom { answers?: { q: string; a: string }[]; form_name?: string; form_id?: string; platform?: string; leadgen_id?: string; ad?: AdCreative; [k: string]: unknown }
 export interface Lead {
   id: string; contact_id: string; project_id: string | null; media_id: string | null
   campaign?: string | null; ad_group?: string | null; ad?: string | null
@@ -50,6 +54,7 @@ export interface Lead {
   utm_content?: string | null; utm_term?: string | null
   gclid?: string | null; fbclid?: string | null; fbc?: string | null; unit_id?: string | null; campaign_id?: string | null; adgroup_id?: string | null; ad_id?: string | null
   device?: string | null; city?: string | null; content?: string | null
+  custom?: LeadCustom | null
   status: LeadStatus; stage_id: string | null; rep_id: string | null
   handled_at: string | null; response_seconds: number | null; is_returning: boolean
   created_at: string

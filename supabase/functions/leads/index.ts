@@ -9,6 +9,8 @@
 //     Verify token  = המפתח עצמו (lk_...)
 //     דורש סוד FB_PAGE_ACCESS_TOKEN (טוקן עמוד עם leads_retrieval) כדי למשוך את פרטי הליד.
 //     מומלץ גם FB_APP_SECRET: אז נבדקת חתימת X-Hub-Signature-256 של פייסבוק.
+//     לכל ליד נשמרים נוסח שאלות הסינון והתשובות, והמודעה (כותרת, טקסט, תמונה, קישור תצוגה).
+//     למשיכת המודעה צריך הרשאת ads_read: סוד FB_ADS_ACCESS_TOKEN (טוקן System User), אחרת מנסים עם טוקן העמוד.
 //
 // פריסה: supabase functions deploy leads --no-verify-jwt
 import { createClient } from 'npm:@supabase/supabase-js@2'
@@ -59,6 +61,49 @@ async function verifySignature(req: Request, raw: string): Promise<boolean> {
   return diff === 0
 }
 
+// ── פייסבוק: נוסח השאלות בטופס, והמודעה שממנה הגיע הליד ──
+const graph = (path: string, token: string) =>
+  fetch(`https://graph.facebook.com/v21.0/${path}${path.includes('?') ? '&' : '?'}access_token=${encodeURIComponent(token)}`)
+    .then(async (r) => (r.ok ? r.json() : null)).catch(() => null)
+
+type Question = { key: string; label?: string; type?: string; options?: { key: string; value: string }[] }
+const forms = new Map<string, Promise<{ name?: string; questions?: Question[] } | null>>()
+const formOf = (id: string, token: string) => {
+  if (!forms.has(id)) forms.set(id, graph(`${id}?fields=name,questions`, token))
+  return forms.get(id)!
+}
+
+// שדות שהם פרטי קשר ולא שאלות סינון
+const contactKeys = new Set(['full_name', 'first_name', 'last_name', 'phone_number', 'email', 'city', 'fullname', 'phone', 'name'])
+
+export function answersFrom(fieldData: { name: string; values: string[] }[], questions: Question[] = []) {
+  const byKey = new Map(questions.map((q) => [q.key, q]))
+  return fieldData.filter((f) => !contactKeys.has(f.name.toLowerCase()) && byKey.get(f.name)?.type?.toUpperCase() !== 'PHONE' && byKey.get(f.name)?.type?.toUpperCase() !== 'EMAIL')
+    .map((f) => {
+      const q = byKey.get(f.name)
+      const vals = (f.values ?? []).map((v) => q?.options?.find((o) => o.key === v)?.value ?? v)
+      return { q: q?.label ?? f.name.replace(/_/g, ' '), a: vals.join(', ').replace(/_/g, ' ') }
+    }).filter((x) => x.a)
+}
+
+async function adOf(adId: string, token: string) {
+  const ad = await graph(`${adId}?fields=name,preview_shareable_link,creative{title,body,image_url,thumbnail_url,video_id,effective_object_story_id,instagram_permalink_url,object_story_spec}`, token)
+  if (!ad) return null
+  const cr = ad.creative ?? {}
+  const spec = cr.object_story_spec ?? {}
+  const link = spec.link_data ?? {}, video = spec.video_data ?? {}
+  const story = cr.effective_object_story_id as string | undefined
+  return {
+    name: ad.name ?? null,
+    title: cr.title ?? link.name ?? video.title ?? null,
+    body: cr.body ?? link.message ?? video.message ?? null,
+    image_url: cr.image_url ?? link.picture ?? video.image_url ?? cr.thumbnail_url ?? null,
+    preview_url: ad.preview_shareable_link ?? null,
+    permalink: cr.instagram_permalink_url ?? (story ? `https://www.facebook.com/${story}` : null),
+    is_video: !!(cr.video_id || video.video_id),
+  }
+}
+
 Deno.serve(async (req) => {
   const url = new URL(req.url)
   const key = url.searchParams.get('key') ?? ''
@@ -91,12 +136,22 @@ Deno.serve(async (req) => {
       for (const ch of entry.changes ?? []) {
         if (ch.field !== 'leadgen') continue
         const v = ch.value
-        const r = await fetch(`https://graph.facebook.com/v21.0/${v.leadgen_id}?fields=field_data,campaign_name,adset_name,ad_name,campaign_id,adset_id,ad_id,platform&access_token=${token}`)
+        const r = await fetch(`https://graph.facebook.com/v21.0/${v.leadgen_id}?fields=field_data,form_id,campaign_name,adset_name,ad_name,campaign_id,adset_id,ad_id,platform,is_organic&access_token=${token}`)
         const lead = await r.json()
         if (!r.ok) { results.push({ leadgen_id: v.leadgen_id, error: lead?.error?.message ?? 'graph error' }); continue }
-        const fields = Object.fromEntries(((lead.field_data ?? []) as { name: string; values: string[] }[]).map((f) => [f.name, f.values?.[0]]))
+        const fieldData = (lead.field_data ?? []) as { name: string; values: string[] }[]
+        const fields = Object.fromEntries(fieldData.map((f) => [f.name, f.values?.[0]]))
+        const adId = lead.ad_id ?? v.ad_id, formId = lead.form_id ?? v.form_id
+        // נוסח השאלות והמודעה. טוקן מודעות (ads_read) אם הוגדר, אחרת טוקן העמוד. כישלון לא עוצר את קליטת הליד.
+        const adsToken = Deno.env.get('FB_ADS_ACCESS_TOKEN') || token
+        const [form, ad] = await Promise.all([formId ? formOf(formId, token) : null, adId ? adOf(adId, adsToken) : null])
+        const base = normalize(fields)
         const payload = {
-          ...normalize(fields), media: 'facebook', utm_source: lead.platform === 'ig' ? 'instagram' : 'facebook',
+          ...base, media: 'facebook', utm_source: lead.platform === 'ig' ? 'instagram' : 'facebook',
+          lead_custom: {
+            answers: answersFrom(fieldData, form?.questions), form_id: formId ?? null, form_name: form?.name ?? null,
+            platform: lead.platform ?? null, leadgen_id: v.leadgen_id, ...(ad ? { ad } : {}),
+          },
           campaign: lead.campaign_name, ad_group: lead.adset_name, ad: lead.ad_name,
           campaign_id: lead.campaign_id ?? v.campaign_id, adgroup_id: lead.adset_id ?? v.adgroup_id, ad_id: lead.ad_id ?? v.ad_id,
           idempotency_key: `fb_${v.leadgen_id}`,
