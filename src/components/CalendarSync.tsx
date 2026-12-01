@@ -39,17 +39,17 @@ export default function CalendarSync({ onClose }: { onClose: () => void }) {
           <div className="card p-3">
             <h3 className="mb-1.5 text-sm font-semibold text-ink">יומן גוגל</h3>
             <p className="mb-2 text-xs text-slate-600">במחשב: יומנים אחרים ← + ← "מכתובת אתר", ומדביקים את הקישור.</p>
-            <a className="text-xs font-semibold text-[#1787b8] underline" target="_blank" rel="noreferrer" href={url ? `https://calendar.google.com/calendar/r?cid=${encodeURIComponent(webcal)}` : undefined}>הוספה ליומן גוגל</a>
+            <a className="text-xs font-semibold text-[#3526d9] underline" target="_blank" rel="noreferrer" href={url ? `https://calendar.google.com/calendar/r?cid=${encodeURIComponent(webcal)}` : undefined}>הוספה ליומן גוגל</a>
           </div>
           <div className="card p-3">
             <h3 className="mb-1.5 text-sm font-semibold text-ink">Outlook</h3>
             <p className="mb-2 text-xs text-slate-600">הוספת לוח שנה ← "הרשמה מהאינטרנט", ומדביקים את הקישור.</p>
-            <a className="text-xs font-semibold text-[#1787b8] underline" target="_blank" rel="noreferrer" href={url ? `https://outlook.office.com/calendar/0/addfromweb?url=${encodeURIComponent(url)}&name=${encodeURIComponent('CRM')}` : undefined}>הוספה ל-Outlook</a>
+            <a className="text-xs font-semibold text-[#3526d9] underline" target="_blank" rel="noreferrer" href={url ? `https://outlook.office.com/calendar/0/addfromweb?url=${encodeURIComponent(url)}&name=${encodeURIComponent('Avelon CRM')}` : undefined}>הוספה ל-Outlook</a>
           </div>
           <div className="card p-3">
             <h3 className="mb-1.5 text-sm font-semibold text-ink">אייפון / Mac</h3>
             <p className="mb-2 text-xs text-slate-600">נפתח ביומן של אפל כלוח שנה רשום.</p>
-            <a className="text-xs font-semibold text-[#1787b8] underline" href={url ? webcal : undefined}>הוספה ליומן אפל</a>
+            <a className="text-xs font-semibold text-[#3526d9] underline" href={url ? webcal : undefined}>הוספה ליומן אפל</a>
           </div>
         </div>
         <p className="text-xs text-slate-500">שינוי הבחירה חל על היומן שכבר הוספת, בלי להוסיף אותו מחדש. הסנכרון חד-כיווני, מה-CRM ליומן. היומן מושך עדכונים בקצב שלו: גוגל בדרך כלל כמה שעות, Outlook ואפל מהר יותר.</p>

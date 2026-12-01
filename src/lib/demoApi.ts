@@ -14,7 +14,7 @@ const wait = <T,>(v: T) => new Promise<T>((r) => setTimeout(() => r(structuredCl
 
 const account: Account = { id: 'acc', name: 'פרו גריס', timezone: 'Asia/Jerusalem', default_country_code: '972', auto_assign: true }
 const users: User[] = [
-  { id: 'u1', account_id: 'acc', full_name: 'מוגה', email: 'muga@example.com', role: 'admin', color: '#29abe2', is_active: true },
+  { id: 'u1', account_id: 'acc', full_name: 'מוגה', email: 'muga@example.com', role: 'admin', color: '#4447ee', is_active: true },
   { id: 'u2', account_id: 'acc', full_name: 'נועם שחר', email: 'noam@example.com', role: 'rep', color: '#0f766e', is_active: true },
   { id: 'u3', account_id: 'acc', full_name: 'מאיה רון', email: 'maya@example.com', role: 'rep', color: '#b45309', is_active: true },
   { id: 'u4', account_id: 'acc', full_name: 'עידו בר', email: 'ido@example.com', role: 'manager', color: '#7c3aed', is_active: true },

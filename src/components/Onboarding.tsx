@@ -7,6 +7,7 @@ import type { Role } from '../lib/types'
 import { Btn, ErrorNote, Field } from './ui'
 import ImportContacts from './ImportContacts'
 import { CompanyBrand } from './CompanyBrand'
+import { Wordmark } from './Brand'
 
 const steps = ['החברה', 'הצוות', 'מתעניינים', 'קליטת לידים']
 
@@ -31,6 +32,7 @@ export default function Onboarding() {
   return (
     <div className="fixed inset-0 z-[60] overflow-y-auto bg-sand">
       <div className="mx-auto max-w-2xl px-4 py-8 sm:py-12">
+        <Wordmark size={30} className="mb-5" />
         <h1 className="text-2xl font-semibold text-ink">הקמת {account.name}</h1>
         <p className="mt-1 text-sm text-slate-600">ארבעה שלבים קצרים. כל שלב אפשר לדלג ולהשלים אחר כך בהגדרות.</p>
         <ol className="mt-5 flex gap-1.5">

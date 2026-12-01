@@ -40,7 +40,7 @@ export function Gauge({ value, max, size = 170 }: { value: number; max: number; 
   )
 }
 
-export function Bars({ data, height = 150, color = '#29abe2' }: { data: { label: string; value: number; title?: string }[]; height?: number; color?: string }) {
+export function Bars({ data, height = 150, color = '#4447ee' }: { data: { label: string; value: number; title?: string }[]; height?: number; color?: string }) {
   const max = Math.max(1, ...data.map((d) => d.value))
   const every = Math.ceil(data.length / 8)
   return (
@@ -55,7 +55,7 @@ export function Bars({ data, height = 150, color = '#29abe2' }: { data: { label:
   )
 }
 
-export function HBars({ rows, color = '#29abe2', fmt = (n: number) => n.toLocaleString() }: { rows: { label: string; value: number; hint?: string }[]; color?: string; fmt?: (n: number) => string }) {
+export function HBars({ rows, color = '#4447ee', fmt = (n: number) => n.toLocaleString() }: { rows: { label: string; value: number; hint?: string }[]; color?: string; fmt?: (n: number) => string }) {
   const max = Math.max(1, ...rows.map((r) => r.value))
   return (
     <ul className="space-y-2.5">
@@ -72,13 +72,13 @@ export function HBars({ rows, color = '#29abe2', fmt = (n: number) => n.toLocale
   )
 }
 
-export function Avatar({ name, color = '#29abe2', size = 36 }: { name: string; color?: string; size?: number }) {
+export function Avatar({ name, color = '#4447ee', size = 36 }: { name: string; color?: string; size?: number }) {
   const initials = name.trim().split(/\s+/).slice(0, 2).map((w) => w[0]).join('')
   return <span className="inline-flex shrink-0 items-center justify-center rounded-full font-semibold" style={{ width: size, height: size, fontSize: size * 0.38, background: color + '1f', color }}>{initials || '?'}</span>
 }
 /** צבע עקבי לפי שם */
 export function hue(name: string) {
-  const palette = ['#29abe2', '#0f766e', '#7c3aed', '#b45309', '#be185d', '#0369a1', '#4d7c0f']
+  const palette = ['#4447ee', '#0f766e', '#7c3aed', '#b45309', '#be185d', '#0369a1', '#4d7c0f']
   let h = 0
   for (const ch of name) h = (h * 31 + ch.charCodeAt(0)) >>> 0
   return palette[h % palette.length]
@@ -119,7 +119,7 @@ export function Lines({ labels, series, height = 190 }: { labels: string[]; seri
 }
 
 /** עמודות אנכיות צבעוניות עם ערך מעל, כמו "מוצרים מובילים" ב-Bmby */
-export function Columns({ rows, height = 180, palette = ['#a763c9', '#29abe2', '#8cc63f', '#f5a623', '#ed1e79', '#1b75bc', '#5f9a17', '#7b8a97'] }: { rows: { label: string; value: number }[]; height?: number; palette?: string[] }) {
+export function Columns({ rows, height = 180, palette = ['#a763c9', '#4447ee', '#8cc63f', '#f5a623', '#ed1e79', '#1b75bc', '#5f9a17', '#7b8a97'] }: { rows: { label: string; value: number }[]; height?: number; palette?: string[] }) {
   const max = Math.max(1, ...rows.map((r) => r.value))
   return (
     <div className="flex items-end justify-center gap-3 overflow-x-auto px-2" style={{ height: height + 44 }}>

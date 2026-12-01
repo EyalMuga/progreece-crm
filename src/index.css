@@ -2,14 +2,15 @@
 
 @font-face { font-family: "DSEG7"; src: url("https://cdn.jsdelivr.net/npm/dseg@0.46.0/fonts/DSEG7-Classic/DSEG7Classic-BoldItalic.woff2") format("woff2"); font-display: swap; }
 
-/* שפה עיצובית: הצבעים של Bmby (תכלת, ירוק ליים, ורוד, סגול, אפור-כחול) בגימור נקי */
+/* שפה עיצובית של Avelon CRM: אינדיגו-כחול מהלוגו (#3d1de3 עד #407ffc), כחול-לילה לסרגלים, ירוק / ורוד / כתום לסטטוסים */
 /* נראות Bmby: Open Sans, טקסט 13px, שורות צפופות, פינות כמעט ישרות, כותרות טבלה מודגשות-נטויות, רקע סגלגל */
 @theme {
+  --font-brand: "Montserrat", "Open Sans", sans-serif;
   --font-sans: "Open Sans", "Segoe UI", Arial, "Arial Hebrew", sans-serif;
-  --color-ink: #3b4a55;
-  --color-ink-2: #1c95cb;
-  --color-brand: #29abe2;
-  --color-brand-soft: #e7f5fc;
+  --color-ink: #1a1d3a;
+  --color-ink-2: #3526d9;
+  --color-brand: #4447ee;
+  --color-brand-soft: #eceefe;
   --color-sand: #eef0f6;
   --color-line: #dfe3e8;
   --color-alert: #ed1e79;
@@ -17,15 +18,15 @@
   --color-wait: #f5a623;
   --color-violet: #a763c9;
   --radius-sm: 2px; --radius-md: 3px; --radius-lg: 3px; --radius-xl: 4px; --radius-2xl: 4px;
-  --shadow-card: 0 1px 3px rgb(59 74 85 / 0.12);
-  --shadow-pop: 0 6px 24px -4px rgb(59 74 85 / 0.32), 0 1px 4px rgb(59 74 85 / 0.12);
+  --shadow-card: 0 1px 3px rgb(26 29 58 / 0.12);
+  --shadow-pop: 0 6px 24px -4px rgb(26 29 58 / 0.32), 0 1px 4px rgb(26 29 58 / 0.12);
 }
 
 /* צפיפות: בדסקטופ כל המידות קטנות ב-~15%, כמו ב-Bmby. בנייד נשאר גדול למגע. */
 html { font-size: 15px; }
 @media (min-width: 1024px) { html { font-size: 13.4px; } }
 html, body, #root { height: 100%; }
-body { font-family: var(--font-sans); background: linear-gradient(115deg, #efeafb 0%, #eef0f7 40%, #ebf2f8 100%) fixed; color: #333c44; -webkit-font-smoothing: antialiased; }
+body { font-family: var(--font-sans); background: linear-gradient(115deg, #efecfd 0%, #eef0f8 45%, #eaf0fd 100%) fixed; color: #333c44; -webkit-font-smoothing: antialiased; }
 * { -webkit-tap-highlight-color: transparent; }
 :focus-visible { outline: 2px solid var(--color-brand); outline-offset: 1px; }
 input, select, textarea { font: inherit; }
@@ -44,7 +45,7 @@ input[type="radio"] { accent-color: #5b5fe3; width: 14px; height: 14px; }
 .tbl thead th { @apply sticky top-0 z-[1] whitespace-nowrap border border-t-0 border-[#d8dee4] bg-white px-2.5 py-2.5 text-[0.97rem] font-bold italic text-[#3a454e]; }
 .tbl tbody td { @apply whitespace-nowrap border border-[#e2e6ea] px-2.5 py-[0.55rem] text-[#3a454e]; }
 .tbl tbody tr:nth-child(even) td { background: #f5f6f8; }
-.tbl tbody tr:hover td { background: #e9f6fc; }
+.tbl tbody tr:hover td { background: #eceefe; }
 .tbl thead th:first-child, .tbl tbody td:first-child { border-right: 0; }
 .tbl thead th:last-child, .tbl tbody td:last-child { border-left: 0; }
 /* טבלת וידג'ט: פס כותרת תכלת, בלי פסים, שורת סיכום סגולה */

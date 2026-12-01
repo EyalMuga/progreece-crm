@@ -271,7 +271,7 @@ function Users() {
 function digitalGuide(company: string, url: string) {
   return [
     'שלום,',
-    `מצורפים פרטי הממשק הדיגיטלי לקליטת לידים ל-CRM של ${company}.`,
+    `מצורפים פרטי הממשק הדיגיטלי לקליטת לידים ל-Avelon CRM של ${company}.`,
     '',
     'כתובת הממשק (Webhook):',
     url,
@@ -332,7 +332,7 @@ function InterfaceLinks() {
           <p className="mt-2 text-xs text-slate-500">{i.key_prefix ? <>קיים קישור פעיל (מפתח שמתחיל ב-<span dir="ltr">{i.key_prefix}…</span>). יצירת קישור חדש מבטלת את הקודם.</> : 'עוד לא נוצר קישור לממשק הזה.'}</p>
           {link?.id === i.id && (
             <div className="mt-3 rounded-lg border border-brand/40 bg-brand-soft p-3">
-              <p className="mb-1.5 text-xs font-medium text-[#1787b8]">הקישור מוצג פעם אחת. להעתיק ולשמור עכשיו.</p>
+              <p className="mb-1.5 text-xs font-medium text-[#3526d9]">הקישור מוצג פעם אחת. להעתיק ולשמור עכשיו.</p>
               <div className="flex gap-2"><input readOnly dir="ltr" className="field !bg-white text-xs" value={link.url} onFocus={(e) => e.target.select()} /><Btn size="sm" onClick={() => copy(link.url, 'url')}>{copied === 'url' ? 'הועתק' : 'העתקה'}</Btn></div>
               <div className="mt-2 flex gap-2"><input readOnly dir="ltr" aria-label="Verify token" className="field !bg-white text-xs" value={link.key} onFocus={(e) => e.target.select()} /><Btn size="sm" onClick={() => copy(link.key, 'key')}>{copied === 'key' ? 'הועתק' : 'Verify token'}</Btn></div>
               <div className="mt-3 border-t border-brand/30 pt-3">
@@ -447,7 +447,7 @@ function NewProject() {
       {done ? (
         <>
           <p className="rounded-lg bg-[#eff8e2] px-3 py-2 text-xs text-[#5f9a17]">הפרויקט "{done.name}" נפתח. כל ליד שיגיע מהקישור הזה ייכנס רק אליו ויחולק לצוות שלו.</p>
-          <p className="text-xs font-medium text-[#1787b8]">הקישור מוצג פעם אחת. להעתיק ולשמור עכשיו.</p>
+          <p className="text-xs font-medium text-[#3526d9]">הקישור מוצג פעם אחת. להעתיק ולשמור עכשיו.</p>
           <div className="flex gap-2"><input readOnly dir="ltr" aria-label="קישור הלידים של הפרויקט" className="field text-xs" value={done.url} onFocus={(e) => e.target.select()} /><Btn size="sm" onClick={() => copy(done.url, 'url')}>{copied === 'url' ? 'הועתק' : 'העתקה'}</Btn></div>
           <div className="flex flex-wrap gap-2">
             <Btn size="sm" variant="primary" onClick={() => copy(digitalGuide(`${account.name}, פרויקט ${done.name}`, done.url), 'guide')}>{copied === 'guide' ? 'הועתק' : 'העתקת הוראות לאיש הדיגיטל'}</Btn>
@@ -542,7 +542,7 @@ function ProjectLinks() {
                 <Btn size="sm" onClick={() => { void navigator.clipboard?.writeText(link.url).then(() => setCopied(true)) }}>{copied ? 'הועתק' : 'העתקה'}</Btn>
               </div>
             )}
-            {link?.project === p.id && <p className="mt-1 text-[11px] text-[#1787b8]">הקישור מוצג פעם אחת. להעתיק ולשמור עכשיו.</p>}
+            {link?.project === p.id && <p className="mt-1 text-[11px] text-[#3526d9]">הקישור מוצג פעם אחת. להעתיק ולשמור עכשיו.</p>}
             {link?.project === p.id && <div className="mt-3"><ConnectGuide url={link.url} project={p.name} /></div>}
             {test?.project === p.id && <p className="mt-2 rounded-[3px] bg-[#eff8e2] px-3 py-1.5 text-xs text-[#5f9a17]">{test.text} {test.contact && <button className="font-semibold underline" onClick={() => openContact(test.contact!)}>פתיחת הכרטיס</button>}</p>}
           </div>

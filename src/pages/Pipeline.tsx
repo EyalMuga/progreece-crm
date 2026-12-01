@@ -8,7 +8,7 @@ import { Badge, Btn, Empty, ErrorNote, Spinner } from '../components/ui'
 import { Avatar, eur, hue } from '../components/charts'
 
 const net = (o: Opportunity) => (o.price ?? 0) - (o.discount ?? 0)
-const statusLabel: Record<Opportunity['status'], [string, string]> = { open: ['פתוחה', '#29abe2'], won: ['מכירה', '#8cc63f'], lost: ['הפסד', '#94a3b8'], cancelled: ['בוטלה', '#94a3b8'] }
+const statusLabel: Record<Opportunity['status'], [string, string]> = { open: ['פתוחה', '#4447ee'], won: ['מכירה', '#8cc63f'], lost: ['הפסד', '#94a3b8'], cancelled: ['בוטלה', '#94a3b8'] }
 
 export default function Pipeline() {
   const { lookups, userName, openOpportunity, openContact, isManager, user, project } = useApp()

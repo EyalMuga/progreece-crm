@@ -42,8 +42,8 @@ Deno.serve(async (req) => {
     .gte('start_at', from).lte('start_at', to).order('start_at').limit(2000)
   if (error) return new Response('error', { status: 500 })
 
-  const L: string[] = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Pro Greece CRM//HE', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH',
-    `X-WR-CALNAME:${esc('CRM – ' + user.full_name)}`, 'X-WR-TIMEZONE:Asia/Jerusalem', 'REFRESH-INTERVAL;VALUE=DURATION:PT15M', 'X-PUBLISHED-TTL:PT15M']
+  const L: string[] = ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Avelon CRM//HE', 'CALSCALE:GREGORIAN', 'METHOD:PUBLISH',
+    `X-WR-CALNAME:${esc('Avelon CRM – ' + user.full_name)}`, 'X-WR-TIMEZONE:Asia/Jerusalem', 'REFRESH-INTERVAL;VALUE=DURATION:PT15M', 'X-PUBLISHED-TTL:PT15M']
   for (const a of rows ?? []) {
     // משימה שבוצעה לא צריכה להישאר ביומן; פגישה שהתקיימה נשארת
     if (a.kind === 'task' && a.status === 'done') continue

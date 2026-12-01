@@ -110,7 +110,7 @@ export default function Team() {
                   <tr key={a.id} className={a.status === 'done' ? 'opacity-55' : ''}>
                     <td><input type="checkbox" aria-label="בוצע" checked={a.status === 'done'} onChange={() => upd.mutate({ id: a.id, patch: { status: a.status === 'done' ? 'open' : 'done' } })} /></td>
                     <td className={late ? '!font-semibold !text-alert' : ''}><span className="num">{fmtDateTime(a.start_at)}</span>{late && <span className="mr-1.5 text-[11px]">באיחור</span>}</td>
-                    <td><button className="font-semibold text-ink hover:text-brand" onClick={() => openActivity({ activity: a })}>{a.subject || kindLabel[a.kind]}</button>{a.custom?.auto ? <span className="mr-1.5 rounded bg-brand-soft px-1.5 text-[11px] text-[#1787b8]">אוטומטית</span> : null}</td>
+                    <td><button className="font-semibold text-ink hover:text-brand" onClick={() => openActivity({ activity: a })}>{a.subject || kindLabel[a.kind]}</button>{a.custom?.auto ? <span className="mr-1.5 rounded bg-brand-soft px-1.5 text-[11px] text-[#3526d9]">אוטומטית</span> : null}</td>
                     <td>{a.contact_id ? <button className="hover:text-brand hover:underline" onClick={() => openContact(a.contact_id!)}>{a.contact_name}</button> : ''}</td>
                     <td>{a.contact_phone && <a href={`tel:${a.contact_phone}`} className="num inline-flex items-center gap-1 text-slate-600 hover:text-brand"><Phone size={12} />{a.contact_phone}</a>}</td>
                     {tab === 'meetings' && <td>{a.location}</td>}

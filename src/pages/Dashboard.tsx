@@ -74,7 +74,7 @@ export default function Dashboard() {
                 return (
                   <li key={g.id}>
                     <div className="mb-1 flex justify-between text-sm"><span className="text-slate-700">{goalLabel[g.metric] ?? g.metric}</span><span className="font-semibold text-ink">{g.metric === 'won_value' ? eur(actual) : actual} <span className="font-normal text-slate-400">/ {g.metric === 'won_value' ? eur(g.target) : g.target}</span></span></div>
-                    <div className="h-2 overflow-hidden rounded-full bg-slate-100"><div className="h-full rounded-full transition-all" style={{ width: `${pct}%`, background: pct >= 100 ? '#8cc63f' : '#29abe2' }} /></div>
+                    <div className="h-2 overflow-hidden rounded-full bg-slate-100"><div className="h-full rounded-full transition-all" style={{ width: `${pct}%`, background: pct >= 100 ? '#8cc63f' : '#4447ee' }} /></div>
                   </li>
                 )
               })}

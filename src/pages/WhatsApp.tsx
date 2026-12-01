@@ -68,7 +68,7 @@ export default function WhatsApp() {
             {chats.isLoading ? <Spinner /> : list.length === 0 ? <li className="p-6 text-center text-sm text-slate-500">{(chats.data ?? []).length ? 'אין שיחות שמתאימות לסינון' : 'עוד אין שיחות. הודעות נכנסות יופיעו כאן אחרי חיבור המספר.'}</li> : list.map((c) => (
               <li key={c.chat_id}>
                 <button onClick={() => setSel(c.chat_id)} aria-current={sel === c.chat_id}
-                  className={`flex w-full items-center gap-2.5 border-b border-[#eef0f4] px-3 py-2.5 text-right hover:bg-[#f5f6f8] ${sel === c.chat_id ? 'bg-[#e9f6fc]' : ''}`}>
+                  className={`flex w-full items-center gap-2.5 border-b border-[#eef0f4] px-3 py-2.5 text-right hover:bg-[#f5f6f8] ${sel === c.chat_id ? 'bg-[#eceefe]' : ''}`}>
                   <Avatar name={c.name} color={hue(c.name)} size={40} />
                   <span className="min-w-0 flex-1">
                     <span className="flex items-baseline gap-2"><span className={`truncate ${c.unread ? 'font-bold' : 'font-semibold'} text-[#111b21]`}>{c.name}</span><span className={`mr-auto shrink-0 text-[11px] ${c.unread ? 'font-semibold text-[#00a884]' : 'text-slate-400'}`}>{when(c.last_at)}</span></span>

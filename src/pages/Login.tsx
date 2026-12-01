@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react'
+import { Wordmark } from '../components/Brand'
 import { useQueryClient } from '@tanstack/react-query'
 import { api } from '../lib/api'
 import type { Session } from '../lib/types'
@@ -27,9 +28,9 @@ export default function Login({ session }: { session: Exclude<Session, { state: 
     <div className="flex min-h-full items-center justify-center p-4">
       <form onSubmit={submit} className="card w-full max-w-sm space-y-4 p-6">
         <div>
-          <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-xl bg-ink text-lg font-bold text-white">C</div>
+          <Wordmark size={34} className="mb-4" />
           <h1 className="text-xl font-semibold text-ink">{needsAccount ? 'הקמת חשבון חברה' : mode === 'in' ? 'כניסה למערכת' : 'פתיחת חשבון לחברה חדשה'}</h1>
-          <p className="mt-1 text-sm text-slate-500">{needsAccount ? `מחובר כ-${session.email}. נשאר להגדיר את החברה.` : 'CRM לשיווק נדל"ן'}</p>
+          <p className="mt-1 text-sm text-slate-500">{needsAccount ? `מחובר כ-${session.email}. נשאר להגדיר את החברה.` : 'ניהול לידים ומכירות לחברות נדל"ן'}</p>
         </div>
         {needsAccount ? (
           <>
