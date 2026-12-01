@@ -136,7 +136,7 @@ export function createSupabaseApi(url: string, anonKey: string): Api {
         if (digits.length >= 3) parts.push(`phone_e164.ilike.%${digits}%`)
         qb = qb.or(parts.join(','))
       }
-      const res = await qb.order('created_at', { ascending: false }).range(from, from + q.pageSize - 1)
+      const res = await qb.order('last_lead_at', { ascending: false, nullsFirst: false }).order('created_at', { ascending: false }).range(from, from + q.pageSize - 1)
       if (res.error) throw new Error(res.error.message)
       return { rows: (res.data ?? []) as Contact[], total: res.count ?? 0 }
     },
