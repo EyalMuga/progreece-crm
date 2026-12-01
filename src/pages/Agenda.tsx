@@ -1,4 +1,5 @@
 import { Fragment, useState, type ReactNode } from 'react'
+import LeadsOverview from '../components/LeadsOverview'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
 import { ChevronDown, ChevronUp, Phone, Printer, RefreshCw, Settings2, UserRound } from 'lucide-react'
@@ -23,7 +24,7 @@ export default function Agenda() {
   const [repsBy, setRepsBy] = useState<Record<string, string[]>>({ meetings: [user.id], tasks: [user.id] }); const [draft, setDraft] = useState<string[]>([user.id]); const [repOpen, setRepOpen] = useState<string | null>(null); const [allLate, setAllLate] = useState(false)
   const [goalMode, setGoalMode] = useState<'money' | 'items'>('money')
   // התאמה אישית: אילו פאנלים מוצגים ואילו מכווצים (נשמר בדפדפן)
-  const panelIds: [string, string][] = [['meetings', 'פגישות'], ['tasks', 'משימות'], ['stats', 'סטטיסטיקה מהירה'], ['calls', 'שיחות'], ['incoming', 'לידים נכנסים'], ['leadsChart', 'דוח לידים'], ['media', 'דו"ח מדיה'], ['goals', 'מכירות לפי יעדים']]
+  const panelIds: [string, string][] = [['leadsIn', 'לידים שנכנסו (גרף)'], ['meetings', 'פגישות'], ['tasks', 'משימות'], ['stats', 'סטטיסטיקה מהירה'], ['calls', 'שיחות'], ['incoming', 'לידים נכנסים'], ['leadsChart', 'דוח לידים'], ['media', 'דו"ח מדיה'], ['goals', 'מכירות לפי יעדים']]
   const load = (k: string): string[] => { try { return JSON.parse(localStorage.getItem(k) ?? '[]') } catch { return [] } }
   const [hidden, setHidden] = useState<string[]>(() => load('agenda.hidden'))
   const [folded, setFolded] = useState<string[]>(() => load('agenda.folded'))
@@ -155,6 +156,8 @@ export default function Agenda() {
           <span className="text-[0.95rem] text-[#5b6770]">{fmtDay(now)}</span></div>
         <div className="flex gap-2"><Btn onClick={() => openActivity({ kind: 'task' })}>משימה</Btn><Btn variant="primary" onClick={() => openActivity({ kind: 'meeting' })}>פגישה</Btn></div>
       </div>
+
+      {!hidden.includes('leadsIn') && <LeadsOverview />}
 
       <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-2">
         <div className="min-w-0 space-y-4">

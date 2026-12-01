@@ -506,6 +506,17 @@ export const demoApi: Api = {
   },
   async deleteSetting(table, id) { const l = tables[table]; const i = l.findIndex((x) => x.id === id); if (i >= 0) l.splice(i, 1) },
   async updateUser(id, patch) { Object.assign(users.find((u) => u.id === id)!, patch) },
+  async leadsByDay(from, to, projectId) {
+    const m = new Map<string, { day: string; media_id: string | null; leads: number }>()
+    for (const l of leads) {
+      if (l.created_at < from || l.created_at > to || (projectId && l.project_id !== projectId)) continue
+      const d = new Date(l.created_at); const day = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+      const k = day + '|' + (l.media_id ?? '')
+      const r = m.get(k) ?? { day, media_id: l.media_id ?? null, leads: 0 }
+      r.leads++; m.set(k, r)
+    }
+    return [...m.values()]
+  },
   async contactDocs(contactId) { return demoDocs.filter((d) => d.contact_id === contactId && !d.deleted_at) },
   async saveContactDoc(d) { const x = d.id && demoDocs.find((r) => r.id === d.id); if (x) Object.assign(x, d); else demoDocs.unshift({ id: String(Date.now()), created_at: new Date().toISOString(), status: 'sent', name: '', contact_id: '', ...d } as DemoDoc) },
   async importContacts(rows) { return { created: rows.length, duplicates: 0, skipped: 0 } },

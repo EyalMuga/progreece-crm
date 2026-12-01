@@ -234,6 +234,9 @@ export function createSupabaseApi(url: string, anonKey: string): Api {
       for (const [k, v] of Object.entries(eq ?? {})) qb = qb.eq(k, v)
       return check(await qb.order('created_at').limit(2000)) as T[]
     },
+    async leadsByDay(from, to, projectId) {
+      return check(await sb.rpc('leads_by_day', { p_from: from, p_to: to, p_project: projectId ?? null }).limit(20000)) as { day: string; media_id: string | null; leads: number }[]
+    },
     async contactDocs(contactId) {
       return check(await sb.from('documents').select('*').eq('contact_id', contactId).is('deleted_at', null).order('created_at', { ascending: false }).limit(200)) as ContactDoc[]
     },

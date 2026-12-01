@@ -226,6 +226,8 @@ export interface Api {
   adminUsers(action: 'create' | 'set_password' | 'set_active', body: Record<string, unknown>): Promise<{ ok: boolean; id?: string }>
   updateUser(id: string, patch: Partial<Pick<User, 'full_name' | 'phone' | 'role' | 'team' | 'color' | 'is_active'>>): Promise<void>
   updateAccount(patch: Partial<Pick<Account, 'name' | 'timezone' | 'auto_assign' | 'settings' | 'currency' | 'logo_url' | 'default_country_code'>>): Promise<void>
+  /** לידים לפי יום ומקור הגעה, לגרף בדף הבית */
+  leadsByDay(from: string, to: string, projectId?: string): Promise<{ day: string; media_id: string | null; leads: number }[]>
   /** מסמכים וחתימות דיגיטליות של מתעניין */
   contactDocs(contactId: string): Promise<ContactDoc[]>
   saveContactDoc(d: Partial<ContactDoc> & { deleted_at?: string }): Promise<void>
