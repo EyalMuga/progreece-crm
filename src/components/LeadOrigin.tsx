@@ -8,7 +8,7 @@ import { fmtDateTime, leadStatusLabel } from '../lib/util'
 import { Badge, Btn, Modal } from './ui'
 
 // שדות על הליד שאינם תשובות לשאלות
-const meta = new Set(['answers', 'ad', 'form_name', 'form_id', 'platform', 'leadgen_id', 'auto'])
+const meta = new Set(['answers', 'ad', 'form_name', 'form_id', 'platform', 'leadgen_id', 'auto', 'page_url', 'referrer'])
 
 /** תשובות לשאלות הסינון: מטופס פייסבוק (עם נוסח השאלה), או משדות נוספים שהגיעו מדף נחיתה */
 export function leadAnswers(l: Pick<Lead, 'custom'>): { q: string; a: string }[] {

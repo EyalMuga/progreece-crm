@@ -21,21 +21,55 @@ const json = (body: unknown, status = 200) => new Response(JSON.stringify(body),
 
 // שמות שדות נפוצים בטפסי פייסבוק ובדפי נחיתה => השדות שלנו
 const alias: Record<string, string> = {
-  full_name: 'name', fullname: 'name', 'שם': 'name', 'שם_מלא': 'name', first_name: 'first_name', last_name: 'last_name',
-  phone_number: 'phone', mobile: 'phone', tel: 'phone', 'טלפון': 'phone', 'נייד': 'phone',
-  email: 'email', 'אימייל': 'email', 'מייל': 'email', city: 'city', 'עיר': 'city',
-  message: 'content', notes: 'content', 'הודעה': 'content',
+  full_name: 'name', fullname: 'name', 'your-name': 'name', 'שם': 'name', 'שם_מלא': 'name', 'שם_ושם_משפחה': 'name',
+  first_name: 'first_name', firstname: 'first_name', fname: 'first_name', 'שם_פרטי': 'first_name',
+  last_name: 'last_name', lastname: 'last_name', lname: 'last_name', 'שם_משפחה': 'last_name',
+  phone_number: 'phone', mobile: 'phone', mobile_phone: 'phone', cell: 'phone', tel: 'phone', telephone: 'phone', 'your-tel': 'phone', 'your-phone': 'phone',
+  'טלפון': 'phone', 'נייד': 'phone', 'טלפון_נייד': 'phone', 'מספר_טלפון': 'phone', 'פלאפון': 'phone',
+  email: 'email', 'e-mail': 'email', mail: 'email', 'your-email': 'email', 'אימייל': 'email', 'מייל': 'email', 'דואר_אלקטרוני': 'email', 'כתובת_מייל': 'email',
+  city: 'city', 'עיר': 'city', 'עיר_מגורים': 'city',
+  message: 'content', notes: 'content', comments: 'content', 'your-message': 'content', 'הודעה': 'content', 'הערות': 'content', 'תוכן': 'content',
+  page_url: 'page_url', referrer: 'referrer',
 }
 const passthrough = ['name', 'first_name', 'last_name', 'phone', 'email', 'city', 'content', 'media', 'project', 'campaign', 'ad_group', 'ad',
   'utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term', 'gclid', 'fbclid', 'fbc', 'campaign_id', 'adgroup_id', 'ad_id',
   'device', 'idempotency_key', 'rep_id']
 
+// טפסים שולחים בפורמטים שונים: Elementor (fields[x][value] / fields[x][title]), Google Ads (user_column_data), WordPress ועוד
+export function flatten(input: Record<string, unknown>): Record<string, unknown> {
+  const out: Record<string, unknown> = {}
+  // Google Ads lead form
+  if (Array.isArray(input.user_column_data)) {
+    const g: Record<string, string> = { FULL_NAME: 'name', FIRST_NAME: 'first_name', LAST_NAME: 'last_name', PHONE_NUMBER: 'phone', EMAIL: 'email', CITY: 'city' }
+    for (const c of input.user_column_data as { column_id?: string; column_name?: string; string_value?: string }[]) {
+      const k = g[c.column_id ?? ''] ?? c.column_name ?? c.column_id
+      if (k && c.string_value) out[k] = c.string_value
+    }
+    Object.assign(out, { media: 'Google', campaign_id: input.campaign_id, adgroup_id: input.adgroup_id, ad_id: input.creative_id, gclid: input.gcl_id, idempotency_key: input.lead_id ? `gads_${input.lead_id}` : undefined })
+    return out
+  }
+  for (const [k, v] of Object.entries(input)) {
+    // Elementor: fields[name][value]=..., fields[name][title]=...
+    const m = k.match(/^fields\[([^\]]+)\]\[(value|raw_value|title)\]$/)
+    if (m) { if (m[2] !== 'title') out[(input[`fields[${m[1]}][title]`] as string) || m[1]] ??= v; continue }
+    if (/^fields\[[^\]]+\]\[/.test(k) || k === 'form_id' || k === 'form_name' || k === 'action' || k === '_wpcf7' || k.startsWith('_wpcf7') || k === 'g-recaptcha-response') continue
+    if (k === 'fields' && v && typeof v === 'object' && !Array.isArray(v)) {
+      for (const [fk, fv] of Object.entries(v as Record<string, any>)) out[fv?.title || fk] = fv && typeof fv === 'object' ? fv.value ?? fv.raw_value : fv
+      continue
+    }
+    out[k] = v
+  }
+  return out
+}
+
 export function normalize(input: Record<string, unknown>): Record<string, unknown> {
   const out: Record<string, unknown> = {}; const extra: Record<string, unknown> = {}
-  for (const [k, v] of Object.entries(input)) {
+  for (const [k, v] of Object.entries(flatten(input))) {
     if (v == null || v === '') continue
-    const key = alias[k.toLowerCase().trim().replace(/\s+/g, '_')] ?? k
+    const norm = k.toLowerCase().trim().replace(/[\s:]+/g, '_').replace(/_+$/, '')
+    const key = alias[norm] ?? (passthrough.includes(norm) ? norm : k)
     if (passthrough.includes(key)) out[key] ??= typeof v === 'string' ? v.trim() : v
+    else if (key === 'page_url' || key === 'referrer') extra[key] = v
     else extra[k] = v
   }
   if (Object.keys(extra).length) out.lead_custom = extra   // שאלות נוספות מהטופס נשמרות על הליד
@@ -123,7 +157,9 @@ Deno.serve(async (req) => {
   const type = req.headers.get('content-type') ?? ''
   let body: Record<string, unknown>
   try {
-    body = type.includes('application/json') ? JSON.parse(raw || '{}') : Object.fromEntries(new URLSearchParams(raw))
+    body = type.includes('application/json') ? JSON.parse(raw || '{}')
+      : type.includes('multipart/form-data') ? Object.fromEntries([...(await new Response(raw, { headers: { 'content-type': type } }).formData()).entries()].filter(([, v]) => typeof v === 'string'))
+      : Object.fromEntries(new URLSearchParams(raw))
   } catch { return json({ error: 'invalid body' }, 400) }
 
   // אירוע leadgen מפייסבוק: מושכים את פרטי הליד מה-Graph API
@@ -163,5 +199,9 @@ Deno.serve(async (req) => {
     return json({ results })   // תמיד 200 כדי שפייסבוק לא ישלח שוב לידים שכבר נקלטו
   }
 
-  return ingest(key, normalize(body))
+  // הפניה חזרה אחרי שליחת טופס HTML רגיל (בלי JavaScript): ?redirect=https://...
+  const redirect = url.searchParams.get('redirect')
+  const res = await ingest(key, normalize(body))
+  if (redirect && /^https:\/\//.test(redirect) && res.status < 400) return new Response(null, { status: 303, headers: { ...cors, location: redirect } })
+  return res
 })

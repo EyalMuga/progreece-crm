@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { useLocation } from 'react-router-dom'
 import WhatsAppConnect from '../components/WhatsAppConnect'
+import ConnectGuide from '../components/ConnectGuide'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Pencil, Trash2 } from 'lucide-react'
 import { api } from '../lib/api'
@@ -80,7 +81,7 @@ export default function Settings() {
             <button key={x.id} onClick={() => setCur(x.id)} className={`whitespace-nowrap rounded-lg px-3 py-2 text-right text-sm ${cur === x.id ? 'bg-white font-medium text-brand shadow-sm ring-1 ring-line' : 'text-slate-600 hover:bg-white/60'}`}>{x.title}</button>
           ))}
         </nav>
-        <div>
+        <div className="min-w-0">
           <p className="mb-3 text-sm text-slate-600">{s.hint}{!isManager && ' לצפייה בלבד: עריכה פתוחה למנהלים.'}</p>
           {s.id === 'company' ? <Company /> : s.id === 'users' ? <Users /> : s.id === 'whatsapp' ? <WhatsAppConnect /> : <ListEditor key={s.id} s={s} />}
           {s.id === 'interfaces' && <InterfaceLinks />}
@@ -258,6 +259,7 @@ function InterfaceLinks() {
       ))}
       {rows.length === 0 && <p className="text-sm text-slate-500">מוסיפים ממשק למעלה, ואז יוצרים לו קישור.</p>}
       {(make.error ?? send.error) != null && <ErrorNote error={make.error ?? send.error} />}
+      <ConnectGuide url={link?.url} project={lookups.projects.find((p) => p.id === rows.find((r) => r.id === link?.id)?.project_id)?.name} />
 
       <div className="card p-4 text-[13px] leading-relaxed text-slate-700">
         <h3 className="mb-2 text-sm font-semibold text-ink">חיבור Facebook Lead Ads</h3>
@@ -380,6 +382,7 @@ function ProjectLinks() {
               </div>
             )}
             {link?.project === p.id && <p className="mt-1 text-[11px] text-[#1787b8]">הקישור מוצג פעם אחת. להעתיק ולשמור עכשיו.</p>}
+            {link?.project === p.id && <div className="mt-3"><ConnectGuide url={link.url} project={p.name} /></div>}
             {test?.project === p.id && <p className="mt-2 rounded-[3px] bg-[#eff8e2] px-3 py-1.5 text-xs text-[#5f9a17]">{test.text} {test.contact && <button className="font-semibold underline" onClick={() => openContact(test.contact!)}>פתיחת הכרטיס</button>}</p>}
           </div>
         )
