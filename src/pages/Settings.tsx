@@ -9,7 +9,7 @@ import { roleLabel } from '../lib/util'
 import { Badge, Btn, ErrorNote, Field, Modal } from '../components/ui'
 
 type FieldDef = { key: string; label: string; type?: 'text' | 'color' | 'number' | 'select' | 'textarea' | 'list' | 'checkbox' | 'month'; options?: [string, string][]; from?: 'media' | 'users' | 'projects'; none?: string; def?: unknown; required?: boolean }
-interface Section { id: string; title: string; hint: string; table?: SettingsTable; lookup?: 'statuses' | 'stages' | 'media' | 'templates' | 'customFields' | 'projects'; rows?: 'interfaces' | 'goals'; fields?: FieldDef[] }
+interface Section { id: string; title: string; hint: string; table?: SettingsTable; lookup?: 'statuses' | 'stages' | 'media' | 'templates' | 'customFields' | 'projects'; rows?: 'interfaces' | 'goals' | 'lead_routing_rules'; fields?: FieldDef[] }
 
 const name: FieldDef = { key: 'name', label: 'שם', required: true }
 const color: FieldDef = { key: 'color', label: 'צבע', type: 'color', def: '#2563eb' }
@@ -41,6 +41,10 @@ sections.push(
       { key: 'metric', label: 'מדד', type: 'select', options: [['leads', 'לידים'], ['meetings', 'פגישות'], ['won', 'מכירות'], ['won_value', 'היקף מכירות (€)']], def: 'leads' },
       { key: 'target', label: 'יעד', type: 'number', required: true, def: '' },
       { key: 'user_id', label: 'נציג', type: 'select', from: 'users', none: 'כל החברה', def: null }] },
+  { id: 'routing', title: 'כללי חלוקת לידים', hint: 'מי מקבל ליד לפי פרויקט ומקור הגעה. הכלל הספציפי ביותר קובע. סדר השיוך: איש מכירות שנשלח עם הפנייה, ברירת המחדל של הממשק, איש המכירות של מתעניין קיים, כלל חלוקה, ולבסוף סבב נציגים.', table: 'lead_routing_rules', rows: 'lead_routing_rules',
+    fields: [name, { key: 'project_id', label: 'פרויקט', type: 'select', from: 'projects', none: 'כל הפרויקטים', def: null },
+      { key: 'media_id', label: 'מקור הגעה', type: 'select', from: 'media', none: 'כל המקורות', def: null },
+      { key: 'rep_id', label: 'איש מכירות', type: 'select', from: 'users', none: 'בחירה', def: null, required: true }, order, active] },
   { id: 'interfaces', title: 'מרכז ממשקים', hint: 'מקורות קליטת לידים: פייסבוק, דפי נחיתה, טפסים ו-API. לכל ממשק קישור משלו, מקור ברירת מחדל ואיש מכירות.', table: 'interfaces', rows: 'interfaces',
     fields: [name, { key: 'kind', label: 'סוג', type: 'select', options: [['form', 'טופס'], ['api', 'API'], ['webhook', 'Webhook']], def: 'api' },
       { key: 'default_media_id', label: 'מקור ברירת מחדל', type: 'select', from: 'media', none: 'ללא', def: null },
@@ -101,7 +105,7 @@ function ListEditor({ s }: { s: Section }) {
           <div key={r.id} className={`flex items-center gap-3 px-4 py-2.5 text-sm ${r.is_active === false ? 'opacity-50' : ''}`}>
             {typeof r.color === 'string' ? <Badge color={r.color}>{title(r)}</Badge> : <span className="font-medium text-ink">{title(r)}</span>}
             <span className="min-w-0 flex-1 truncate text-xs text-slate-500">
-              {[r.is_default && 'ברירת מחדל', r.channel, r.city, r.body, r.kind === 'won' ? 'זכייה' : r.kind === 'lost' ? 'הפסד' : null, r.entity && `${r.entity} · ${r.field_type}`, r.month && `${String(r.month).slice(5, 7)}/${String(r.month).slice(0, 4)}`, s.rows === 'goals' && (lookups.users.find((u) => u.id === r.user_id)?.full_name ?? 'כל החברה'), r.kind === 'form' ? 'טופס' : r.kind === 'api' ? 'API' : r.kind === 'webhook' ? 'Webhook' : null, r.landing_url, r.is_active === false && 'לא פעיל'].filter(Boolean).join(' · ')}
+              {[r.is_default && 'ברירת מחדל', r.channel, r.city, r.body, r.kind === 'won' ? 'זכייה' : r.kind === 'lost' ? 'הפסד' : null, r.entity && `${r.entity} · ${r.field_type}`, r.month && `${String(r.month).slice(5, 7)}/${String(r.month).slice(0, 4)}`, s.rows === 'goals' && (lookups.users.find((u) => u.id === r.user_id)?.full_name ?? 'כל החברה'), s.rows === 'lead_routing_rules' && `${lookups.projects.find((x) => x.id === r.project_id)?.name ?? 'כל הפרויקטים'} + ${lookups.media.find((x) => x.id === r.media_id)?.name ?? 'כל המקורות'} ← ${lookups.users.find((u) => u.id === r.rep_id)?.full_name ?? ''}`, r.kind === 'form' ? 'טופס' : r.kind === 'api' ? 'API' : r.kind === 'webhook' ? 'Webhook' : null, r.landing_url, r.is_active === false && 'לא פעיל'].filter(Boolean).join(' · ')}
             </span>
             {isManager && <>
               <button aria-label="עריכה" onClick={() => setEdit({ ...r })} className="rounded p-1.5 text-slate-400 hover:bg-slate-100 hover:text-brand"><Pencil size={15} /></button>

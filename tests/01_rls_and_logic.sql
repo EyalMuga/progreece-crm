@@ -71,6 +71,9 @@ select 'fb lead: interface, auto task, still unhandled', (select name from inter
   (select count(*) from activities a where a.lead_id=l.id and a.kind='task' and a.owner_id=l.rep_id) from leads l where campaign='c1';
 select 'rotation picks other rep next', count(distinct rep_id) from (
   select (ingest_lead(current_account_id(), jsonb_build_object('name','r'||g,'phone','05011100'||g)) ->> 'rep_id') rep_id from generate_series(10,13) g) x;
+insert into lead_routing_rules(name, media_id, rep_id) select 'TABOOLA לנציג 2', id, '00000000-0000-0000-0000-0000000000a3' from media_sources where name='TABOOLA';
+select 'routing rule by media wins over rotation', count(*) filter (where rep = '00000000-0000-0000-0000-0000000000a3'), count(*) from (
+  select (ingest_lead(current_account_id(), jsonb_build_object('name','t'||g,'phone','05022200'||g,'media','TABOOLA')) ->> 'rep_id') rep from generate_series(10,12) g) x;
 select 'key stored hashed only', key_hash <> current_setting('test.key'), key_prefix from interfaces where name='Facebook Lead Ads';
 
 -- נציג 1: רואה רק את שלו

@@ -56,7 +56,7 @@ export function createSupabaseApi(url: string, anonKey: string): Api {
       if (error) throw new Error(error.message)
     },
     async signUp(email, password) {
-      const { error } = await sb.auth.signUp({ email, password })
+      const { error } = await sb.auth.signUp({ email, password, options: { emailRedirectTo: window.location.origin } })
       if (error) throw new Error(error.message)
     },
     async signOut() { await sb.auth.signOut() },

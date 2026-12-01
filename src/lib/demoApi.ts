@@ -76,7 +76,7 @@ const goals: Goal[] = [
 ]
 const tables: Record<SettingsTable, { id: string }[]> = {
   contact_statuses: statuses, pipeline_stages: stages, media_sources: media, sms_templates: templates,
-  custom_field_defs: customFields, projects, units, interfaces, goals, opportunities, saved_views: [],
+  custom_field_defs: customFields, projects, units, interfaces, goals, opportunities, saved_views: [], lead_routing_rules: [],
 }
 
 const firstNames = ['דנה', 'יוסי', 'מיכל', 'אבי', 'רונית', 'עומר', 'שירה', 'איתן', 'נועה', 'גיל', 'טל', 'אורי', 'הילה', 'רועי', 'ליאת', 'משה', 'יעל', 'אלון', 'קרן', 'דור']
@@ -281,6 +281,14 @@ export const demoApi: Api = {
     const itf = interfaces.find((x) => x.id === input.interface_id)
     // שיוך איש מכירות: מהפנייה ← ברירת המחדל של הממשק ← איש המכירות של המתעניין ← סבב
     let rep = input.rep_id ?? itf?.default_rep_id ?? c?.owner_id ?? null
+    if (!rep) {
+      // כלל חלוקה לפי פרויקט / מקור: הספציפי ביותר קובע
+      const pm = media.find((x) => x.name === input.media)?.id ?? itf?.default_media_id, pp = projects.find((x) => x.name === input.project)?.id ?? itf?.project_id
+      const rules = (tables.lead_routing_rules as unknown as { project_id: string | null; media_id: string | null; rep_id: string; sort_order: number; is_active: boolean }[])
+        .filter((r) => r.is_active !== false && (!r.project_id || r.project_id === pp) && (!r.media_id || r.media_id === pm))
+        .sort((a, b) => (Number(!!b.project_id) + Number(!!b.media_id)) - (Number(!!a.project_id) + Number(!!a.media_id)) || a.sort_order - b.sort_order)
+      rep = rules[0]?.rep_id ?? null
+    }
     if (!rep && account.auto_assign !== false) {
       const last = (u: User) => leads.filter((l) => l.rep_id === u.id).reduce((m, l) => (l.created_at > m ? l.created_at : m), '')
       rep = users.filter((u) => u.is_active && u.role === 'rep').sort((a, b) => (last(a) < last(b) ? -1 : 1))[0]?.id ?? null
@@ -481,7 +489,7 @@ export const demoApi: Api = {
     return wait({ key, url: `https://YOUR-PROJECT.supabase.co/functions/v1/leads?key=${key}` })
   },
   auditLog: (from, to) => wait(audit.filter((a) => a.created_at >= from && a.created_at <= to).sort((a, b) => (a.created_at < b.created_at ? 1 : -1)).slice(0, 500)),
-  async listRows<T>(table: 'units' | 'interfaces' | 'goals' | 'saved_views', eq?: Record<string, string>) {
+  async listRows<T>(table: 'units' | 'interfaces' | 'goals' | 'saved_views' | 'lead_routing_rules', eq?: Record<string, string>) {
     const rows = (tables[table] as unknown as Record<string, unknown>[]).filter((r) => Object.entries(eq ?? {}).every(([k, v]) => r[k] === v))
     return wait(rows) as Promise<T[]>
   },

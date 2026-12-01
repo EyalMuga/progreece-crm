@@ -47,6 +47,7 @@ export default function Login({ session }: { session: Exclude<Session, { state: 
         {needsAccount
           ? <button type="button" className="w-full text-center text-xs text-slate-500 hover:underline" onClick={() => api.signOut()}>יציאה</button>
           : <button type="button" className="w-full text-center text-xs text-slate-500 hover:underline" onClick={() => setMode(mode === 'in' ? 'up' : 'in')}>{mode === 'in' ? 'אין לך משתמש? הרשמה' : 'יש לך משתמש? כניסה'}</button>}
+        <a href="?demo=1" className="block text-center text-xs text-brand hover:underline">לצפייה בהדגמה עם נתוני דוגמה</a>
       </form>
     </div>
   )

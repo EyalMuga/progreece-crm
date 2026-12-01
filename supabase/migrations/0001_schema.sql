@@ -835,8 +835,38 @@ returns setof contacts language sql stable set search_path = public as $$
    order by c.created_at limit 5
 $$;
 
+-- כללי חלוקת לידים: לפי פרויקט ו/או מקור הגעה. הכלל הספציפי ביותר קובע.
+create table lead_routing_rules (
+  id uuid primary key default gen_random_uuid(),
+  account_id uuid not null references accounts(id),
+  name text not null,
+  project_id uuid references projects(id),
+  media_id uuid references media_sources(id),
+  rep_id uuid not null references users(id),
+  sort_order int not null default 100,
+  is_active boolean not null default true,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  created_by uuid,
+  deleted_at timestamptz
+);
+create trigger lead_routing_rules_defaults before insert or update on lead_routing_rules for each row execute function tg_defaults();
+alter table lead_routing_rules enable row level security;
+create policy lead_routing_rules_select on lead_routing_rules for select to authenticated using (account_id = current_account_id());
+create policy lead_routing_rules_write on lead_routing_rules for all to authenticated
+  using (account_id = current_account_id() and is_manager()) with check (account_id = current_account_id() and is_manager());
+
+create or replace function route_lead(p_account uuid, p_project uuid, p_media uuid) returns uuid
+language sql stable security definer set search_path = public as $$
+  select r.rep_id from lead_routing_rules r join users u on u.id = r.rep_id and u.is_active and u.deleted_at is null
+   where r.account_id = p_account and r.is_active and r.deleted_at is null
+     and (r.project_id is null or r.project_id = p_project) and (r.media_id is null or r.media_id = p_media)
+   order by (r.project_id is not null)::int + (r.media_id is not null)::int desc, r.sort_order, r.created_at limit 1
+$$;
+revoke execute on function route_lead(uuid, uuid, uuid) from public, anon, authenticated;
+
 -- קליטת ליד: מאתר מתעניין קיים (טלפון/מייל) או יוצר חדש, פותח ליד, משייך איש מכירות ופותח לו משימה.
--- שיוך איש מכירות: מהפנייה ← ברירת המחדל של הממשק ← איש המכירות של המתעניין ← סבב בין הנציגים הפעילים.
+-- שיוך איש מכירות: מהפנייה ← ברירת המחדל של הממשק ← איש המכירות של המתעניין ← כלל חלוקה (פרויקט / מקור) ← סבב בין הנציגים הפעילים.
 create or replace function ingest_lead(p_account uuid, payload jsonb)
 returns jsonb language plpgsql security definer set search_path = public as $$
 declare
@@ -890,7 +920,7 @@ begin
   end if;
   v_project := coalesce(v_project, v_if.project_id);
 
-  v_rep := coalesce(nullif(payload->>'rep_id','')::uuid, v_if.default_rep_id, v_contact.owner_id);
+  v_rep := coalesce(nullif(payload->>'rep_id','')::uuid, v_if.default_rep_id, v_contact.owner_id, route_lead(p_account, v_project, v_media));
   if v_rep is null and coalesce(v_auto, true) then
     -- סבב: הנציג הפעיל שקיבל ליד לפני הכי הרבה זמן
     select u.id into v_rep from users u
@@ -1067,3 +1097,21 @@ do $$ begin
     alter publication supabase_realtime add table leads, activities, contacts;
   end if;
 end $$;
+
+-- ───────────────────────── הקשחה ─────────────────────────
+-- פונקציות טריגר לא נקראות דרך ה-API; פונקציות עזר להרשאות רק למשתמש מחובר
+do $$
+declare f text;
+begin
+  foreach f in array array['tg_defaults()','tg_contact_normalize()','tg_audit()','tg_activity_touch()','tg_activity_done()','tg_users_touch()','tg_users_guard()','tg_opportunity_sync()'] loop
+    execute format('revoke execute on function %s from public, anon, authenticated', f);
+  end loop;
+  foreach f in array array['current_account_id()','current_user_role()','is_manager()','is_admin()','can_access_contact(uuid)',
+    'search_contacts(text, int)','find_duplicate_contact(text, text)','leads_report(text, timestamptz, timestamptz, uuid[])','dashboard_summary(timestamptz, timestamptz, uuid[])'] loop
+    execute format('revoke execute on function %s from public, anon', f);
+    execute format('grant execute on function %s to authenticated, service_role', f);
+  end loop;
+end $$;
+alter function normalize_phone(text, text) set search_path = public;
+alter function tg_activity_done() set search_path = public;
+alter function tg_users_touch() set search_path = public;

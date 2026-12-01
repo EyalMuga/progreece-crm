@@ -21,7 +21,13 @@ npm run build:demo   # קובץ HTML יחיד להדגמה (dist-demo/index.html
 npm run test:db      # בדיקות בסיס נתונים (דורש Postgres מקומי, מריץ כ-root)
 ```
 
-## חיבור ל-Supabase (כשמחליטים)
+## מצב נוכחי
+
+האתר ב-Vercel מחובר לפרויקט Supabase `muga stick` (`tsfssjnamyzrgbqvjrds`), לצד שתי טבלאות ה-stick שנשארו כמו שהן. הפונקציות `leads` ו-`ai-summary` פרוסות. להדגמה עם נתוני דוגמה: להוסיף `?demo=1` לכתובת.
+
+סודות שצריך להגדיר בפרויקט (Edge Functions ← Secrets): `ANTHROPIC_API_KEY` לתקציר AI, `FB_PAGE_ACCESS_TOKEN` ו-`FB_APP_SECRET` לפייסבוק.
+
+## חיבור ל-Supabase אחר
 
 1. פרויקט Supabase חדש (מומלץ אזור eu-central-1).
 2. להריץ את `supabase/migrations/0001_schema.sql` (SQL Editor או `supabase db push`).
