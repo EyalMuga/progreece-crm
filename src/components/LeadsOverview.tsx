@@ -4,11 +4,12 @@ import { useNavigate } from 'react-router-dom'
 import { api } from '../lib/api'
 import { useApp } from '../lib/store'
 import { addDays, startOfDay, toDateInput } from '../lib/util'
-import { hue } from './charts'
 
 type Preset = 'today' | '7' | '30' | 'month' | 'custom'
 const presets: [Preset, string][] = [['today', 'היום'], ['7', '7 ימים'], ['30', '30 יום'], ['month', 'החודש'], ['custom', 'תאריכים']]
 const NONE = 'none'
+// צבע קבוע לכל מקור הגעה, לפי סדר הגודל שלו בתקופה. המקורות הקטנים מעבר לפלטה מקבלים אפור
+const palette = ['#29abe2', '#8cc63f', '#f5a623', '#a763c9', '#ed1e79', '#1b75bc', '#12a89d', '#e2574c', '#7a8f2a', '#5b5fe3']
 const dayFmt = new Intl.DateTimeFormat('he-IL', { day: 'numeric', month: 'numeric' })
 const longFmt = new Intl.DateTimeFormat('he-IL', { weekday: 'long', day: 'numeric', month: 'long' })
 const iso = (d: Date) => toDateInput(d)
@@ -22,6 +23,7 @@ export default function LeadsOverview() {
   const [cFrom, setCFrom] = useState(iso(addDays(today, -6))); const [cTo, setCTo] = useState(iso(today))
   const [picked, setPicked] = useState<string[]>([])   // ריק = כל המקורות
   const [hover, setHover] = useState<number | null>(null)
+  const [hoverSrc, setHoverSrc] = useState<string | null>(null)
   const pick = (p: Preset) => { setPreset(p); try { localStorage.setItem('home.leads.preset', p) } catch { /* אין אחסון */ } }
 
   const [from, to] = useMemo<[string, string]>(() => {
@@ -46,6 +48,7 @@ export default function LeadsOverview() {
     for (const r of rows) m.set(r.media_id ?? NONE, (m.get(r.media_id ?? NONE) ?? 0) + r.leads)
     return [...m.entries()].sort((a, b) => b[1] - a[1])
   }, [rows])
+  const colorOf = (id: string) => { const i = bySource.findIndex(([x]) => x === id); return i >= 0 && i < palette.length ? palette[i] : '#aab4bf' }
   const on = (id: string) => picked.length === 0 || picked.includes(id)
   const total = bySource.filter(([id]) => on(id)).reduce((t, [, n]) => t + n, 0)
 
@@ -113,36 +116,50 @@ export default function LeadsOverview() {
             <button key={id} type="button" aria-pressed={sel} title={`${mediaName(id)}: ${n.toLocaleString('en-US')} לידים בתקופה`}
               onClick={() => setPicked(sel ? picked.filter((x) => x !== id) : [...picked, id])}
               className={`flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs ${sel ? 'border-brand bg-brand-soft text-ink' : 'border-line bg-white text-slate-600 hover:border-brand'}`}>
-              <span className="h-2 w-2 rounded-full" style={{ background: hue(mediaName(id)) }} />{mediaName(id)}<b className="font-semibold text-ink">{n.toLocaleString('en-US')}</b>
+              <span className="h-2.5 w-2.5 rounded-[3px]" style={{ background: colorOf(id) }} />{mediaName(id)}<b className="font-semibold text-ink">{n.toLocaleString('en-US')}</b>
             </button>
           )
         })}
         {!q.isLoading && bySource.length === 0 && <span className="text-xs text-slate-500">לא נכנסו לידים בתקופה הזו.</span>}
       </div>
 
-      {/* גרף עמודות. מעבר עם העכבר (או נגיעה) מציג את המספר ואת הפירוט לפי מקור */}
-      <div className="relative mt-4" onMouseLeave={() => setHover(null)}>
-        <div className="flex h-36 items-end gap-[3px]" role="img" aria-label={`לידים לפי תאריך, סה"כ ${total}`}>
-          {buckets.map((b, i) => (
-            <button key={b.key} type="button" aria-label={`${b.title}: ${b.total} לידים`} onMouseEnter={() => setHover(i)} onFocus={() => setHover(i)} onClick={() => setHover(i)}
-              className="group flex h-full min-w-0 flex-1 flex-col justify-end outline-none">
-              {buckets.length <= 16 && b.total > 0 && <span className="mb-0.5 text-center text-[10px] font-semibold text-slate-600">{b.total}</span>}
-              <span className={`w-full rounded-t-[3px] transition-colors ${hover === i ? 'bg-ink' : 'bg-brand group-focus-visible:bg-ink'}`} style={{ height: `${b.total ? Math.max(3, (b.total / max) * (buckets.length <= 16 ? 86 : 100)) : 0}%`, minHeight: b.total ? 3 : 1, background: b.total ? undefined : '#e3e7ed' }} />
-            </button>
+      {/* גרף עמודות מוערמות: כל צבע הוא מקור הגעה. מעבר עם העכבר (או נגיעה) מציג את המספרים לפי מקור */}
+      <div className="relative mt-4" onMouseLeave={() => { setHover(null); setHoverSrc(null) }}>
+        <div className="relative h-40">
+          {[1, 0.5].map((f) => (
+            <div key={f} className="pointer-events-none absolute inset-x-0 border-t border-dashed border-[#e3e7ed]" style={{ bottom: `${f * 88}%` }}>
+              <span className="absolute -top-2 left-0 bg-white pl-1 text-[10px] text-slate-400">{Math.round(max * f)}</span>
+            </div>
           ))}
+          <div className="absolute inset-0 flex items-end justify-around gap-[3px] border-b border-[#cfd6de]" role="img" aria-label={`לידים לפי תאריך ומקור הגעה, סה"כ ${total}`}>
+            {buckets.map((b, i) => {
+              const parts = [...b.parts.entries()].sort((x, y) => bySource.findIndex(([k]) => k === x[0]) - bySource.findIndex(([k]) => k === y[0]))
+              return (
+                <button key={b.key} type="button" aria-label={`${b.title}: ${b.total} לידים`} onMouseEnter={() => setHover(i)} onFocus={() => setHover(i)} onClick={() => setHover(i)}
+                  className="flex h-full min-w-0 max-w-[72px] flex-1 flex-col justify-end outline-none">
+                  {buckets.length <= 16 && b.total > 0 && <span className="mb-1 text-center text-[11px] font-semibold text-[#3a454e]">{b.total}</span>}
+                  <span className={`flex w-full flex-col-reverse overflow-hidden rounded-t-[5px] transition-opacity ${hover != null && hover !== i ? 'opacity-45' : ''}`} style={{ height: `${b.total ? Math.max(3, (b.total / max) * 88) : 0}%`, minHeight: b.total ? 4 : 0 }}>
+                    {parts.map(([id, n]) => (
+                      <span key={id} onMouseEnter={() => setHoverSrc(id)} onMouseLeave={() => setHoverSrc(null)} className="block w-full border-t border-white/70 first:border-t-0" style={{ flexGrow: n, flexBasis: 0, background: colorOf(id), filter: hover === i && hoverSrc === id ? 'brightness(0.86)' : undefined }} />
+                    ))}
+                  </span>
+                </button>
+              )
+            })}
+          </div>
         </div>
-        <div className="mt-1 flex gap-[3px]" aria-hidden="true">
-          {buckets.map((b, i) => <span key={b.key} className="min-w-0 flex-1 whitespace-nowrap text-center text-[10px] text-slate-500">{i % step === 0 ? b.label : ''}</span>)}
+        <div className="mt-1 flex justify-around gap-[3px]" aria-hidden="true">
+          {buckets.map((b, i) => <span key={b.key} className="min-w-0 max-w-[72px] flex-1 whitespace-nowrap text-center text-[10px] text-slate-500">{i % step === 0 ? b.label : ''}</span>)}
         </div>
         {hb && (
-          <div className="pointer-events-none absolute bottom-full z-10 mb-1 w-48 rounded-lg border border-line bg-white p-2.5 text-xs shadow-pop"
-            style={{ right: `clamp(0px, calc(${((hover! + 0.5) / buckets.length) * 100}% - 6rem), calc(100% - 12rem))` }}>
+          <div className="pointer-events-none absolute bottom-full z-10 mb-1 w-56 rounded-lg border border-line bg-white p-2.5 text-xs shadow-pop"
+            style={{ right: `clamp(0px, calc(${((hover! + 0.5) / buckets.length) * 100}% - 7rem), calc(100% - 14rem))` }}>
             <div className="font-semibold text-ink">{hb.title}</div>
             <div className="mb-1 text-[13px]"><b className="text-base text-ink">{hb.total.toLocaleString('en-US')}</b> לידים</div>
-            {[...hb.parts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 6).map(([id, n]) => (
-              <div key={id} className="flex items-center gap-1.5 text-slate-600"><span className="h-2 w-2 shrink-0 rounded-full" style={{ background: hue(mediaName(id)) }} /><span className="truncate">{mediaName(id)}</span><b className="mr-auto font-semibold text-ink">{n}</b></div>
+            {[...hb.parts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 8).map(([id, n]) => (
+              <div key={id} className={`flex items-center gap-1.5 rounded px-1 ${hoverSrc === id ? 'bg-[#f1f4f8] font-semibold text-ink' : 'text-slate-600'}`}><span className="h-2.5 w-2.5 shrink-0 rounded-[3px]" style={{ background: colorOf(id) }} /><span className="truncate">{mediaName(id)}</span><b className="mr-auto font-semibold text-ink">{n}</b><span className="w-8 text-left text-[10px] text-slate-400">{Math.round((n / Math.max(1, hb.total)) * 100)}%</span></div>
             ))}
-            {hb.parts.size > 6 && <div className="text-slate-500">ועוד {hb.parts.size - 6} מקורות</div>}
+            {hb.parts.size > 8 && <div className="px-1 text-slate-500">ועוד {hb.parts.size - 8} מקורות</div>}
           </div>
         )}
       </div>

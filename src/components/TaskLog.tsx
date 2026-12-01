@@ -1,4 +1,5 @@
 import { Fragment, useState } from 'react'
+import { checkNextStep } from '../lib/nextStep'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { CalendarClock, Printer, Search } from 'lucide-react'
 import { api } from '../lib/api'
@@ -51,7 +52,7 @@ export default function TaskLog({ events, days, loading, cursor, onWeek }: { eve
   const refresh = () => { for (const k of ['activities', 'contacts', 'summary']) void qc.invalidateQueries({ queryKey: [k] }) }
   const done = useMutation({
     mutationFn: (a: Activity) => api.updateActivity(a.id, a.status === 'done' ? { status: 'open', completed_at: null } : { status: 'done', completed_at: new Date().toISOString() }),
-    onSuccess: refresh,
+    onSuccess: (_d, a) => { refresh(); if (a.status !== 'done') void checkNextStep(a.contact_id) },
   })
   // דחייה: מזיזים את המועד (מהיום, אם המשימה כבר באיחור) ומוסיפים הערה בתיק המתעניין
   const postpone = useMutation({

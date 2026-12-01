@@ -7,6 +7,7 @@ export interface AccountSettings {
   followup_noanswer?: { on?: boolean; days?: number }   // משימה אוטומטית אחרי "אין מענה"
   followup_meeting?: { on?: boolean; days?: number }    // משימת פולואפ אחרי פגישה שהתקיימה
   lead_alert?: { on?: boolean; minutes?: number }       // התראה על ליד שלא טופל (כבוי כברירת מחדל)
+  require_next_step?: { on?: boolean }                   // כל ליד מסתיים במשימה או בלא רלוונטי עם סיבה
   onboarded?: boolean                                   // אשף ההקמה הושלם
 }
 export interface Account { id: string; name: string; logo_url?: string | null; timezone: string; default_country_code: string; currency?: string; auto_assign?: boolean; settings?: AccountSettings }

@@ -405,6 +405,10 @@ function Automations() {
       {row('followup_noanswer', 'משימת המשך אחרי "אין מענה"', 'כשמסמנים "אין מענה" בכרטיס, נפתחת לנציג משימה "לא ענה: לנסות שוב" בעוד מספר הימים שנקבע, ב-10:00.', 'days', true, 1)}
       {row('followup_meeting', 'פולואפ אחרי פגישה', 'כשפגישה מסומנת כבוצעה, נפתחת משימת "פולואפ אחרי פגישה" בעוד מספר הימים שנקבע.', 'days', true, 2)}
       {row('lead_alert', 'התראה על ליד שלא טופל', 'ליד חדש שלא טופל תוך הזמן שנקבע מופיע בהתראות (הפעמון) אצל הנציג ואצל המנהלים. כרגע כבוי.', 'minutes', false, 15)}
+      <div className="flex items-start gap-2 border-t border-line pt-3 text-sm text-slate-700">
+        <input type="checkbox" className="mt-1" aria-label="כל ליד מסתיים בצעד הבא" disabled={!admin || set.isPending} checked={st.require_next_step?.on === true} onChange={(e) => set.mutate({ require_next_step: { on: e.target.checked } })} />
+        <span className="min-w-0 flex-1"><b className="font-medium text-ink">כל ליד מסתיים בצעד הבא</b><br /><span className="text-xs text-slate-500">כשלמתעניין לא נשארת משימה או פגישה פתוחה (אחרי סימון "בוצע", הערה או שיחה), הנציג מתבקש לבחור: משימה, פולואפ עתידי, רלוונטי לפרויקט עתידי (בשניהם נפתחת משימה), או לא רלוונטי עם סיבה. בתיק של מתעניין בלי צעד הבא מופיעה התראה.</span></span>
+      </div>
       <p className="text-[11px] text-slate-400">משימת המשך לא נפתחת אם למתעניין כבר יש משימה או פגישה פתוחה בעתיד, ולא נקבעת לשישי או שבת.</p>
       {set.error != null && <ErrorNote error={set.error} />}
     </div>

@@ -23,6 +23,8 @@ import Reports from './pages/Reports'
 import Team from './pages/Team'
 import OpportunityForm from './components/OpportunityForm'
 import Onboarding from './components/Onboarding'
+import NextStepHost from './components/NextStep'
+import { setNextStepRule } from './lib/nextStep'
 import { setDefaultCurrency } from './components/charts'
 
 export default function App() {
@@ -32,6 +34,7 @@ export default function App() {
   const s = session.data!
   if (s.state !== 'ready') return <Login session={s} />
   setDefaultCurrency(s.account.currency)
+  setNextStepRule(s.account.settings?.require_next_step?.on === true)
   return <Shell user={s.user} account={s.account} />
 }
 
@@ -86,6 +89,7 @@ function Shell({ user, account }: { user: import('./lib/types').User; account: i
         </Routes>
       </Layout>)}
       {user.role === 'admin' && account.settings?.onboarded !== true && api.mode === 'supabase' && <Onboarding />}
+      <NextStepHost />
       {contactId && <ContactDrawer id={contactId} onClose={() => openContact(null)} />}
       {activity && <ActivityForm init={activity} onClose={() => openActivity(null)} />}
       {newContact && <ContactForm caller={newContact === 'caller'} onClose={() => openNewContact(false)} />}

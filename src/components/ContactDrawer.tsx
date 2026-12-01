@@ -5,6 +5,7 @@ import { KindIcon } from './icons'
 import WhatsAppChat from './WhatsAppChat'
 import { LeadOrigin, LeadOriginButton } from './LeadOrigin'
 import { NotRelevantDialog } from './NotRelevant'
+import { checkNextStep, nextStepRuleOn, requestNextStep } from '../lib/nextStep'
 import ContactDocs from './ContactDocs'
 import { api } from '../lib/api'
 import { useApp } from '../lib/store'
@@ -184,9 +185,9 @@ function FileTab({ c, onPatch }: { c: Contact; onPatch: (p: ContactInput) => voi
   const refresh = () => { for (const k of ['activities', 'leads', 'contacts', 'summary']) void qc.invalidateQueries({ queryKey: [k] }) }
   const add = useMutation({
     mutationFn: (v: { kind: 'note' | 'call'; subject?: string; body?: string }) => api.createActivity({ kind: v.kind, contact_id: c.id, subject: v.subject ?? null, body: v.body ?? null, owner_id: user.id, status: 'done', start_at: v.kind === 'call' ? new Date().toISOString() : null }),
-    onSuccess: () => { setNote(''); refresh() },
+    onSuccess: () => { setNote(''); refresh(); void checkNextStep(c.id) },
   })
-  const upd = useMutation({ mutationFn: ({ id, patch }: { id: string; patch: Partial<Activity> }) => api.updateActivity(id, patch), onSuccess: refresh })
+  const upd = useMutation({ mutationFn: ({ id, patch }: { id: string; patch: Partial<Activity> }) => api.updateActivity(id, patch), onSuccess: (_d, v) => { refresh(); if (v.patch.status === 'done') void checkNextStep(c.id) } })
   const delAct = useMutation({ mutationFn: (id: string) => api.deleteActivity(id), onSuccess: refresh })
   const delLead = useMutation({ mutationFn: (id: string) => api.deleteLeads([id]), onSuccess: () => { refresh(); void qc.invalidateQueries({ queryKey: ['leads'] }) } })
   const updLead = useMutation({ mutationFn: ({ id, status }: { id: string; status: 'new' | 'not_relevant' }) => api.updateLead(id, { status }), onSuccess: refresh })
@@ -226,6 +227,13 @@ function FileTab({ c, onPatch }: { c: Contact; onPatch: (p: ContactInput) => voi
       {askLead && <NotRelevantDialog onClose={() => setAskLead(null)} onConfirm={(reason) => nrLead.mutate({ id: askLead, reason })} pending={nrLead.isPending} error={nrLead.error} />}
       {askContact && <NotRelevantDialog title="למה המתעניין לא רלוונטי?" onClose={() => setAskContact(false)}
         onConfirm={(reason) => { onPatch({ not_relevant: true, objections: mergeReason(c.objections, reason) }); setAskContact(false) }} />}
+
+      {nextStepRuleOn() && !c.not_relevant && !acts.isLoading && openActs.length === 0 && (
+        <div className="flex flex-wrap items-center gap-3 rounded-lg border border-alert/40 bg-[#fde6f0] px-4 py-2.5 text-sm text-[#a3144f]">
+          <span className="font-semibold">אין צעד הבא למתעניין הזה.</span><span className="text-xs">כל ליד מסתיים במשימה או בלא רלוונטי.</span>
+          <Btn size="sm" variant="primary" className="mr-auto" onClick={() => requestNextStep(c.id)}>קביעת צעד הבא</Btn>
+        </div>
+      )}
 
       {/* תקציר */}
       <section className="card p-4">

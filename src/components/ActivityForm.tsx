@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
+import { checkNextStep } from '../lib/nextStep'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from '../lib/api'
 import { useApp, type ActivityInit } from '../lib/store'
@@ -73,6 +74,7 @@ export default function ActivityForm({ init, onClose }: { init: ActivityInit; on
     onSuccess: (_d, more) => {
       for (const k of ['activities', 'leads', 'contacts', 'summary']) void qc.invalidateQueries({ queryKey: [k] })
       if (more) { setSubject(''); setBody(''); setAdded((n) => n + 1) } else onClose()
+      if (contactId && (kind === 'note' || status === 'done')) void checkNextStep(contactId)
     },
   })
   const submit = (e: FormEvent) => { e.preventDefault(); save.mutate(false) }
