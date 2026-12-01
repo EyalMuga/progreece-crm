@@ -540,6 +540,7 @@ function OppsTab({ contactId, name }: { contactId: string; name: string }) {
           <button key={o.id} onClick={() => openOpportunity({ opp: o })} className="card block w-full p-3 text-start text-sm hover:border-brand">
             <div className="flex items-center justify-between gap-2"><span className="font-semibold text-ink">{[o.project_name, o.unit_number && tx('דירה {0}', o.unit_number)].filter(Boolean).join(' · ') || tx('ללא יחידה')}</span>{st && <Badge color={st.color}>{st.name}</Badge>}</div>
             <div className="mt-1 text-xs text-slate-500">{o.custom?.status_label ? `${o.custom.status_label} · ` : ''}{money((o.price ?? 0) - (o.discount ?? 0), o.currency)}{o.custom?.paid ? tx(' · שולם {0}', money(o.custom.paid, o.custom.paid_currency ?? o.currency)) : ''}{o.closed_at && o.status === 'won' ? ` · ${fmtDate(o.closed_at)}` : ''}{o.expected_close ? tx(' · צפי {0}', fmtDate(o.expected_close)) : ''}{o.status === 'lost' && o.lost_reason ? ` · ${o.lost_reason}` : ''}</div>
+            {o.custom?.notes && <div className="mt-1.5 line-clamp-2 whitespace-pre-line text-xs text-slate-700">{o.custom.notes}</div>}
           </button>
         )
       })}

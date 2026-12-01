@@ -571,6 +571,7 @@ const en: Record<string, string> = {
   "לידים לא רלוונטיים": "Not-relevant leads",
   "זמני המרה": "Conversion times",
   "כמה זמן עובר מהרגע שמתעניין נכנס למערכת עד שהוא מגיע לפגישה ועד שהוא רוכש, כמה פגישות ופניות יש בדרך, ואיך זה מתחלק. לחיצה על כל שורה או מספר מציגה מי האנשים.": "How long it takes from the moment a prospect enters the system until they reach a meeting and until they purchase, how many meetings and enquiries happen along the way, and how it all distributes. Click any row or number to see who the people are.",
+  "מה סוכם, תנאים מיוחדים, מה מעכב את הסגירה…": "What was agreed, special terms, what is holding up the close…",
   "רושמים כאן את שם המסמך, כדי שיופיע בתיק הלקוח כ\"ממתין לחתימה\".": "Enter the document name here so it appears in the client's card as \"Awaiting signature\".",
   "כשהלקוח חותם, הסטטוס מתעדכן לבד (אם ה-Webhook של Sign-IL מחובר במרכז הממשקים). אחרת מסמנים \"נחתם\" ידנית.": "When the client signs, the status updates automatically (if the Sign-IL webhook is connected in the integrations center). Otherwise, mark it \"Signed\" manually.",
   "פתיחת Sign-IL": "Open Sign-IL",

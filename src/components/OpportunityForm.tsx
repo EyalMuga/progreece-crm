@@ -22,7 +22,7 @@ export default function OpportunityForm({ init, onClose }: { init: OppInit; onCl
   const [f, setF] = useState({
     project_id: o?.project_id ?? '', unit_id: o?.unit_id ?? '', stage_id: o?.stage_id ?? lookups.stages.find((s) => s.kind === 'open')?.id ?? '',
     owner_id: o?.owner_id ?? user.id, price: o?.price != null ? String(o.price) : '', discount: o?.discount != null ? String(o.discount) : '',
-    status: o?.status ?? 'open' as Opportunity['status'], currency: o?.currency ?? defaultCurrency(), expected_close: o?.expected_close ?? '', lost_reason: o?.lost_reason ?? '',
+    status: o?.status ?? 'open' as Opportunity['status'], currency: o?.currency ?? defaultCurrency(), expected_close: o?.expected_close ?? '', lost_reason: o?.lost_reason ?? '', notes: o?.custom?.notes ?? '',
   })
   const [quote, setQuote] = useState(false)
   const found = useQuery({ queryKey: ['contacts', 'search', search], queryFn: () => api.searchContacts(search), enabled: !contactId && search.trim().length >= 2 })
@@ -43,6 +43,8 @@ export default function OpportunityForm({ init, onClose }: { init: OppInit; onCl
         id: o?.id, contact_id: contactId, project_id: f.project_id || null, unit_id: f.unit_id || null, stage_id: f.stage_id || null, owner_id: f.owner_id || null,
         price: f.price === '' ? null : Number(f.price), discount: f.discount === '' ? null : Number(f.discount), status, currency: f.currency,
         expected_close: f.expected_close || null, lost_reason: status === 'lost' ? f.lost_reason || null : null,
+        // ההערות נשמרות יחד עם שאר הפרטים של ההזדמנות (שורות הצעה, תשלומים)
+        custom: { ...(o?.custom ?? {}), notes: f.notes.trim() || undefined },
       })
     },
     onSuccess: () => { for (const k of ['opportunities', 'units', 'summary', 'contacts']) void qc.invalidateQueries({ queryKey: [k] }); onClose() },
@@ -114,15 +116,15 @@ export default function OpportunityForm({ init, onClose }: { init: OppInit; onCl
             </table>
           </div>
         )}
-        {o?.custom && (o.custom.status_label || o.custom.paid != null || o.custom.contract_end || o.custom.notes) && (
+        {o?.custom && (o.custom.status_label || o.custom.paid != null || o.custom.contract_end) && (
           <div className="col-span-2 grid gap-x-6 gap-y-1 rounded-lg bg-[#f6f7fb] px-4 py-3 text-[13px] sm:grid-cols-2">
             {o.custom.status_label && <div><span className="text-slate-500">{tx('סטאטוס ב-Bmby:')} </span><b>{o.custom.status_label}</b>{o.custom.status_date ? ` (${fmtDate(o.custom.status_date)})` : ''}</div>}
             {o.custom.paid != null && <div><span className="text-slate-500">{tx('שולם:')} </span><b>{money(o.custom.paid, o.custom.paid_currency ?? o.currency)}</b>{(o.custom.paid_currency ?? o.currency) === o.currency && <span className="text-slate-500"> {tx('· נותר')} {money(net - (o.custom.paid ?? 0), o.currency)}</span>}</div>}
             {o.custom.contract_end && <div><span className="text-slate-500">{tx('סיום חוזה:')} </span>{fmtDate(o.custom.contract_end)}</div>}
             {o.custom.relevant === false && <div className="text-slate-500">{tx('סומנה כלא רלוונטית')}</div>}
-            {o.custom.notes && <div className="sm:col-span-2"><span className="text-slate-500">{tx('הערות להצעה:')} </span>{o.custom.notes}</div>}
           </div>
         )}
+        <Field label={tx('הערות')} className="col-span-2"><textarea className="field min-h-20" rows={3} placeholder={tx('מה סוכם, תנאים מיוחדים, מה מעכב את הסגירה…')} value={f.notes} onChange={(e) => setF({ ...f, notes: e.target.value })} /></Field>
         <div className="col-span-2 flex items-center justify-between rounded-xl bg-sand px-4 py-3"><span className="text-sm text-slate-600">{tx('מחיר סופי')}</span><span className="text-xl font-bold text-ink">{money(net, f.currency) || '0'}</span></div>
         {(save.error ?? del.error) != null && <div className="col-span-2"><ErrorNote error={save.error ?? del.error} /></div>}
       </div>
