@@ -6,7 +6,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Pencil, Trash2 } from 'lucide-react'
 import { api } from '../lib/api'
 import { useApp } from '../lib/store'
-import type { Interface, Role, SettingsTable, User } from '../lib/types'
+import type { Interface, Role, SettingsTable, User, AccountSettings } from '../lib/types'
 import { fmtDateTime } from '../lib/util'
 import { roleLabel } from '../lib/util'
 import { Badge, Btn, ErrorNote, Field, Modal } from '../components/ui'
@@ -331,6 +331,38 @@ function Company() {
         <span><b className="font-medium text-ink">סבב נציגים</b><br /><span className="text-xs text-slate-500">ליד שנכנס בלי איש מכירות משויך אוטומטית לנציג הפעיל שקיבל ליד לפני הכי הרבה זמן.</span></span></label>
       {save.error != null && <ErrorNote error={save.error} />}
       {user.role === 'admin' && <Btn variant="primary" disabled={save.isPending || !n.trim() || n === account.name} onClick={() => save.mutate()}>שמירה</Btn>}
+      <Automations />
+    </div>
+  )
+}
+
+/** אוטומציות: משימות המשך אוטומטיות והתראת ליד שלא טופל */
+function Automations() {
+  const { account, user } = useApp()
+  const qc = useQueryClient()
+  const st = account.settings ?? {}
+  const set = useMutation({ mutationFn: (patch: AccountSettings) => api.updateAccount({ settings: { ...st, ...patch } }), onSuccess: () => qc.invalidateQueries({ queryKey: ['session'] }) })
+  const admin = user.role === 'admin'
+  const row = (k: keyof AccountSettings, title: string, about: string, unit: 'days' | 'minutes', defOn: boolean, defN: number) => {
+    const v = (st[k] ?? {}) as { on?: boolean; days?: number; minutes?: number }
+    const on = v.on ?? defOn; const n = v[unit] ?? defN
+    return (
+      <div className="flex items-start gap-2 border-t border-line pt-3 text-sm text-slate-700">
+        <input type="checkbox" className="mt-1" aria-label={title} disabled={!admin || set.isPending} checked={on} onChange={(e) => set.mutate({ [k]: { ...v, on: e.target.checked } })} />
+        <span className="min-w-0 flex-1"><b className="font-medium text-ink">{title}</b><br /><span className="text-xs text-slate-500">{about}</span></span>
+        <label className="flex shrink-0 items-center gap-1 text-xs text-slate-500"><input type="number" min={1} max={unit === 'days' ? 60 : 1440} className="field !w-16 !px-2 !py-1 text-xs" disabled={!admin || !on} defaultValue={n} key={n}
+          onBlur={(e) => { const x = Math.max(1, Number(e.target.value) || defN); if (x !== n) set.mutate({ [k]: { ...v, on, [unit]: x } }) }} />{unit === 'days' ? 'ימים' : 'דקות'}</label>
+      </div>
+    )
+  }
+  return (
+    <div className="space-y-3 pt-2">
+      <h3 className="text-sm font-bold text-ink">אוטומציות</h3>
+      {row('followup_noanswer', 'משימת המשך אחרי "אין מענה"', 'כשמסמנים "אין מענה" בכרטיס, נפתחת לנציג משימה "לא ענה: לנסות שוב" בעוד מספר הימים שנקבע, ב-10:00.', 'days', true, 1)}
+      {row('followup_meeting', 'פולואפ אחרי פגישה', 'כשפגישה מסומנת כבוצעה, נפתחת משימת "פולואפ אחרי פגישה" בעוד מספר הימים שנקבע.', 'days', true, 2)}
+      {row('lead_alert', 'התראה על ליד שלא טופל', 'ליד חדש שלא טופל תוך הזמן שנקבע מופיע בהתראות (הפעמון) אצל הנציג ואצל המנהלים. כרגע כבוי.', 'minutes', false, 15)}
+      <p className="text-[11px] text-slate-400">משימת המשך לא נפתחת אם למתעניין כבר יש משימה או פגישה פתוחה בעתיד, ולא נקבעת לשישי או שבת.</p>
+      {set.error != null && <ErrorNote error={set.error} />}
     </div>
   )
 }

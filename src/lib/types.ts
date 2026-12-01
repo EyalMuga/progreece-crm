@@ -3,7 +3,12 @@ export type ActivityKind = 'task' | 'meeting' | 'note' | 'call' | 'email' | 'ser
 export type ActivityStatus = 'open' | 'done' | 'cancelled'
 export type LeadStatus = 'new' | 'handled' | 'not_relevant'
 
-export interface Account { id: string; name: string; logo_url?: string | null; timezone: string; default_country_code: string; auto_assign?: boolean }
+export interface AccountSettings {
+  followup_noanswer?: { on?: boolean; days?: number }   // משימה אוטומטית אחרי "אין מענה"
+  followup_meeting?: { on?: boolean; days?: number }    // משימת פולואפ אחרי פגישה שהתקיימה
+  lead_alert?: { on?: boolean; minutes?: number }       // התראה על ליד שלא טופל (כבוי כברירת מחדל)
+}
+export interface Account { id: string; name: string; logo_url?: string | null; timezone: string; default_country_code: string; auto_assign?: boolean; settings?: AccountSettings }
 export interface User {
   id: string; account_id: string; full_name: string; email: string; phone?: string | null
   role: Role; team?: string | null; color: string; is_active: boolean
@@ -205,7 +210,7 @@ export interface Api {
   /** ניהול משתמשים בידי אדמין: הוספה עם סיסמה, החלפת סיסמה, חסימה */
   adminUsers(action: 'create' | 'set_password' | 'set_active', body: Record<string, unknown>): Promise<{ ok: boolean; id?: string }>
   updateUser(id: string, patch: Partial<Pick<User, 'full_name' | 'phone' | 'role' | 'team' | 'color' | 'is_active'>>): Promise<void>
-  updateAccount(patch: Partial<Pick<Account, 'name' | 'timezone' | 'auto_assign'>>): Promise<void>
+  updateAccount(patch: Partial<Pick<Account, 'name' | 'timezone' | 'auto_assign' | 'settings'>>): Promise<void>
   listInvites(): Promise<Invite[]>
   createInvite(i: Pick<Invite, 'email' | 'full_name' | 'role'>): Promise<void>
   deleteInvite(id: string): Promise<void>

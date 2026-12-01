@@ -158,10 +158,12 @@ function Notifications() {
   const leads = useQuery({ queryKey: ['leads', 'unhandled', user.id], queryFn: () => api.listLeads({ page: 0, pageSize: 8, status: 'new', repIds: [user.id] }) })
   const late = useQuery({ queryKey: ['activities', 'overdue', user.id, today], queryFn: () => api.listActivities({ ownerIds: [user.id], kinds: ['task', 'meeting'], overdueBefore: today, status: 'open' }) })
   const soon = useQuery({ queryKey: ['activities', 'todayOpen', user.id, today], queryFn: () => api.listActivities({ ownerIds: [user.id], kinds: ['meeting'], from: new Date().toISOString(), to: endOfDay(new Date()).toISOString(), status: 'open' }) })
-  const { isManager, userName } = useApp()
-  const twoH = new Date(Math.floor(Date.now() / 6e5) * 6e5 - 2 * 36e5).toISOString()
-  const stuck = useQuery({ queryKey: ['leads', 'stuck', twoH], queryFn: () => api.listLeads({ page: 0, pageSize: 8, status: 'new', to: twoH, sort: { col: 'created_at', dir: 'asc' } }), enabled: isManager })
-  const count = (leads.data?.total ?? 0) + (late.data?.length ?? 0) + (isManager ? stuck.data?.rows.filter((l) => l.rep_id !== user.id).length ?? 0 : 0)
+  const { isManager, userName, account } = useApp()
+  // התראת ליד שלא טופל: פעילה רק אם הופעלה בהגדרות ← פרטי החברה ← אוטומציות
+  const alertOn = account.settings?.lead_alert?.on === true; const alertMin = account.settings?.lead_alert?.minutes ?? 15
+  const twoH = new Date(Math.floor(Date.now() / 6e4) * 6e4 - alertMin * 6e4).toISOString()
+  const stuck = useQuery({ queryKey: ['leads', 'stuck', twoH], queryFn: () => api.listLeads({ page: 0, pageSize: 8, status: 'new', to: twoH, sort: { col: 'created_at', dir: 'asc' } }), enabled: isManager && alertOn, refetchInterval: 60_000 })
+  const count = (leads.data?.total ?? 0) + (late.data?.length ?? 0) + (isManager && alertOn ? stuck.data?.rows.filter((l) => l.rep_id !== user.id).length ?? 0 : 0)
   return (
     <div ref={ref} className="relative">
       <button onClick={() => setOpen(!open)} aria-label={`התראות: ${count}`} className="relative rounded-full p-1.5 text-[#222] hover:bg-slate-100">
@@ -180,8 +182,8 @@ function Notifications() {
                 <span className="shrink-0 text-xs text-alert">{timeAgo(l.created_at)}</span>
               </button>
             ))}
-            {isManager && !!stuck.data?.total && <div className="bg-[#fde6f0] px-4 py-1.5 text-[11px] font-medium text-[#a3124f]">לידים שמחכים מעל שעתיים, כל הנציגים ({stuck.data.total})</div>}
-            {isManager && stuck.data?.rows.map((l) => (
+            {isManager && alertOn && !!stuck.data?.total && <div className="bg-[#fde6f0] px-4 py-1.5 text-[11px] font-medium text-[#a3124f]">לידים שמחכים מעל {alertMin} דקות, כל הנציגים ({stuck.data.total})</div>}
+            {isManager && alertOn && stuck.data?.rows.map((l) => (
               <button key={'s' + l.id} onClick={() => { setOpen(false); openContact(l.contact_id) }} className="flex w-full items-center justify-between gap-2 px-4 py-2 text-right hover:bg-slate-50">
                 <span className="min-w-0"><span className="block truncate text-sm font-medium text-ink">{l.contact_name}</span><span className="block truncate text-xs text-slate-500">{userName(l.rep_id) || 'לא משויך'}</span></span>
                 <span className="shrink-0 text-xs text-alert">{timeAgo(l.created_at)}</span>
