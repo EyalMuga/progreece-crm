@@ -7,6 +7,7 @@ import type { Activity } from '../lib/types'
 import { addDays, endOfDay, fmtTime, kindLabel, sameDay, startOfDay, startOfWeek } from '../lib/util'
 import { Btn, ErrorNote } from '../components/ui'
 import TaskLog from '../components/TaskLog'
+import CalendarSync from '../components/CalendarSync'
 
 type View = 'log' | 'day' | 'week' | 'month' | 'agenda'
 const H0 = 7, H1 = 21, HOUR = 52
@@ -16,6 +17,7 @@ const shortFmt = new Intl.DateTimeFormat('he-IL', { day: 'numeric', month: 'nume
 
 export default function Calendar() {
   const { lookups, user, isManager, openActivity } = useApp()
+  const [sync, setSync] = useState(false)
   const [view, setView] = useState<View>(() => (window.innerWidth < 768 ? 'day' : 'log'))
   const [cursor, setCursor] = useState(() => startOfDay(new Date()))
   const [owners, setOwners] = useState<string[]>([user.id])
@@ -67,6 +69,7 @@ export default function Calendar() {
         <div className="seg mr-auto">
           {([['log', 'יומן משימות'], ['day', 'יום'], ['week', 'שבוע'], ['month', 'חודש'], ['agenda', 'אג׳נדה']] as [View, string][]).map(([k, l]) => <button key={k} data-on={view === k} onClick={() => setView(k)}>{l}</button>)}
         </div>
+        <Btn size="sm" onClick={() => setSync(true)}>סנכרון ליומן</Btn>
         <Btn size="sm" variant="primary" onClick={() => openActivity({ kind: 'meeting', start: new Date(cursor.getFullYear(), cursor.getMonth(), cursor.getDate(), 10) })}>הוספת פגישה</Btn>
       </div>
       <div className="mb-3 flex flex-wrap items-center gap-1.5">
@@ -82,6 +85,7 @@ export default function Calendar() {
       </div>
       {(q.error ?? move.error) != null && <ErrorNote error={q.error ?? move.error} />}
 
+      {sync && <CalendarSync onClose={() => setSync(false)} />}
       {view === 'log' && <TaskLog events={events} days={days} loading={q.isLoading} cursor={cursor} onWeek={(d) => setCursor(startOfDay(d))} />}
 
       {(view === 'week' || view === 'day') && (

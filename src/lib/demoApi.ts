@@ -503,6 +503,7 @@ export const demoApi: Api = {
   },
   async deleteSetting(table, id) { const l = tables[table]; const i = l.findIndex((x) => x.id === id); if (i >= 0) l.splice(i, 1) },
   async updateUser(id, patch) { Object.assign(users.find((u) => u.id === id)!, patch) },
+  async calendarFeed() { return 'https://example.supabase.co/functions/v1/calendar?t=cal_demo' },
   async updateAccount(patch) { Object.assign(account, patch) },
 
   async summary(from, to, repIds) {

@@ -225,6 +225,8 @@ export interface Api {
   adminUsers(action: 'create' | 'set_password' | 'set_active', body: Record<string, unknown>): Promise<{ ok: boolean; id?: string }>
   updateUser(id: string, patch: Partial<Pick<User, 'full_name' | 'phone' | 'role' | 'team' | 'color' | 'is_active'>>): Promise<void>
   updateAccount(patch: Partial<Pick<Account, 'name' | 'timezone' | 'auto_assign' | 'settings'>>): Promise<void>
+  /** קישור המנוי האישי ליומן (ICS). rotate מחליף את הקישור ומבטל את הקודם */
+  calendarFeed(rotate?: boolean): Promise<string>
   listInvites(): Promise<Invite[]>
   createInvite(i: Pick<Invite, 'email' | 'full_name' | 'role'>): Promise<void>
   deleteInvite(id: string): Promise<void>

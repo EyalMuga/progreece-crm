@@ -206,6 +206,10 @@ export function createSupabaseApi(url: string, anonKey: string): Api {
       check(await sb.from(table).update({ deleted_at: new Date().toISOString() }).eq('id', id).select('id'))
     },
     async updateUser(id, patch) { check(await sb.from('users').update(patch).eq('id', id).select('id')) },
+    async calendarFeed(rotate = false) {
+      const t = check(await sb.rpc('calendar_feed', { p_rotate: rotate })) as string
+      return `${url}/functions/v1/calendar?t=${t}`
+    },
     async updateAccount(patch) {
       const s = await api.getSession()
       if (s.state !== 'ready') return
