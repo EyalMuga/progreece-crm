@@ -124,7 +124,7 @@ export type ReportDim = 'media' | 'rep' | 'status' | 'contact_status' | 'stage' 
   | 'utm_source' | 'utm_medium' | 'interface' | 'day' | 'month' | 'hour' | 'weekday'
 export interface ReportRow {
   key: string; leads: number; handled: number; unhandled: number; not_relevant: number; meetings: number
-  won: number; won_value: number; avg_response_min: number | null; cost: number | null
+  won: number; won_value: number; avg_response_min: number | null; cost: number | null; returning_leads: number
 }
 
 export type Session =

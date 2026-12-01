@@ -73,7 +73,7 @@ export default function ActivityForm({ init, onClose }: { init: ActivityInit; on
 
   return (
     <Modal title={a ? `עריכת ${kindLabel[kind]}` : `${kindLabel[kind]} חדשה`} onClose={onClose} wide
-      footer={<>{added > 0 && <span className="ml-auto text-xs text-ok">נשמרו {added}</span>}<Btn onClick={onClose}>ביטול</Btn>{!a && <Btn disabled={save.isPending} onClick={() => save.mutate(true)}>שמור והוסף</Btn>}<Btn variant="primary" disabled={save.isPending} onClick={() => save.mutate(false)}>{save.isPending ? 'שומר…' : 'אישור'}</Btn></>}>
+      footer={<>{added > 0 && <span className="ml-auto text-xs text-ok">נשמרו {added}</span>}<Btn onClick={onClose}>ביטול</Btn>{!a && <Btn variant="primary" disabled={save.isPending} onClick={() => save.mutate(true)}>שמור והוסף</Btn>}<Btn variant="confirm" disabled={save.isPending} onClick={() => save.mutate(false)}>{save.isPending ? 'שומר…' : 'אישור'}</Btn></>}>
       <form onSubmit={submit} className="grid grid-cols-2 gap-3">
         <div className="col-span-2 flex flex-wrap items-center gap-1.5">
           <label className="order-last mr-auto flex cursor-pointer items-center gap-2 text-xs text-slate-600">חסוי

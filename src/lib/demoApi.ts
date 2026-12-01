@@ -15,7 +15,7 @@ const wait = <T,>(v: T) => new Promise<T>((r) => setTimeout(() => r(structuredCl
 
 const account: Account = { id: 'acc', name: 'פרו גריס', timezone: 'Asia/Jerusalem', default_country_code: '972' }
 const users: User[] = [
-  { id: 'u1', account_id: 'acc', full_name: 'מוגה', email: 'muga@example.com', role: 'admin', color: '#0d5eaf', is_active: true },
+  { id: 'u1', account_id: 'acc', full_name: 'מוגה', email: 'muga@example.com', role: 'admin', color: '#29abe2', is_active: true },
   { id: 'u2', account_id: 'acc', full_name: 'נועם שחר', email: 'noam@example.com', role: 'rep', color: '#0f766e', is_active: true },
   { id: 'u3', account_id: 'acc', full_name: 'מאיה רון', email: 'maya@example.com', role: 'rep', color: '#b45309', is_active: true },
   { id: 'u4', account_id: 'acc', full_name: 'עידו בר', email: 'ido@example.com', role: 'manager', color: '#7c3aed', is_active: true },
@@ -435,7 +435,8 @@ export const demoApi: Api = {
     for (const l of leads) {
       if (l.created_at < from || l.created_at > to || (repIds?.length && !repIds.includes(l.rep_id ?? ''))) continue
       const k = name(l)
-      const r = g.get(k) ?? { key: k, leads: 0, handled: 0, unhandled: 0, not_relevant: 0, meetings: 0, won: 0, won_value: 0, avg_response_min: null, cost: null, secs: [] }
+      const r = g.get(k) ?? { key: k, leads: 0, handled: 0, unhandled: 0, not_relevant: 0, meetings: 0, won: 0, won_value: 0, avg_response_min: null, cost: null, returning_leads: 0, secs: [] }
+      if (l.is_returning) r.returning_leads++
       r.leads++; if (l.status === 'handled') r.handled++; else if (l.status === 'new') r.unhandled++; else r.not_relevant++
       if (activities.some((a) => a.contact_id === l.contact_id && a.kind === 'meeting' && a.status !== 'cancelled' && a.created_at >= l.created_at)) r.meetings++
       const w = opportunities.filter((o) => o.contact_id === l.contact_id && o.status === 'won')

@@ -5,14 +5,14 @@ export function Donut({ parts, size = 132, label, sub }: { parts: { value: numbe
   let off = 0
   return (
     <svg width={size} height={size} viewBox="0 0 120 120" role="img" aria-label={parts.map((p) => `${p.name} ${p.value}`).join(', ')}>
-      <circle cx="60" cy="60" r={r} fill="none" stroke="#eef2f6" strokeWidth="13" />
+      <circle cx="60" cy="60" r={r} fill="none" stroke="#e9edf2" strokeWidth="13" />
       {parts.map((p) => {
         const len = (p.value / total) * c
         const el = <circle key={p.name} cx="60" cy="60" r={r} fill="none" stroke={p.color} strokeWidth="13" strokeDasharray={`${Math.max(0, len - 1.5)} ${c}`} strokeDashoffset={-off} transform="rotate(-90 60 60)" />
         off += len
         return el
       })}
-      <text x="60" y="60" textAnchor="middle" fontSize="24" fontWeight="700" fill="#0a2540">{label}</text>
+      <text x="60" y="60" textAnchor="middle" fontSize="24" fontWeight="700" fill="#3b4a55">{label}</text>
       {sub && <text x="60" y="77" textAnchor="middle" fontSize="10" fill="#64748b">{sub}</text>}
     </svg>
   )
@@ -23,10 +23,10 @@ export function Gauge({ value, max, size = 170 }: { value: number; max: number; 
   const pct = Math.min(1, max ? value / max : 0)
   const a = Math.PI * (1 - pct)
   const x = 80 + 62 * Math.cos(a), y = 84 - 62 * Math.sin(a)
-  const color = pct < 0.15 ? '#1f8a5b' : pct < 0.35 ? '#b7791f' : '#d9482f'
+  const color = pct < 0.15 ? '#8cc63f' : pct < 0.35 ? '#f5a623' : '#ed1e79'
   return (
     <svg width={size} height={size * 0.62} viewBox="0 0 160 100" role="img" aria-label={`${value} לידים לא טופלו מתוך ${max}`}>
-      <path d="M18 84 A62 62 0 0 1 142 84" fill="none" stroke="#eef2f6" strokeWidth="12" strokeLinecap="round" />
+      <path d="M18 84 A62 62 0 0 1 142 84" fill="none" stroke="#e9edf2" strokeWidth="12" strokeLinecap="round" />
       {pct > 0 && <path d={`M18 84 A62 62 0 0 1 ${x.toFixed(1)} ${y.toFixed(1)}`} fill="none" stroke={color} strokeWidth="12" strokeLinecap="round" />}
       <text x="80" y="78" textAnchor="middle" fontSize="30" fontWeight="700" fill={color}>{value}</text>
       <text x="80" y="96" textAnchor="middle" fontSize="10" fill="#64748b">לא טופלו</text>
@@ -34,7 +34,7 @@ export function Gauge({ value, max, size = 170 }: { value: number; max: number; 
   )
 }
 
-export function Bars({ data, height = 150, color = '#0d5eaf' }: { data: { label: string; value: number; title?: string }[]; height?: number; color?: string }) {
+export function Bars({ data, height = 150, color = '#29abe2' }: { data: { label: string; value: number; title?: string }[]; height?: number; color?: string }) {
   const max = Math.max(1, ...data.map((d) => d.value))
   const every = Math.ceil(data.length / 8)
   return (
@@ -49,7 +49,7 @@ export function Bars({ data, height = 150, color = '#0d5eaf' }: { data: { label:
   )
 }
 
-export function HBars({ rows, color = '#0d5eaf', fmt = (n: number) => n.toLocaleString() }: { rows: { label: string; value: number; hint?: string }[]; color?: string; fmt?: (n: number) => string }) {
+export function HBars({ rows, color = '#29abe2', fmt = (n: number) => n.toLocaleString() }: { rows: { label: string; value: number; hint?: string }[]; color?: string; fmt?: (n: number) => string }) {
   const max = Math.max(1, ...rows.map((r) => r.value))
   return (
     <ul className="space-y-2.5">
@@ -66,13 +66,13 @@ export function HBars({ rows, color = '#0d5eaf', fmt = (n: number) => n.toLocale
   )
 }
 
-export function Avatar({ name, color = '#0d5eaf', size = 36 }: { name: string; color?: string; size?: number }) {
+export function Avatar({ name, color = '#29abe2', size = 36 }: { name: string; color?: string; size?: number }) {
   const initials = name.trim().split(/\s+/).slice(0, 2).map((w) => w[0]).join('')
   return <span className="inline-flex shrink-0 items-center justify-center rounded-full font-semibold" style={{ width: size, height: size, fontSize: size * 0.38, background: color + '1f', color }}>{initials || '?'}</span>
 }
 /** צבע עקבי לפי שם */
 export function hue(name: string) {
-  const palette = ['#0d5eaf', '#0f766e', '#7c3aed', '#b45309', '#be185d', '#0369a1', '#4d7c0f']
+  const palette = ['#29abe2', '#0f766e', '#7c3aed', '#b45309', '#be185d', '#0369a1', '#4d7c0f']
   let h = 0
   for (const ch of name) h = (h * 31 + ch.charCodeAt(0)) >>> 0
   return palette[h % palette.length]

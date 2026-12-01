@@ -717,7 +717,7 @@ select o.*, c.full_name as contact_name, c.phone as contact_phone,
 -- דוח לידים גנרי: קיבוץ לפי ממד אחד. משרת את סיכום שיווקי, פרסום, נציגים, גאוגרפי, פרמטרים, הרשמות ויחסי המרה.
 -- רץ בהרשאות הקורא (RLS חל), כך שנציג רואה רק את הלידים שלו.
 create or replace function leads_report(p_dim text, p_from timestamptz, p_to timestamptz, p_reps uuid[] default null)
-returns table(key text, leads bigint, handled bigint, unhandled bigint, not_relevant bigint, meetings bigint, won bigint, won_value numeric, avg_response_min numeric, cost numeric)
+returns table(key text, leads bigint, handled bigint, unhandled bigint, not_relevant bigint, meetings bigint, won bigint, won_value numeric, avg_response_min numeric, cost numeric, returning_leads bigint)
 language sql stable set search_path = public as $$
   with base as (
     select l.*, c.status_id as c_status, c.city as c_city,
@@ -761,7 +761,8 @@ language sql stable set search_path = public as $$
          count(*) filter (where has_meeting), count(*) filter (where won_sum is not null), coalesce(sum(won_sum), 0),
          round(avg(response_seconds) / 60.0, 1),
          -- עלות: רלוונטית רק בקיבוץ לפי מדיה (עלות חודשית יחסית לאורך התקופה)
-         case when p_dim = 'media' then round(max(m_cost) * greatest(1, extract(epoch from (p_to - p_from)) / 2629800.0)::numeric, 0) end
+         case when p_dim = 'media' then round(max(m_cost) * greatest(1, extract(epoch from (p_to - p_from)) / 2629800.0)::numeric, 0) end,
+         count(*) filter (where is_returning)
     from base group by k order by 2 desc limit 500
 $$;
 

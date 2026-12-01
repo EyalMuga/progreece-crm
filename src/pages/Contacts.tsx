@@ -50,7 +50,7 @@ export default function Contacts() {
                 ...(fresh.data?.rows ?? []).map((l) => [userName(l.contact_owner_id ?? l.rep_id), l.contact_name, lookups.media.find((m) => m.id === l.media_id)?.name, lookups.projects.find((x) => x.id === l.project_id)?.name, lookups.statuses.find((x) => x.id === l.contact_status_id)?.name, l.contact_phone, fmtDateTime(l.created_at), l.status !== 'new' ? 'כן' : 'לא', l.status !== 'not_relevant' ? 'כן' : 'לא'])])}>ייצוא ל-Excel</button>
             </div>
             <div className={`overflow-x-auto ${fresh.isPlaceholderData ? 'opacity-60' : ''}`}>
-              <table className="tbl">
+              <table className="tbl tbl-center">
                 <thead><tr>{['#', 'איש מכירות', 'שם המתעניין', 'מקור הגעה', 'מוצר', 'סטטוס', 'סלולרי', 'תאריך ליד', 'טופל', 'רלוונטי'].map((h) => <th key={h}>{h}</th>)}</tr></thead>
                 <tbody>
                   {(fresh.data?.rows ?? []).map((l, i) => {
@@ -78,7 +78,7 @@ export default function Contacts() {
           <Empty title="לא נמצאו מתעניינים" action={<Btn size="sm" onClick={() => openNewContact(true)}>הוספת מתעניין</Btn>} />
         ) : (
           <div className={`overflow-x-auto ${list.isPlaceholderData ? 'opacity-60' : ''}`}>
-            <table className="tbl">
+            <table className="tbl tbl-center">
               <thead><tr>{['שם', 'טלפון', 'מייל', 'סטטוס', 'בטיפול של', 'ישוב', 'קונה/מוכר', 'תאריך רישום', 'פעילות אחרונה', 'הערות'].map((h) => <th key={h}>{h}</th>)}</tr></thead>
               <tbody>
                 {rows.map((c) => {

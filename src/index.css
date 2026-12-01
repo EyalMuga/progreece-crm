@@ -1,39 +1,51 @@
 @import "tailwindcss";
 
-/* מערכת העיצוב: כחול אגאי עמוק, לבן טיח קריר, ושלושה צבעי אות בלבד */
+/* שפה עיצובית בסגנון Bmby: Open Sans, סרגל צד אפור-כחול, תכלת לפעולות, ירוק ליים לאישור, ורוד להתראות */
 @theme {
-  --font-sans: "Heebo", "Assistant", "Segoe UI", system-ui, -apple-system, "Arial Hebrew", Arial, sans-serif;
-  --color-ink: #0a2540;        /* אגאי עמוק: סרגל צד, כותרות */
-  --color-ink-2: #123a63;
-  --color-brand: #0d5eaf;      /* כחול דגל: פעולה ראשית, קישורים */
-  --color-brand-soft: #e9f1fa;
-  --color-sand: #f3f5f8;       /* טיח קריר: רקע */
-  --color-line: #e2e7ee;
-  --color-alert: #d9482f;      /* לא טופל / באיחור */
-  --color-ok: #1f8a5b;         /* טופל */
-  --color-wait: #b7791f;       /* ממתין */
-  --shadow-card: 0 1px 2px rgb(10 37 64 / 0.05);
-  --shadow-pop: 0 12px 32px -8px rgb(10 37 64 / 0.22), 0 2px 6px rgb(10 37 64 / 0.06);
+  --font-sans: "Open Sans", "Assistant", "Segoe UI", Arial, "Arial Hebrew", sans-serif;
+  --color-ink: #3b4a55;        /* סרגל צד, כותרות */
+  --color-ink-2: #1f97cc;      /* ריחוף על כפתור תכלת */
+  --color-brand: #29abe2;      /* תכלת: פעולה ראשית, כותרות טבלה */
+  --color-brand-soft: #e7f5fc;
+  --color-sand: #eef0f7;       /* רקע אפור-סגלגל */
+  --color-line: #dde2e8;
+  --color-alert: #ed1e79;      /* ורוד: לא טופל / באיחור */
+  --color-ok: #8cc63f;         /* ירוק ליים: אישור, טופל */
+  --color-wait: #f5a623;
+  --color-violet: #a763c9;     /* שורת סיכום */
+  --radius-2xl: 4px; --radius-xl: 4px; --radius-lg: 3px; --radius-md: 3px;
+  --shadow-card: 0 1px 3px rgb(60 74 85 / 0.10);
+  --shadow-pop: 0 8px 28px -6px rgb(60 74 85 / 0.30), 0 2px 6px rgb(60 74 85 / 0.10);
 }
 
 html, body, #root { height: 100%; }
-body { font-family: var(--font-sans); background: var(--color-sand); color: #1b2a3a; -webkit-font-smoothing: antialiased; font-feature-settings: "tnum"; }
+body { font-family: var(--font-sans); background: linear-gradient(120deg, #f1eefb 0%, #eef1f7 45%, #edf3f8 100%) fixed; color: #333c44; -webkit-font-smoothing: antialiased; font-feature-settings: "tnum"; }
 * { -webkit-tap-highlight-color: transparent; }
 :focus-visible { outline: 2px solid var(--color-brand); outline-offset: 1px; }
 input, select, textarea { font: inherit; }
-h1 { letter-spacing: -0.01em; }
 .num { font-variant-numeric: tabular-nums; direction: ltr; unicode-bidi: isolate; }
-.field { @apply w-full rounded-lg border border-line bg-white px-3 py-2 text-sm text-slate-800 placeholder:text-slate-400 transition-colors hover:border-slate-300 focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/15; }
-.label { @apply mb-1 block text-xs font-medium text-slate-500; }
-.card { @apply rounded-2xl border border-line bg-white shadow-card; }
-.page-title { @apply text-[26px] font-bold leading-tight text-ink; }
-.seg { @apply flex overflow-hidden rounded-lg border border-line bg-white p-0.5; }
-.seg > button { @apply rounded-md px-3 py-1 text-xs font-medium text-slate-600 transition-colors; }
-.seg > button[data-on="true"] { @apply bg-ink text-white; }
-.tbl { @apply w-full min-w-max text-right text-sm; }
-.tbl thead th { @apply sticky top-0 whitespace-nowrap border-b border-line bg-[#f8fafc] px-3 py-2.5 text-xs font-medium text-slate-500; }
-.tbl tbody td { @apply whitespace-nowrap border-b border-line/70 px-3 py-2.5 text-slate-700; }
-.tbl tbody tr:hover td { @apply bg-[#f8fafc]; }
+.field { @apply w-full rounded-[3px] border border-[#c9d3dc] bg-white px-3 py-2 text-sm text-slate-800 placeholder:text-slate-400 transition-colors hover:border-[#a9b8c5] focus:border-brand focus:outline-none focus:ring-2 focus:ring-brand/20; }
+.label { @apply mb-1 block text-xs text-slate-600; }
+.card { @apply rounded-[4px] border border-[#e3e7ec] bg-white shadow-card; }
+.page-title { @apply text-[22px] font-normal leading-tight text-[#2f3a43]; }
+.seg { @apply flex overflow-hidden rounded-[3px] border border-[#c9d3dc] bg-white; }
+.seg > button { @apply border-l border-[#c9d3dc] px-3 py-1.5 text-xs text-slate-600 transition-colors last:border-l-0; }
+.seg > button[data-on="true"] { @apply bg-brand font-semibold text-white; }
+/* טבלת רשימה: כותרת לבנה מודגשת-נטויה, שורות בפסים, קווים אנכיים */
+.tbl { @apply w-full min-w-max border-collapse text-right text-[13px]; }
+.tbl thead th { @apply sticky top-0 whitespace-nowrap border border-t-0 border-[#d9dfe5] bg-white px-3 py-2.5 text-[13px] font-bold italic text-[#3a454e]; }
+.tbl tbody td { @apply whitespace-nowrap border border-[#e1e6eb] px-3 py-2 text-[#3a454e]; }
+.tbl tbody tr:nth-child(even) td { @apply bg-[#f5f6f8]; }
+.tbl tbody tr:hover td { @apply bg-[#e9f6fc]; }
+.tbl thead th:first-child, .tbl tbody td:first-child { border-right: 0; }
+.tbl thead th:last-child, .tbl tbody td:last-child { border-left: 0; }
+/* טבלת וידג'ט: פס כותרת תכלת, שורת סיכום סגולה */
+.tbl-bar thead th { @apply border-0 bg-brand font-semibold not-italic text-white; }
+.tbl-bar tbody td { @apply border-x-0; }
+.tbl-bar tbody tr:nth-child(even) td { @apply bg-white; }
+.tbl-bar tbody tr.total td { @apply bg-violet font-semibold text-white; }
+.tbl-bar tbody tr.total:hover td { @apply bg-violet; }
+.digits { font-family: "Courier New", monospace; font-weight: 700; letter-spacing: 0.04em; }
 @keyframes slide-in { from { transform: translateX(-24px); opacity: 0 } to { transform: none; opacity: 1 } }
 @keyframes pop { from { transform: translateY(8px); opacity: 0 } to { transform: none; opacity: 1 } }
 @keyframes flash { from { background: #fdecc8 } to { background: transparent } }
@@ -46,3 +58,4 @@ h1 { letter-spacing: -0.01em; }
   #print-area, #print-area * { visibility: visible; }
   #print-area { position: fixed; inset: 0; padding: 32px; background: #fff; }
 }
+.tbl-center thead th, .tbl-center tbody td { text-align: center; }

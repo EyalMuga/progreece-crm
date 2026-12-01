@@ -4,9 +4,9 @@ import { Ban, CalendarPlus, Check, HandCoins, ListPlus, Mail, MessageCircle, Mes
 import { api } from '../lib/api'
 import { useApp } from '../lib/store'
 import type { Activity, ActivityKind, Contact, ContactInput } from '../lib/types'
-import { fmtDate, fmtDateTime, fmtDuration, kindLabel, leadStatusLabel, timeAgo, waLink } from '../lib/util'
+import { fmtDate, fmtDateTime, fmtDuration, kindLabel, leadStatusLabel, waLink } from '../lib/util'
 import { Badge, Btn, Empty, ErrorNote, Field, Spinner } from './ui'
-import { Avatar, eur, hue } from './charts'
+import { eur } from './charts'
 
 type Tab = 'file' | 'calls' | 'persons' | 'docs' | 'details' | 'opps' | 'leads' | 'mailing' | 'log' | 'whatsapp'
 // סדר הלשוניות כמו בכרטיס המתעניין של Bmby
@@ -35,80 +35,85 @@ export default function ContactDrawer({ id, onClose }: { id: string; onClose: ()
     mutationFn: (p: ContactInput) => api.updateContact(id, p),
     onSuccess: () => { for (const k of ['contacts', 'leads']) void qc.invalidateQueries({ queryKey: [k] }) },
   })
-  const status = lookups.statuses.find((s) => s.id === c?.status_id)
+  const stage = (opps.data ?? []).some((o) => o.status === 'won') ? 'לקוח' : (opps.data ?? []).some((o) => o.status === 'open') ? 'הזדמנות מכירה' : 'מתעניין'
+  const sources = [...new Set((srcs.data ?? []).map((l) => lookups.media.find((m) => m.id === l.media_id)?.name).filter(Boolean))] as string[]
+  const srcColor = (m: string) => (/face/i.test(m) ? '#3b5998' : /google/i.test(m) ? '#db4437' : /וואטס|whats/i.test(m) ? '#25d366' : /taboola/i.test(m) ? '#1a5dab' : /outbrain/i.test(m) ? '#f58220' : '#7b8a97')
+  const icon = (label: string, node: ReactNode, href?: string, onClick?: () => void, color = '#8fa1ae') => href
+    ? <a key={label} href={href} target={href.startsWith('http') ? '_blank' : undefined} rel="noreferrer" aria-label={label} title={label} className="rounded-full p-1.5 hover:bg-slate-100" style={{ color }}>{node}</a>
+    : <button key={label} onClick={onClick} aria-label={label} title={label} className="rounded-full p-1.5 hover:bg-slate-100" style={{ color }}>{node}</button>
 
   return (
     <div className="fixed inset-0 z-40 flex justify-end" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="absolute inset-0 bg-ink/30" onClick={onClose} />
-      {/* נפתח מעל הרשימה, בלי לעזוב את המסך */}
-      <aside role="dialog" aria-modal="true" data-drawer aria-label="כרטיס מתעניין" className="anim-drawer relative mr-auto flex h-full w-full flex-col bg-sand shadow-pop sm:w-[560px] lg:w-[640px]">
-        {!c ? (q.error ? <div className="p-5"><ErrorNote error={q.error} /></div> : <Spinner />) : (
+      <div className="absolute inset-0 bg-ink/40" onClick={onClose} />
+      {/* כרטיס מתעניין במבנה של Bmby: פאנל צד מימין, תוכן משמאל */}
+      <aside role="dialog" aria-modal="true" data-drawer aria-label="כרטיס מתעניין" className="anim-drawer relative mr-auto flex h-full w-full flex-col bg-sand shadow-pop lg:w-[min(1120px,calc(100vw-84px))] lg:flex-row">
+        {!c ? (q.error ? <div className="p-5"><ErrorNote error={q.error} /></div> : <div className="flex-1"><Spinner /></div>) : (
           <>
-            <header className="border-b border-line bg-white px-5 pb-3 pt-4">
-              <div className="flex items-start justify-between gap-3">
-                <div className="flex min-w-0 items-center gap-3">
-                  <Avatar name={c.full_name} color={hue(c.full_name)} size={46} />
-                  <div className="min-w-0">
-                    <h2 className="flex items-center gap-2 truncate text-xl font-bold text-ink">{c.full_name || 'ללא שם'}{c.is_blocked && <span className="rounded bg-[#fdebe7] px-1.5 py-0.5 text-[11px] font-medium text-alert">חסום</span>}</h2>
-                    <p className="num mt-0.5 text-right text-sm text-slate-600">{c.phone}{c.email ? ` · ${c.email}` : ''}</p>
-                    <div className="mt-1 flex flex-wrap gap-1">
-                      <span className="rounded bg-brand-soft px-1.5 py-0.5 text-[11px] font-medium text-brand">שלב מכירה: {(opps.data ?? []).some((o) => o.status === 'won') ? 'לקוח' : (opps.data ?? []).some((o) => o.status === 'open') ? 'הזדמנות מכירה' : 'מתעניין'}</span>
-                      {[...new Set((srcs.data ?? []).map((l) => lookups.media.find((m) => m.id === l.media_id)?.name).filter(Boolean))].map((m) => (
-                        <span key={m} className="rounded bg-slate-100 px-1.5 py-0.5 text-[11px] text-slate-600">{m}</span>
-                      ))}
-                    </div>
-                  </div>
+            <div className="flex shrink-0 flex-col border-line bg-white lg:w-[270px] lg:border-l lg:shadow-card">
+              <div className="relative bg-[#6fc3cf] px-4 pb-3 pt-4 text-white">
+                <button onClick={onClose} aria-label="סגירה" className="absolute left-2 top-2 rounded-full p-1.5 text-white/90 hover:bg-white/20"><X size={18} /></button>
+                <div className="flex items-center gap-3">
+                  <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-white/90 text-xl font-semibold text-[#6fc3cf]">{c.full_name.trim().split(/\s+/).slice(0, 2).map((w) => w[0]).join('') || '?'}</span>
+                  <div className="min-w-0"><h2 className="truncate text-[19px] font-semibold leading-tight">{c.full_name || 'ללא שם'}</h2>
+                    <div className="text-xs text-white/90">שלב מכירה: {stage}</div></div>
                 </div>
-                <button onClick={onClose} aria-label="סגירה" className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100"><X size={20} /></button>
               </div>
-              <div className="mt-3 flex flex-wrap items-center gap-2">
-                <select aria-label="סטטוס" value={c.status_id ?? ''} onChange={(e) => patch.mutate({ status_id: e.target.value || null })}
-                  className="rounded-full border px-3 py-1 text-xs font-medium" style={{ borderColor: status?.color, color: status?.color, background: (status?.color ?? '#64748b') + '14' }}>
-                  {lookups.statuses.filter((s) => s.is_active || s.id === c.status_id).map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
-                </select>
-                <select aria-label="בטיפול של" value={c.owner_id ?? ''} onChange={(e) => patch.mutate({ owner_id: e.target.value || null })}
-                  className="rounded-full border border-line bg-white px-3 py-1 text-xs text-slate-700">
-                  <option value="">לא משויך</option>
-                  {lookups.users.filter((u) => u.is_active).map((u) => <option key={u.id} value={u.id}>בטיפול של {u.full_name}</option>)}
-                </select>
-                <span className="text-xs text-slate-500">נרשם {fmtDate(c.registered_at)}{c.last_activity_at ? ` · פעילות אחרונה ${timeAgo(c.last_activity_at)}` : ''}</span>
-              </div>
-              <div className="mt-3 flex flex-wrap gap-1.5">
-                {c.phone && <a href={`tel:${c.phone_e164 ?? c.phone}`} className="inline-flex items-center gap-1.5 rounded-lg bg-brand px-3 py-1.5 text-xs font-medium text-white"><Phone size={14} />חיוג</a>}
-                {c.phone && <a href={waLink(c.phone_e164)} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-white px-3 py-1.5 text-xs font-medium text-slate-700"><MessageCircle size={14} />וואטסאפ</a>}
-                {c.email && <a href={`mailto:${c.email}`} className="inline-flex items-center gap-1.5 rounded-lg border border-line bg-white px-3 py-1.5 text-xs font-medium text-slate-700"><Mail size={14} />מייל</a>}
-                <Btn size="sm" onClick={() => openActivity({ kind: 'task', contactId: c.id, contactName: c.full_name })}><ListPlus size={14} />משימה</Btn>
-                <Btn size="sm" onClick={() => openActivity({ kind: 'meeting', contactId: c.id, contactName: c.full_name })}><CalendarPlus size={14} />פגישה</Btn>
-                <Btn size="sm" onClick={() => openOpportunity({ contactId: c.id, contactName: c.full_name })}><HandCoins size={14} />הזדמנות מכירה</Btn>
-                {c.phone && <div className="relative">
-                  <Btn size="sm" onClick={() => setTpl(!tpl)}><MessageSquare size={14} />הודעה מוכנה</Btn>
+              <div className="space-y-2.5 px-4 py-3">
+                <div className="flex min-h-6 flex-wrap items-center justify-center gap-1.5">
+                  {sources.map((m) => <span key={m} title={m} className="flex h-6 min-w-6 items-center justify-center rounded-full px-1.5 text-[11px] font-bold text-white" style={{ background: srcColor(m) }}>{/[a-z]/i.test(m[0]) ? m[0].toLowerCase() : m.slice(0, 2)}</span>)}
+                  {c.is_blocked && <span className="rounded bg-[#fde6f0] px-1.5 py-0.5 text-[11px] font-semibold text-alert">מספר חסום</span>}
+                </div>
+                <label className="flex items-center gap-2 text-[13px]"><span className="w-16 shrink-0 text-slate-500">סטטוס:</span>
+                  <select aria-label="סטטוס" value={c.status_id ?? ''} onChange={(e) => patch.mutate({ status_id: e.target.value || null })} className="min-w-0 flex-1 rounded-[3px] border border-transparent bg-transparent py-0.5 text-[13px] font-semibold text-[#2f3a43] hover:border-[#c9d3dc]">
+                    {lookups.statuses.filter((x) => x.is_active || x.id === c.status_id).map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
+                  </select></label>
+                <label className="flex items-center gap-2 text-[13px]"><span className="w-16 shrink-0 text-slate-500">בטיפול של:</span>
+                  <select aria-label="בטיפול של" value={c.owner_id ?? ''} onChange={(e) => patch.mutate({ owner_id: e.target.value || null })} className="min-w-0 flex-1 rounded-[3px] border border-transparent bg-transparent py-0.5 text-[13px] font-semibold text-[#2f3a43] hover:border-[#c9d3dc]">
+                    <option value="">לא משויך</option>{lookups.users.filter((u) => u.is_active).map((u) => <option key={u.id} value={u.id}>{u.full_name}</option>)}
+                  </select></label>
+                <div className="relative flex items-center justify-between border-y border-line py-1.5">
+                  {icon('הוספת משימה', <ListPlus size={22} />, undefined, () => openActivity({ kind: 'task', contactId: c.id, contactName: c.full_name }))}
+                  {icon('הוספת פגישה', <CalendarPlus size={22} />, undefined, () => openActivity({ kind: 'meeting', contactId: c.id, contactName: c.full_name }))}
+                  {c.phone && icon('וואטסאפ', <MessageCircle size={22} />, waLink(c.phone_e164), undefined, '#25d366')}
+                  {c.phone && icon('הודעה מוכנה (SMS / וואטסאפ)', <MessageSquare size={22} />, undefined, () => setTpl(!tpl))}
+                  {c.phone && icon('חיוג', <Phone size={22} />, `tel:${c.phone_e164 ?? c.phone}`)}
+                  {c.email && icon('מייל', <Mail size={22} />, `mailto:${c.email}`)}
+                  {icon(c.is_blocked ? 'ביטול חסימת מספר' : 'חסימת מספר כליד', <Ban size={20} />, undefined, () => patch.mutate({ is_blocked: !c.is_blocked }), c.is_blocked ? '#ed1e79' : '#8fa1ae')}
                   {tpl && (
-                    <div className="anim-pop absolute right-0 top-full z-20 mt-1 w-72 overflow-hidden rounded-2xl border border-line bg-white shadow-pop" onMouseLeave={() => setTpl(false)}>
+                    <div className="anim-pop absolute inset-x-0 top-full z-20 mt-1 overflow-hidden rounded border border-line bg-white shadow-pop" onMouseLeave={() => setTpl(false)}>
                       {lookups.templates.filter((t) => t.is_active).map((t) => {
                         const text = encodeURIComponent(t.body.replaceAll('{שם}', c.first_name ?? '').replaceAll('{waze}', ''))
                         return (
                           <div key={t.id} className="flex items-center gap-2 border-b border-line/70 px-3 py-2 last:border-0">
-                            <span className="min-w-0 flex-1 truncate text-sm text-ink" title={t.body}>{t.name}</span>
-                            <a onClick={() => setTpl(false)} href={`${waLink(c.phone_e164)}?text=${text}`} target="_blank" rel="noreferrer" className="rounded bg-[#e6f4ec] px-2 py-1 text-xs font-medium text-ok">וואטסאפ</a>
-                            <a onClick={() => setTpl(false)} href={`sms:${c.phone_e164 ?? c.phone}?&body=${text}`} className="rounded bg-brand-soft px-2 py-1 text-xs font-medium text-brand">SMS</a>
+                            <span className="min-w-0 flex-1 truncate text-[13px] text-[#2f3a43]" title={t.body}>{t.name}</span>
+                            <a onClick={() => setTpl(false)} href={`${waLink(c.phone_e164)}?text=${text}`} target="_blank" rel="noreferrer" className="rounded bg-[#eff8e2] px-1.5 py-1 text-[11px] font-semibold text-[#5e9a14]">וואטסאפ</a>
+                            <a onClick={() => setTpl(false)} href={`sms:${c.phone_e164 ?? c.phone}?&body=${text}`} className="rounded bg-brand-soft px-1.5 py-1 text-[11px] font-semibold text-[#1787b8]">SMS</a>
                           </div>
                         )
                       })}
                       {lookups.templates.length === 0 && <p className="px-3 py-3 text-sm text-slate-500">אין תבניות. מוסיפים בהגדרות ← תבניות הודעה.</p>}
                     </div>
                   )}
-                </div>}
-                <Btn size="sm" variant={c.is_blocked ? 'danger' : 'ghost'} onClick={() => patch.mutate({ is_blocked: !c.is_blocked })} title="מספר חסום לא ייפתח כליד חדש"><Ban size={14} />{c.is_blocked ? 'ביטול חסימה' : 'חסימת מספר'}</Btn>
+                </div>
+                {patch.error != null && <ErrorNote error={patch.error} />}
               </div>
-              {patch.error != null && <div className="mt-2"><ErrorNote error={patch.error} /></div>}
-            </header>
-            <div className="flex gap-1 overflow-x-auto border-b border-line bg-white px-3" role="tablist">
-              {tabs.map(([k, l]) => (
-                <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)}
-                  className={`whitespace-nowrap border-b-2 px-3 py-2.5 text-sm ${tab === k ? 'border-brand font-medium text-brand' : 'border-transparent text-slate-600'}`}>{l}</button>
-              ))}
+              <nav role="tablist" aria-label="לשוניות הכרטיס" className="flex gap-1 overflow-x-auto border-t border-line px-2 lg:flex-1 lg:flex-col lg:gap-0 lg:overflow-y-auto lg:border-t-0 lg:px-0">
+                {tabs.map(([k, l]) => (
+                  <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)}
+                    className={`whitespace-nowrap px-3 py-2.5 text-right text-[14px] lg:border-r-[3px] lg:px-4 lg:py-2 ${tab === k ? 'border-b-2 border-brand font-semibold text-[#2f3a43] lg:border-b-0 lg:border-r-brand lg:bg-[#f3f9fc]' : 'border-b-2 border-transparent text-slate-600 hover:bg-slate-50 lg:border-b-0 lg:border-r-transparent'}`}>{l}</button>
+                ))}
+              </nav>
+              <footer className="hidden border-t border-line px-4 py-2.5 text-[11px] leading-relaxed text-slate-500 lg:block">
+                תאריך רישום במערכת:<br />{fmtDate(c.registered_at)} ({Math.max(0, Math.round((Date.now() - new Date(c.registered_at).getTime()) / 864e5))} ימים)<br />
+                עדכון אחרון: {c.updated_by ? `${userName(c.updated_by)} ` : ''}({fmtDateTime(c.updated_at)})
+              </footer>
             </div>
-            <div className="min-h-0 flex-1 overflow-y-auto p-4">
+            <div className="min-h-0 min-w-0 flex-1 overflow-y-auto p-3 sm:p-4">
+              <div className="mb-3 hidden items-center gap-3 border-b border-line pb-2 lg:flex">
+                <h3 className="text-[19px] font-bold text-[#2f3a43]">{c.full_name}</h3>
+                <button className="text-xs text-brand hover:underline" onClick={() => setTab('details')}>עריכת פרטים</button>
+                <button className="mr-auto text-xs text-slate-500 hover:text-brand" onClick={() => openOpportunity({ contactId: c.id, contactName: c.full_name })}>+ הזדמנות מכירה</button>
+              </div>
               {tab === 'file' && <FileTab c={c} onPatch={(p) => patch.mutate(p)} />}
               {tab === 'details' && <DetailsTab key={c.updated_at} c={c} saving={patch.isPending} onSave={(p) => patch.mutate(p)} />}
               {tab === 'persons' && <PersonsTab contactId={c.id} />}
@@ -118,9 +123,6 @@ export default function ContactDrawer({ id, onClose }: { id: string; onClose: ()
               {tab === 'opps' && <OppsTab contactId={c.id} name={c.full_name} />}
               {later[tab] && <div className="card"><Empty title={later[tab]![0]} hint={later[tab]![1]} /></div>}
             </div>
-            <footer className="border-t border-line bg-white px-5 py-2 text-[11px] text-slate-500">
-              תאריך רישום במערכת: {fmtDate(c.registered_at)} ({Math.max(0, Math.round((Date.now() - new Date(c.registered_at).getTime()) / 864e5))} ימים) · עדכון אחרון: {c.updated_by ? `${userName(c.updated_by)} ` : ''}{fmtDateTime(c.updated_at)}
-            </footer>
           </>
         )}
       </aside>
@@ -130,8 +132,8 @@ export default function ContactDrawer({ id, onClose }: { id: string; onClose: ()
 
 /* ── תיק מתעניין: פרטים עיקריים + הערות/פגישות/משימות, במבנה של Bmby ── */
 const kindIcon: Record<ActivityKind, [string, string]> = {
-  task: ['⚑', '#e2553d'], meeting: ['▦', '#7aa800'], note: ['✎', '#0f9aa8'], call: ['✆', '#0d5eaf'], email: ['✉', '#64748b'],
-  service: ['◍', '#7c3aed'], lead: ['♛', '#1a8fe3'], sms: ['✉', '#0d5eaf'], whatsapp: ['✆', '#1f8a5b'],
+  task: ['⚑', '#f15a24'], meeting: ['▦', '#7aa800'], note: ['✎', '#0f9aa8'], call: ['✆', '#29abe2'], email: ['✉', '#64748b'],
+  service: ['◍', '#7c3aed'], lead: ['♛', '#1a8fe3'], sms: ['✉', '#29abe2'], whatsapp: ['✆', '#8cc63f'],
 }
 function FileTab({ c, onPatch }: { c: Contact; onPatch: (p: ContactInput) => void }) {
   const { userName, openActivity, openOpportunity, user, lookups } = useApp()
@@ -152,13 +154,13 @@ function FileTab({ c, onPatch }: { c: Contact; onPatch: (p: ContactInput) => voi
   const last = leads.data?.[0]
   const sources = [...new Set((leads.data ?? []).map((l) => lookups.media.find((m) => m.id === l.media_id)?.name).filter(Boolean))].join(', ')
   const serious = lookups.customFields.find((d) => d.entity === 'contact' && d.key === 'seriousness' && d.is_active)
-  const row = (label: string, value: ReactNode) => <div className="flex gap-2 border-b border-dotted border-line py-1.5 text-sm"><span className="shrink-0 text-slate-500">{label}:</span><span className="min-w-0 flex-1 text-ink">{value}</span></div>
+  const row = (label: string, value: ReactNode) => <div className="flex gap-2 border-b border-dotted border-[#c9d3dc] py-1.5 text-[13px]"><span className="shrink-0 text-slate-500">{label}:</span><span className="min-w-0 flex-1 text-ink">{value}</span></div>
 
   return (
     <div className="space-y-4">
       <div className="card p-4">
-        <div className="grid gap-x-6 sm:grid-cols-2">
-          <div>
+        <div className="grid gap-x-8 sm:grid-cols-2">
+          <div className="border-r-2 border-brand pr-3">
             {row('טלפון', <span className="num">{c.phone2}</span>)}
             {row('סלולרי', c.phone ? <a href={`tel:${c.phone_e164 ?? c.phone}`} className="num inline-flex items-center gap-1 rounded-full bg-ok px-2.5 py-0.5 text-xs font-semibold text-white"><Phone size={12} />{c.phone}</a> : '')}
             {row('כתובת', [c.address, c.city].filter(Boolean).join(', '))}

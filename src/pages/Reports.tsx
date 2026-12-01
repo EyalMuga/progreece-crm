@@ -30,7 +30,7 @@ const reports: { id: string; name: string; dim: ReportDim; about: string; cost?:
 ]
 // דוחות מכירות ופגישות: מחושבים מההזדמנויות ומהיומן
 const extra: { id: string; name: string; about: string; by: 'month' | 'day' | 'project' | 'owner' | 'reason' | 'meetings' }[] = [
-  { id: 's-report', name: 'דו"ח מכירות', by: 'owner', about: 'הזדמנויות, מכירות והיקף לכל איש מכירות.' },
+  { id: 's-owner', name: 'נציגי מכירות', by: 'owner', about: 'הזדמנויות, מכירות והיקף לכל איש מכירות.' },
   { id: 's-month', name: 'מכירות חודשי', by: 'month', about: 'מכירות שנסגרו לפי חודש.' },
   { id: 's-day', name: 'מכירות יומי', by: 'day', about: 'מכירות שנסגרו לפי יום.' },
   { id: 's-product', name: 'מכירות מוצרים', by: 'project', about: 'מכירות והזדמנויות לפי פרויקט.' },
@@ -84,10 +84,118 @@ const pct = (a: number, b: number) => (b ? `${Math.round((a / b) * 100)}%` : '�
 const mins = (m: number | null) => (m == null ? '—' : m < 60 ? `${Math.round(m)} דק׳` : `${(m / 60).toFixed(1)} שע׳`)
 const days = ['', 'ראשון', 'שני', 'שלישי', 'רביעי', 'חמישי', 'שישי', 'שבת']
 
+/** דו"ח מכירות: נתונים כלכליים, לוח תוצאות, סטטיסטיקה, מוצרים מובילים ולוח תוצאות לפי נציגים */
+function SalesBoard({ from, to, reps }: { from: string; to: string; reps: string[] }) {
+  const { lookups, userName } = useApp()
+  const [top, setTop] = useState<'won' | 'opps'>('won')
+  const byRep = useQuery({ queryKey: ['leads', 'report', 'rep', from, to, reps], queryFn: () => api.report('rep', from, to, reps) })
+  const opps = useQuery({ queryKey: ['opportunities', 'report', reps], queryFn: () => api.listOpportunities({ ownerIds: reps.length ? reps : undefined }) })
+  const meets = useQuery({ queryKey: ['activities', 'report', from, to, reps], queryFn: () => api.listActivities({ from, to, kinds: ['meeting'], ownerIds: reps.length ? reps : undefined, status: 'all' }) })
+  const goals = useQuery({ queryKey: ['goals'], queryFn: () => api.listRows<{ id: string; user_id: string | null; month: string; metric: string; target: number }>('goals') })
+  if (byRep.isLoading || opps.isLoading || meets.isLoading) return <Spinner />
+  const err = byRep.error ?? opps.error ?? meets.error
+  if (err != null) return <ErrorNote error={err} />
+  const inR = (d?: string | null) => !!d && d >= from && d <= to
+  const all = opps.data ?? []; const ms = (meets.data ?? []).filter((m) => m.status !== 'cancelled')
+  const opened = all.filter((o) => inR(o.created_at)); const won = all.filter((o) => o.status === 'won' && inR(o.closed_at))
+  const lost = all.filter((o) => (o.status === 'lost' || o.status === 'cancelled') && inR(o.closed_at))
+  const stale = all.filter((o) => o.status === 'open' && Date.now() - new Date(o.updated_at).getTime() > 14 * 864e5)
+  const L = (byRep.data ?? []).reduce((t, r) => ({ leads: t.leads + r.leads, handled: t.handled + r.handled + r.not_relevant, nr: t.nr + r.not_relevant, ret: t.ret + r.returning_leads }), { leads: 0, handled: 0, nr: 0, ret: 0 })
+  // פגישה ראשונה מול פגישה 2+ לאותו מתעניין, מתוך הפגישות שבתקופה
+  const seen = new Map<string, number>(); const order = new Map<string, number>()
+  for (const m of [...ms].sort((a, b) => ((a.start_at ?? '') < (b.start_at ?? '') ? -1 : 1))) { const n = (seen.get(m.contact_id ?? m.id) ?? 0) + 1; seen.set(m.contact_id ?? m.id, n); order.set(m.id, n) }
+  const first = ms.filter((m) => order.get(m.id) === 1), again = ms.filter((m) => (order.get(m.id) ?? 0) > 1)
+  const cancelledM = (meets.data ?? []).filter((m) => m.status === 'cancelled').length
+  const wonVal = won.reduce((t, o) => t + net(o), 0)
+  const days = won.length ? Math.round(won.reduce((t, o) => t + (new Date(o.closed_at!).getTime() - new Date(o.created_at).getTime()) / 864e5, 0) / won.length) : null
+  const months = new Set<string>(); for (let d = new Date(from); d <= new Date(to); d.setMonth(d.getMonth() + 1, 1)) months.add(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`)
+  const target = (uid: string | null) => (goals.data ?? []).filter((g) => g.metric === 'won' && months.has(g.month.slice(0, 7)) && (uid ? g.user_id === uid : !g.user_id)).reduce((t, g) => t + Number(g.target), 0)
+  const teamTarget = target(null)
+  const board: [string, number, string, string, string, string][] = [
+    ['מתעניינים', L.handled, 'טופלו בתקופה', `${L.leads - L.ret} מתעניינים חדשים (${pct(L.leads - L.ret, L.leads)})`, `${L.nr} לא רלוונטי (${pct(L.nr, L.leads)})`, '#5bc0be'],
+    ['פגישות', ms.length, 'נקבעו בתקופה', `${again.length} פגישה 2+ (${pct(again.length, ms.length)})`, `${cancelledM} בוטלו (${pct(cancelledM, ms.length + cancelledM)})`, '#e6c229'],
+    ['הזדמנויות מכירה', opened.length, 'נפתחו בתקופה', `${opened.filter((o) => o.status === 'won').length} הפכו לעסקה (${pct(opened.filter((o) => o.status === 'won').length, opened.length)})`, `${lost.length} לא רלוונטי (${pct(lost.length, opened.length)})`, '#a763c9'],
+    ['עסקאות', won.length, 'נחתמו', eur(wonVal) || '€0', `${lost.length} בוטלו`, '#8cc63f'],
+  ]
+  const users = lookups.users.filter((u) => u.is_active && (!reps.length || reps.includes(u.id)))
+  const projects = lookups.projects.map((p) => ({ label: p.name, value: (top === 'won' ? won : opened).filter((o) => o.project_id === p.id).length })).sort((a, b) => b.value - a.value)
+  const stat = (label: string, value: string, sub?: string) => <div className="border-b border-line py-3 last:border-0"><div className="text-xs text-slate-600">{label}</div><div className="mt-0.5 text-[26px] font-light leading-tight text-[#2f3a43]">{value}</div>{sub && <div className="text-[11px] text-slate-500">{sub}</div>}</div>
+  const cell = (n: number | string, sub?: string, tone = '') => <td className={`!text-center ${tone}`}>{n || ''}{sub && n ? <div className="text-[11px] text-slate-500">{sub}</div> : null}</td>
+  const head2 = ['קיימים', 'חדשים', 'סה"כ בפרויקט', 'שתואמו', 'פגישה ראשונה', 'פגישה 2+', 'נפתחו', 'הפכו לעסקה', 'מוזנחות', 'לא רלוונטי', 'יעד', 'נחתמו', 'הפרש מיעד', 'בוטלו']
+
+  return (
+    <div className="space-y-4">
+      <section className="card grid gap-4 p-5 sm:grid-cols-3">
+        {([[eur(wonVal) || '€0', `${won.length} עסקאות שנחתמו בתקופה`, 'text-ok'], [eur(all.filter((o) => o.status === 'open').reduce((t, o) => t + net(o), 0)) || '€0', `${all.filter((o) => o.status === 'open').length} הזדמנויות פתוחות`, 'text-brand'],
+          [eur(lost.reduce((t, o) => t + net(o), 0)) || '€0', `${lost.length} עסקאות שבוטלו`, 'text-alert']] as [string, string, string][]).map(([v, l, c]) => (
+          <div key={l} className="text-center"><div className={`text-[30px] font-light ${c}`}>{v}</div><div className="text-sm text-slate-600">{l}</div></div>
+        ))}
+      </section>
+      <div className="grid gap-4 xl:grid-cols-2">
+        <section className="card p-5">
+          <h2 className="mb-3 text-[15px] text-[#2f3a43]">לוח תוצאות</h2>
+          <div className="grid grid-cols-2 gap-y-5 sm:grid-cols-4 sm:divide-x sm:divide-x-reverse sm:divide-line">
+            {board.map(([t, n, sub, a, b, c]) => (
+              <div key={t} className="px-3 text-center">
+                <div className="text-sm text-slate-700">{t}</div>
+                <div className="digits my-1 text-[44px] leading-none" style={{ color: c }}>{n}</div>
+                <div className="text-xs text-slate-600">{sub}</div>
+                <div className="mt-2 text-[11px] italic text-slate-500">{a}</div>
+                <div className="mt-1.5 border-t border-dotted border-line pt-1.5 text-[11px] italic text-alert">{b}</div>
+              </div>
+            ))}
+          </div>
+        </section>
+        <section className="card grid grid-cols-2 gap-x-6 p-5">
+          <h2 className="col-span-2 mb-1 text-[15px] text-[#2f3a43]">סטטיסטיקה</h2>
+          <div>{stat('זמן ממוצע לעסקה', days == null ? '—' : `${days} ימים`, 'מפתיחת ההזדמנות ועד סגירה')}{stat('עסקה ממוצעת', won.length ? eur(wonVal / won.length) : '—')}</div>
+          <div>{stat('אחוז סגירת עסקאות מפגישות', pct(won.length, ms.length))}{stat('הפרש מיעד מכירות', teamTarget ? `${won.length - teamTarget > 0 ? '+' : ''}${won.length - teamTarget}` : 'לא הוגדרו יעדים', teamTarget ? `יעד ${teamTarget} עסקאות` : 'מגדירים בהגדרות ← הגדרת יעדים')}</div>
+        </section>
+      </div>
+      <section className="card p-5">
+        <div className="mb-3 flex items-center justify-between"><h2 className="text-[15px] text-[#2f3a43]">מוצרים מובילים</h2>
+          <div className="seg"><button data-on={top === 'won'} onClick={() => setTop('won')}>עסקאות</button><button data-on={top === 'opps'} onClick={() => setTop('opps')}>הזדמנויות</button></div></div>
+        <HBars rows={projects} color="#a763c9" />
+      </section>
+      <section className="card overflow-x-auto">
+        <h2 className="px-5 pt-4 text-[15px] text-[#2f3a43]">לוח תוצאות לפי נציגים</h2>
+        <table className="tbl mt-3">
+          <thead>
+            <tr><th rowSpan={2}>שם הנציג</th>
+              {([['מתעניינים שטופלו', 3, '#5bc0be'], ['פגישות', 3, '#e6c229'], ['הזדמנויות מכירה', 4, '#a763c9'], ['עסקאות', 4, '#8cc63f']] as [string, number, string][]).map(([t, n, c]) => <th key={t} colSpan={n} className="!text-center !not-italic" style={{ borderBottom: `3px solid ${c}` }}>{t}</th>)}</tr>
+            <tr>{head2.map((h) => <th key={h} className="!text-center !text-xs !font-semibold !not-italic">{h}</th>)}</tr>
+          </thead>
+          <tbody>
+            {users.map((u) => {
+              const r = (byRep.data ?? []).find((x) => x.key === u.full_name)
+              const um = ms.filter((m) => m.owner_id === u.id); const uo = opened.filter((o) => o.owner_id === u.id); const uw = won.filter((o) => o.owner_id === u.id)
+              const ul = lost.filter((o) => o.owner_id === u.id); const tg = target(u.id); const handled = r ? r.handled + r.not_relevant : 0
+              return (
+                <tr key={u.id}>
+                  <td className="font-semibold">{userName(u.id)}</td>
+                  {cell(r?.returning_leads ?? 0)}{cell(r ? r.leads - r.returning_leads : 0, r ? `(${pct(r.leads - r.returning_leads, r.leads)})` : '')}{cell(handled)}
+                  {cell(um.length)}{cell(um.filter((m) => order.get(m.id) === 1).length, `(${pct(um.filter((m) => order.get(m.id) === 1).length, um.length)})`)}{cell(um.filter((m) => (order.get(m.id) ?? 0) > 1).length, `(${pct(um.filter((m) => (order.get(m.id) ?? 0) > 1).length, um.length)})`)}
+                  {cell(uo.length)}{cell(uo.filter((o) => o.status === 'won').length, `(${pct(uo.filter((o) => o.status === 'won').length, uo.length)})`)}{cell(stale.filter((o) => o.owner_id === u.id).length)}{cell(ul.length, '', '!text-alert')}
+                  {cell(tg)}{cell(uw.length, eur(uw.reduce((t, o) => t + net(o), 0)))}{cell(tg ? uw.length - tg : '')}{cell(ul.length)}
+                </tr>
+              )
+            })}
+            <tr className="[&>td]:!bg-brand [&>td]:!font-bold [&>td]:!text-white"><td>סה"כ</td><td className="!text-center">{L.ret}</td><td className="!text-center">{L.leads - L.ret}</td><td className="!text-center">{L.handled}</td>
+              <td className="!text-center">{ms.length}</td><td className="!text-center">{first.length}</td><td className="!text-center">{again.length}</td>
+              <td className="!text-center">{opened.length}</td><td className="!text-center">{opened.filter((o) => o.status === 'won').length}</td><td className="!text-center">{stale.length}</td><td className="!text-center">{lost.length}</td>
+              <td className="!text-center">{teamTarget || ''}</td><td className="!text-center">{won.length}</td><td className="!text-center">{teamTarget ? won.length - teamTarget : ''}</td><td className="!text-center">{lost.length}</td></tr>
+          </tbody>
+        </table>
+      </section>
+    </div>
+  )
+}
+
 export default function Reports() {
-  const [id, setId] = useState('marketing')
+  const [id, setId] = useState('sales')
   const [range, setRange] = useState(initialRange('90'))
-  const ex = extra.find((r) => r.id === id)
+  const sales = id === 'sales'
+  const ex = sales ? { id: 'sales', name: 'דו"ח מכירות', about: 'מה קרה בתקופה הנבחרת: ריכוז וניתוח של פעילות המכירות.' } : extra.find((r) => r.id === id)
   const rep = reports.find((r) => r.id === id) ?? reports[0]
   const { from, to } = rangeIso(range)
   const q = useQuery({ queryKey: ['leads', 'report', rep.dim, from, to, range.reps], queryFn: () => api.report(rep.dim, from, to, range.reps), enabled: !ex })
@@ -114,12 +222,12 @@ export default function Reports() {
       </div>
       <div className="grid gap-4 lg:grid-cols-[220px_1fr]">
         <nav className="flex gap-1 overflow-x-auto lg:flex-col" aria-label="רשימת דוחות">
-          {[...reports, ...extra].map((r) => <button key={r.id} onClick={() => setId(r.id)} className={`whitespace-nowrap rounded-lg px-3 py-2 text-right text-sm ${id === r.id ? 'bg-white font-medium text-brand shadow-card ring-1 ring-line' : 'text-slate-600 hover:bg-white/70'}`}>{r.name}</button>)}
+          {[{ id: 'sales', name: 'דו"ח מכירות' }, ...reports, ...extra].map((r) => <button key={r.id} onClick={() => setId(r.id)} className={`whitespace-nowrap rounded-lg px-3 py-2 text-right text-sm ${id === r.id ? 'bg-white font-medium text-brand shadow-card ring-1 ring-line' : 'text-slate-600 hover:bg-white/70'}`}>{r.name}</button>)}
         </nav>
         <div className="min-w-0 space-y-4">
           <RangeBar value={range} onChange={setRange} />
           <p className="text-sm text-slate-600">{(ex ?? rep).about}</p>
-          {ex ? <ExtraReport id={ex.id} from={from} to={to} reps={range.reps} /> : q.error != null ? <ErrorNote error={q.error} /> : q.isLoading ? <Spinner /> : rows.length === 0 ? <div className="card"><Empty title="אין נתונים בתקופה שנבחרה" hint="אפשר להרחיב את טווח התאריכים." /></div> : <>
+          {sales ? <SalesBoard from={from} to={to} reps={range.reps} /> : ex ? <ExtraReport id={ex.id} from={from} to={to} reps={range.reps} /> : q.error != null ? <ErrorNote error={q.error} /> : q.isLoading ? <Spinner /> : rows.length === 0 ? <div className="card"><Empty title="אין נתונים בתקופה שנבחרה" hint="אפשר להרחיב את טווח התאריכים." /></div> : <>
             {id === 'journey' || id === 'conversion' ? (
               <div className="card grid gap-3 p-5 sm:grid-cols-4">
                 {funnel.map(([l, v], i) => (

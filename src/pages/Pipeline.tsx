@@ -8,7 +8,7 @@ import { Badge, Btn, Empty, ErrorNote, Spinner } from '../components/ui'
 import { Avatar, eur, hue } from '../components/charts'
 
 const net = (o: Opportunity) => (o.price ?? 0) - (o.discount ?? 0)
-const statusLabel: Record<Opportunity['status'], [string, string]> = { open: ['פתוחה', '#0d5eaf'], won: ['מכירה', '#1f8a5b'], lost: ['הפסד', '#94a3b8'], cancelled: ['בוטלה', '#94a3b8'] }
+const statusLabel: Record<Opportunity['status'], [string, string]> = { open: ['פתוחה', '#29abe2'], won: ['מכירה', '#8cc63f'], lost: ['הפסד', '#94a3b8'], cancelled: ['בוטלה', '#94a3b8'] }
 
 export default function Pipeline() {
   const { lookups, userName, openOpportunity, openContact, isManager, user } = useApp()
@@ -49,7 +49,7 @@ export default function Pipeline() {
               return (
                 <section key={s.id} onDragOver={(e) => { e.preventDefault(); setOver(s.id) }} onDragLeave={() => setOver((x) => (x === s.id ? null : x))}
                   onDrop={() => { if (drag) move.mutate({ id: drag, stageId: s.id }); setDrag(null); setOver(null) }}
-                  className={`flex w-64 shrink-0 flex-col rounded-2xl border bg-[#eaeef3] transition-colors ${over === s.id ? 'border-brand bg-brand-soft' : 'border-transparent'}`}>
+                  className={`flex w-64 shrink-0 flex-col rounded-2xl border bg-[#e6e9f1] transition-colors ${over === s.id ? 'border-brand bg-brand-soft' : 'border-transparent'}`}>
                   <header className="flex items-center gap-2 px-3 pb-2 pt-3">
                     <span className="h-2.5 w-2.5 rounded-full" style={{ background: s.color }} />
                     <h2 className="text-sm font-semibold text-ink">{s.name}</h2>
@@ -65,7 +65,7 @@ export default function Pipeline() {
                         </div>
                         <div className="mt-2 truncate text-xs text-slate-500">{[o.project_name, o.unit_number && `דירה ${o.unit_number}`].filter(Boolean).join(' · ') || 'ללא יחידה'}</div>
                         <div className="mt-2 flex items-center justify-between"><span className="text-sm font-bold text-ink">{eur(net(o))}</span><span className="text-[11px] text-slate-400">{userName(o.owner_id)}</span></div>
-                        {stale(o) && <div className="mt-2 rounded bg-[#fdebe7] px-1.5 py-0.5 text-[11px] text-alert">מוזנחת · עודכנה {timeAgo(o.updated_at)}</div>}
+                        {stale(o) && <div className="mt-2 rounded bg-[#fde6f0] px-1.5 py-0.5 text-[11px] text-alert">מוזנחת · עודכנה {timeAgo(o.updated_at)}</div>}
                       </article>
                     ))}
                   </div>

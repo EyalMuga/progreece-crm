@@ -1,38 +1,41 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { ArrowDown, ArrowUp, Columns3, Download, MessageCircle, MessageSquare, Phone } from 'lucide-react'
+import { ArrowDown, ArrowUp, Columns3, Crown, Download, FileSpreadsheet, MessageCircle, MessageSquare, Phone, Printer } from 'lucide-react'
 import { api } from '../lib/api'
 import { useApp } from '../lib/store'
 import type { LeadQuery, LeadRow, LeadStatus } from '../lib/types'
 import { addDays, downloadCsv, endOfDay, fmtDateTime, fmtDuration, leadStatusLabel, startOfDay, toDateInput, waLink } from '../lib/util'
 import { Badge, Btn, Empty, ErrorNote, Pager, Spinner } from '../components/ui'
-import { Avatar, Donut, Gauge, hue } from '../components/charts'
+import { Donut, Gauge } from '../components/charts'
 
-const statusColor: Record<LeadStatus, string> = { new: '#d9482f', handled: '#1f8a5b', not_relevant: '#94a3b8' }
+const statusColor: Record<LeadStatus, string> = { new: '#ed1e79', handled: '#8cc63f', not_relevant: '#94a3b8' }
 type App = ReturnType<typeof useApp>
 type Col = { key: string; label: string; sort?: string; on: boolean; render: (l: LeadRow, x: App) => ReactNode; text: (l: LeadRow, x: App) => string }
 const media = (l: LeadRow, x: App) => x.lookups.media.find((m) => m.id === l.media_id)?.name ?? ''
 const t = (f: (l: LeadRow, x: App) => string | null | undefined) => ({ render: (l: LeadRow, x: App) => f(l, x) ?? '', text: (l: LeadRow, x: App) => f(l, x) ?? '' })
 const cstatus = (l: LeadRow, x: App) => x.lookups.statuses.find((s) => s.id === l.contact_status_id)
-// סדר העמודות כמו בטבלת הלידים של Bmby
+const yn = (ok: boolean) => <span className={`text-base font-bold ${ok ? 'text-ok' : 'text-alert'}`} aria-label={ok ? 'כן' : 'לא'}>{ok ? '✓' : '✕'}</span>
+// ברירת המחדל: העמודות והסדר של טבלת "מתעניינים חדשים" ב-Bmby. שאר העמודות ב"בחירת עמודות".
 const allCols: Col[] = [
-  { key: 'created_at', label: 'תאריך קליטה', sort: 'created_at', on: true, ...t((l) => fmtDateTime(l.created_at)) },
-  { key: 'status', label: 'סטטוס ליד', sort: 'status', on: true, render: (l) => <Badge color={statusColor[l.status]}>{leadStatusLabel[l.status]}</Badge>, text: (l) => leadStatusLabel[l.status] },
-  { key: 'stage', label: 'תחנת פייפליין', on: true, ...t((l, x) => x.lookups.stages.find((s) => s.id === l.stage_id)?.name) },
-  { key: 'phone', label: 'טלפון', on: true, render: (l) => <span className="num">{l.contact_phone}</span>, text: (l) => l.contact_phone ?? '' },
+  { key: 'owner', label: 'איש מכירות', on: true, ...t((l, x) => x.userName(l.contact_owner_id ?? l.rep_id)) },
+  { key: 'name', label: 'שם המתעניין', on: true, render: (l, x) => <button className="font-semibold text-[#2f3a43] hover:text-brand hover:underline" onClick={() => x.openContact(l.contact_id)}>{l.contact_name || 'ללא שם'}{l.is_returning && <span className="mr-1.5 text-[11px] font-normal text-violet">חוזר</span>}</button>, text: (l) => l.contact_name },
+  { key: 'media', label: 'מקור הגעה', on: true, ...t(media) },
+  { key: 'project', label: 'מוצר', on: true, ...t((l, x) => x.lookups.projects.find((p) => p.id === l.project_id)?.name) },
+  { key: 'cstatus', label: 'סטטוס', on: true, ...t((l, x) => cstatus(l, x)?.name) },
+  { key: 'phone', label: 'סלולרי', on: true, render: (l) => <span className="num">{l.contact_phone}</span>, text: (l) => l.contact_phone ?? '' },
+  { key: 'created_at', label: 'תאריך ליד', sort: 'created_at', on: true, render: (l) => <span className="num">{fmtDateTime(l.created_at)}</span>, text: (l) => fmtDateTime(l.created_at) },
+  { key: 'handled', label: 'טופל', sort: 'status', on: true, render: (l) => yn(l.status !== 'new'), text: (l) => (l.status !== 'new' ? 'כן' : 'לא') },
+  { key: 'relevant', label: 'רלוונטי', on: true, render: (l) => yn(l.status !== 'not_relevant'), text: (l) => (l.status !== 'not_relevant' ? 'כן' : 'לא') },
+  { key: 'status', label: 'סטטוס ליד', on: false, render: (l) => <Badge color={statusColor[l.status]}>{leadStatusLabel[l.status]}</Badge>, text: (l) => leadStatusLabel[l.status] },
+  { key: 'stage', label: 'תחנת פייפליין', on: false, ...t((l, x) => x.lookups.stages.find((s) => s.id === l.stage_id)?.name) },
   { key: 'email', label: 'מייל', on: false, ...t((l) => l.contact_email) },
-  { key: 'media', label: 'מדיה', on: true, ...t(media) },
-  { key: 'rep', label: 'נציג', on: true, ...t((l, x) => x.userName(l.rep_id)) },
+  { key: 'rep', label: 'נציג', on: false, ...t((l, x) => x.userName(l.rep_id)) },
   { key: 'handled_at', label: 'תאריך טיפול', sort: 'handled_at', on: false, ...t((l) => fmtDateTime(l.handled_at)) },
+  { key: 'response', label: 'זמן תגובה', sort: 'response_seconds', on: false, ...t((l) => fmtDuration(l.response_seconds)) },
   { key: 'city', label: 'עיר', on: false, ...t((l) => l.city) },
   { key: 'objections', label: 'התנגדויות', on: false, ...t((l) => l.contact_objections) },
   { key: 'device', label: 'מכשיר', on: false, ...t((l) => l.device) },
-  { key: 'project', label: 'מוצר / פרויקט', on: true, ...t((l, x) => x.lookups.projects.find((p) => p.id === l.project_id)?.name) },
-  { key: 'content', label: 'תוכן', on: true, render: (l) => <span className="block max-w-56 truncate" title={l.content ?? ''}>{l.content}</span>, text: (l) => l.content ?? '' },
-  { key: 'owner', label: 'איש מכירות', on: false, ...t((l, x) => x.userName(l.contact_owner_id)) },
-  { key: 'cstatus', label: 'סטטוס מתעניין', on: true, render: (l, x) => { const s = cstatus(l, x); return s ? <Badge color={s.color}>{s.name}</Badge> : '' }, text: (l, x) => cstatus(l, x)?.name ?? '' },
-  { key: 'response', label: 'זמן תגובה', sort: 'response_seconds', on: true, ...t((l) => fmtDuration(l.response_seconds)) },
-  { key: 'returning', label: 'ליד חוזר', on: false, ...t((l) => (l.is_returning ? 'כן' : '')) },
+  { key: 'content', label: 'תוכן', on: false, render: (l) => <span className="block max-w-56 truncate" title={l.content ?? ''}>{l.content}</span>, text: (l) => l.content ?? '' },
   { key: 'campaign', label: 'קמפיין', on: false, ...t((l) => l.campaign) },
   { key: 'ad_group', label: 'קבוצת מודעות', on: false, ...t((l) => l.ad_group) },
   { key: 'ad', label: 'מודעה', on: false, ...t((l) => l.ad) },
@@ -53,10 +56,10 @@ export default function Leads() {
   const [sel, setSel] = useState<Set<string>>(new Set())
   const [colsOpen, setColsOpen] = useState(false)
   const [on, setOn] = useState<Set<string>>(() => {
-    try { const s = localStorage.getItem('leads.cols.v2'); if (s) return new Set(JSON.parse(s) as string[]) } catch { /* אין אחסון */ }
+    try { const s = localStorage.getItem('leads.cols.v3'); if (s) return new Set(JSON.parse(s) as string[]) } catch { /* אין אחסון */ }
     return new Set(allCols.filter((c) => c.on).map((c) => c.key))
   })
-  useEffect(() => { try { localStorage.setItem('leads.cols.v2', JSON.stringify([...on])) } catch { /* אין אחסון */ } }, [on])
+  useEffect(() => { try { localStorage.setItem('leads.cols.v3', JSON.stringify([...on])) } catch { /* אין אחסון */ } }, [on])
   useEffect(() => { const x = setTimeout(() => setDeb(search), 200); return () => clearTimeout(x) }, [search])
   useEffect(() => { setPage(0); setSel(new Set()) }, [from, to, status, rep, mediaId, deb])
 
@@ -86,7 +89,7 @@ export default function Leads() {
   const setRange = (d: number) => { setDays(d); setFrom(toDateInput(addDays(new Date(), -d))); setTo(toDateInput(new Date())) }
   const exportCsv = async () => {
     const all = await api.listLeads({ ...query, page: 0, pageSize: 5000 })
-    downloadCsv(`leads-${from}_${to}.csv`, [['שם', ...cols.map((c) => c.label)], ...all.rows.map((l) => [l.contact_name, ...cols.map((c) => c.text(l, app))])])
+    downloadCsv(`leads-${from}_${to}.csv`, [cols.map((c) => c.label), ...all.rows.map((l) => cols.map((c) => c.text(l, app)))])
   }
   const allOnPage = rows.length > 0 && rows.every((r) => sel.has(r.id))
   const toggle = (id: string) => { const n = new Set(sel); if (n.has(id)) n.delete(id); else n.add(id); setSel(n) }
@@ -193,16 +196,21 @@ export default function Leads() {
                 )
               })}
             </ul>
-            <div className={`hidden max-h-[70vh] overflow-auto sm:block ${list.isPlaceholderData ? 'opacity-60' : ''}`}>
-              <table className="tbl">
+            <div className="hidden items-center gap-3 border-b border-line px-4 py-2 text-xs italic text-slate-500 sm:flex">
+              <span>{list.data?.total.toLocaleString()} רשומות נמצאו, מראה את עמוד מספר {page + 1} מתוך {Math.max(1, Math.ceil((list.data?.total ?? 0) / 50))}</span>
+              <button onClick={exportCsv} title="ייצוא ל-Excel" aria-label="ייצוא ל-Excel" className="mr-auto rounded p-1 text-[#7ab317] hover:bg-slate-100"><FileSpreadsheet size={18} /></button>
+              <button onClick={() => window.print()} title="הדפסה" aria-label="הדפסה" className="rounded p-1 text-slate-500 hover:bg-slate-100"><Printer size={18} /></button>
+            </div>
+            <div id="print-area" className={`hidden max-h-[70vh] overflow-auto sm:block ${list.isPlaceholderData ? 'opacity-60' : ''}`}>
+              <table className="tbl tbl-center">
                 <thead>
                   <tr>
-                    <th className="w-10"><input type="checkbox" aria-label="בחירת הכול" checked={allOnPage} onChange={() => setSel(allOnPage ? new Set() : new Set(rows.map((r) => r.id)))} /></th>
-                    <th className="!sticky right-0 z-10">שם</th>
+                    <th className="w-8"><input type="checkbox" aria-label="בחירת הכול" checked={allOnPage} onChange={() => setSel(allOnPage ? new Set() : new Set(rows.map((r) => r.id)))} /></th>
+                    <th className="w-8" /><th className="w-8" />
                     {cols.map((c) => (
                       <th key={c.key}>
                         {c.sort ? (
-                          <button className="inline-flex items-center gap-1 hover:text-ink" onClick={() => { setPage(0); setSort({ col: c.sort!, dir: sort?.col === c.sort && sort?.dir === 'desc' ? 'asc' : 'desc' }) }}>
+                          <button className="inline-flex items-center gap-1 font-bold italic hover:text-brand" onClick={() => { setPage(0); setSort({ col: c.sort!, dir: sort?.col === c.sort && sort?.dir === 'desc' ? 'asc' : 'desc' }) }}>
                             {c.label}{sort?.col === c.sort && (sort.dir === 'desc' ? <ArrowDown size={12} /> : <ArrowUp size={12} />)}
                           </button>
                         ) : c.label}
@@ -212,40 +220,38 @@ export default function Leads() {
                   </tr>
                 </thead>
                 <tbody>
-                  {rows.map((l) => (
-                    <tr key={l.id} className={fresh.has(l.id) ? 'row-new' : ''}>
-                      <td><input type="checkbox" aria-label={`בחירת ${l.contact_name}`} checked={sel.has(l.id)} onChange={() => toggle(l.id)} /></td>
-                      <td className="sticky right-0 !bg-white">
-                        <button className="flex items-center gap-2.5 text-right" onClick={() => openContact(l.contact_id)}>
-                          <Avatar name={l.contact_name} color={hue(l.contact_name)} size={28} />
-                          <span className="font-semibold text-ink hover:text-brand">{l.contact_name || 'ללא שם'}</span>
-                          {l.is_returning && <span className="rounded bg-violet-50 px-1.5 text-[11px] text-violet-700">חוזר</span>}
-                        </button>
-                      </td>
-                      {cols.map((c) => <td key={c.key}>{c.render(l, app)}</td>)}
-                      <td>
-                        <div className="flex items-center gap-0.5 text-slate-400">
-                          {l.contact_phone && <>
-                            <a aria-label="חיוג" title="חיוג" href={`tel:${l.contact_phone}`} className="rounded p-1.5 hover:bg-slate-100 hover:text-brand"><Phone size={15} /></a>
-                            <a aria-label="SMS" title="SMS" href={`sms:${l.contact_phone}`} className="rounded p-1.5 hover:bg-slate-100 hover:text-brand"><MessageSquare size={15} /></a>
-                            <a aria-label="וואטסאפ" title="וואטסאפ" target="_blank" rel="noreferrer" href={waLink('972' + l.contact_phone.replace(/\D/g, '').replace(/^0/, ''))} className="rounded p-1.5 hover:bg-slate-100 hover:text-ok"><MessageCircle size={15} /></a>
-                          </>}
-                          <select aria-label="פעולה על הליד" value="" className="rounded border border-transparent bg-transparent px-1 py-1 text-xs text-slate-500 hover:border-line hover:bg-white"
-                            onChange={(e) => {
-                              const v = e.target.value
-                              if (v === 'task' || v === 'meeting') openActivity({ kind: v, contactId: l.contact_id, contactName: l.contact_name })
-                              else if (v === 'opp') openOpportunity({ contactId: l.contact_id, contactName: l.contact_name })
-                              else if (v) one.mutate({ id: l.id, patch: { status: v as LeadStatus } })
-                            }}>
-                            <option value="">עוד…</option>
-                            <option value="task">הוספת משימה</option><option value="meeting">הוספת פגישה</option><option value="opp">יצירת הזדמנות מכירה</option>
-                            <option disabled>──────</option>
-                            <option value="handled">סטטוס: טופל</option><option value="new">סטטוס: לא טופל</option><option value="not_relevant">סטטוס: לא רלוונטי</option>
-                          </select>
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
+                  {rows.map((l, i) => {
+                    const wa = /וואטס|whats/i.test(media(l, app))
+                    return (
+                      <tr key={l.id} className={fresh.has(l.id) ? 'row-new' : ''}>
+                        <td><input type="checkbox" aria-label={`בחירת ${l.contact_name}`} checked={sel.has(l.id)} onChange={() => toggle(l.id)} /></td>
+                        <td className="!text-slate-400">{page * 50 + i + 1}</td>
+                        <td title={wa ? 'ליד וואטסאפ' : 'ליד'}>{wa ? <MessageCircle size={16} className="mx-auto text-[#25d366]" /> : <Crown size={16} className="mx-auto text-[#1a8fe3]" />}</td>
+                        {cols.map((c) => <td key={c.key}>{c.render(l, app)}</td>)}
+                        <td>
+                          <div className="flex items-center justify-center gap-0.5 text-slate-400">
+                            {l.contact_phone && <>
+                              <a aria-label="חיוג" title="חיוג" href={`tel:${l.contact_phone}`} className="rounded p-1 hover:bg-white hover:text-brand"><Phone size={15} /></a>
+                              <a aria-label="SMS" title="SMS" href={`sms:${l.contact_phone}`} className="rounded p-1 hover:bg-white hover:text-brand"><MessageSquare size={15} /></a>
+                              <a aria-label="וואטסאפ" title="וואטסאפ" target="_blank" rel="noreferrer" href={waLink('972' + l.contact_phone.replace(/\D/g, '').replace(/^0/, ''))} className="rounded p-1 hover:bg-white hover:text-[#25d366]"><MessageCircle size={15} /></a>
+                            </>}
+                            <select aria-label="פעולה על הליד" value="" className="rounded border border-transparent bg-transparent px-1 py-0.5 text-xs text-slate-500 hover:border-line hover:bg-white"
+                              onChange={(e) => {
+                                const v = e.target.value
+                                if (v === 'task' || v === 'meeting') openActivity({ kind: v, contactId: l.contact_id, contactName: l.contact_name })
+                                else if (v === 'opp') openOpportunity({ contactId: l.contact_id, contactName: l.contact_name })
+                                else if (v) one.mutate({ id: l.id, patch: { status: v as LeadStatus } })
+                              }}>
+                              <option value="">עוד…</option>
+                              <option value="task">הוספת משימה</option><option value="meeting">הוספת פגישה</option><option value="opp">יצירת הזדמנות מכירה</option>
+                              <option disabled>──────</option>
+                              <option value="handled">סטטוס: טופל</option><option value="new">סטטוס: לא טופל</option><option value="not_relevant">סטטוס: לא רלוונטי</option>
+                            </select>
+                          </div>
+                        </td>
+                      </tr>
+                    )
+                  })}
                 </tbody>
               </table>
             </div>

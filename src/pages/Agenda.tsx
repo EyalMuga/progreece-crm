@@ -57,12 +57,12 @@ export default function Agenda() {
   const panel = (title: string, sub: string, action: ReactNode, body: ReactNode) => (
     <section className="card min-w-0 overflow-hidden">
       <header className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-line px-4 py-3">
-        <h2 className="text-base font-bold text-ink">{title}</h2><span className="text-xs text-slate-500">{sub}</span><div className="mr-auto min-w-0 max-w-full">{action}</div>
+        <h2 className="text-[17px] font-normal text-[#2f3a43]">{title}</h2><span className="text-xs text-slate-500">{sub}</span><div className="mr-auto min-w-0 max-w-full">{action}</div>
       </header>
       {body}
     </section>
   )
-  const group = (label: string, tone = '') => <div className={`border-b border-line bg-[#f8fafc] px-4 py-1.5 text-xs font-semibold ${tone || 'text-slate-600'}`}>{label}</div>
+  const group = (label: string, tone = '') => <div className={`border-b border-line border-r-[3px] border-r-brand bg-white px-4 py-1.5 text-[13px] italic ${tone || 'text-slate-600'}`}>{label}</div>
   const stages = lookups.stages.filter((s) => s.is_active)
   const projRows = lookups.projects.map((p) => ({ p, list: (opps.data ?? []).filter((o) => o.project_id === p.id) })).filter((r) => r.list.length)
   const callRows = (calls.data ?? []).filter((a) => callTab === 'none' ? a.subject === 'אין מענה' : callTab === 'in' ? a.subject === 'שיחה נכנסת' : a.subject !== 'שיחה נכנסת' && a.subject !== 'אין מענה').slice(0, 8)
@@ -90,12 +90,12 @@ export default function Agenda() {
               ))}
             </div>
             <div className="overflow-x-auto">
-              <table className="tbl !min-w-0">
+              <table className="tbl tbl-bar !min-w-0">
                 <thead><tr><th>מוצרים</th>{stages.map((x) => <th key={x.id}>{x.name}</th>)}</tr></thead>
                 <tbody>
                   {projRows.map(({ p, list }) => <tr key={p.id}><td className="font-medium !text-ink">{p.name}</td>{stages.map((x) => <td key={x.id}>{list.filter((o) => o.stage_id === x.id).length}</td>)}</tr>)}
                   {projRows.length === 0 && <tr><td colSpan={stages.length + 1} className="!py-6 text-center !text-slate-500">אין הזדמנויות מכירה עדיין</td></tr>}
-                  {projRows.length > 0 && <tr className="[&>td]:!bg-ink [&>td]:!font-semibold [&>td]:!text-white"><td>סה"כ בכל הפרויקטים</td>{stages.map((x) => <td key={x.id}>{(opps.data ?? []).filter((o) => o.stage_id === x.id).length}</td>)}</tr>}
+                  {projRows.length > 0 && <tr className="total"><td>סה"כ בכל הפרויקטים</td>{stages.map((x) => <td key={x.id}>{(opps.data ?? []).filter((o) => o.stage_id === x.id).length}</td>)}</tr>}
                 </tbody>
               </table>
             </div>
@@ -103,17 +103,17 @@ export default function Agenda() {
 
           {panel('שיחות', '7 ימים אחרונים', <div className="seg">{([['none', 'לא טופל'], ['in', 'שיחות נכנסות'], ['out', 'יוצאות']] as [typeof callTab, string][]).map(([k, l]) => <button key={k} data-on={callTab === k} onClick={() => setCallTab(k)}>{l}</button>)}</div>,
             callRows.length ? (
-              <table className="tbl !min-w-0"><thead><tr><th>תאריך</th><th>שעה</th><th>מאת (מתעניין)</th><th>אל (נציג)</th></tr></thead>
+              <table className="tbl tbl-bar !min-w-0"><thead><tr><th>תאריך</th><th>שעה</th><th>מאת (מתעניין)</th><th>אל (נציג)</th></tr></thead>
                 <tbody>{callRows.map((a) => <tr key={a.id} className="cursor-pointer" onClick={() => a.contact_id && openContact(a.contact_id)}><td>{fmtDate(a.start_at ?? a.created_at)}</td><td>{fmtTime(a.start_at ?? a.created_at)}</td><td className="font-medium !text-ink">{a.contact_name}</td><td>{userName(a.owner_id)}</td></tr>)}</tbody></table>
             ) : <p className="px-4 py-6 text-center text-sm text-slate-500">{callTab === 'none' ? 'אין שיחות שלא נענו. "אין מענה" נרשם מכרטיס המתעניין.' : 'אין שיחות להצגה. יומן שיחות מלא יגיע עם חיבור המרכזיה.'}</p>)}
 
           {panel('לידים נכנסים', '7 ימים אחרונים', <div className="flex items-center gap-3"><div className="seg"><button data-on={scope === 'mine'} onClick={() => setScope('mine')}>שלי</button><button data-on={scope === 'all'} onClick={() => setScope('all')}>הכל</button></div><Link to="/leads" className="text-xs text-brand hover:underline">לכל הלידים</Link></div>,
             incoming.isLoading ? <Spinner /> : incoming.data?.rows.length ? (
-              <div className="overflow-x-auto"><table className="tbl !min-w-0"><thead><tr><th>תאריך</th><th>שם</th><th>מקור הגעה</th><th>נציג</th><th>טופל</th></tr></thead>
+              <div className="overflow-x-auto"><table className="tbl tbl-bar !min-w-0"><thead><tr><th>תאריך</th><th>שם</th><th>מקור הגעה</th><th>נציג</th><th>טופל</th></tr></thead>
                 <tbody>{incoming.data.rows.map((l) => (
                   <tr key={l.id} className="cursor-pointer" onClick={() => openContact(l.contact_id)}>
                     <td>{fmtDate(l.created_at)}</td><td className="font-medium !text-ink">{l.contact_name}</td><td>{lookups.media.find((m) => m.id === l.media_id)?.name}</td><td>{userName(l.rep_id)}</td>
-                    <td><Badge color={l.status === 'new' ? '#d9482f' : l.status === 'handled' ? '#1f8a5b' : '#94a3b8'}>{leadStatusLabel[l.status]}</Badge></td>
+                    <td><Badge color={l.status === 'new' ? '#ed1e79' : l.status === 'handled' ? '#8cc63f' : '#94a3b8'}>{leadStatusLabel[l.status]}</Badge></td>
                   </tr>
                 ))}</tbody></table></div>
             ) : <Empty title="לא נכנסו לידים ב-7 הימים האחרונים" />)}

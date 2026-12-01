@@ -1,21 +1,22 @@
 import { useEffect, type ButtonHTMLAttributes, type ReactNode } from 'react'
 import { X } from 'lucide-react'
 
-type BtnProps = ButtonHTMLAttributes<HTMLButtonElement> & { variant?: 'primary' | 'ghost' | 'outline' | 'danger'; size?: 'sm' | 'md' }
+type BtnProps = ButtonHTMLAttributes<HTMLButtonElement> & { variant?: 'primary' | 'confirm' | 'ghost' | 'outline' | 'danger'; size?: 'sm' | 'md' }
 export function Btn({ variant = 'outline', size = 'md', className = '', ...p }: BtnProps) {
   const v = {
     primary: 'bg-brand text-white hover:bg-ink-2 border-transparent',
-    outline: 'bg-white text-slate-700 border-line hover:bg-slate-50',
+    confirm: 'bg-ok text-white hover:bg-[#7ab317] border-transparent',
+    outline: 'bg-white text-slate-700 border-[#c9d3dc] hover:bg-slate-50',
     ghost: 'bg-transparent text-slate-600 border-transparent hover:bg-slate-100',
-    danger: 'bg-white text-red-600 border-red-200 hover:bg-red-50',
+    danger: 'bg-white text-alert border-alert/40 hover:bg-[#fde6f0]',
   }[variant]
   const s = size === 'sm' ? 'px-2.5 py-1.5 text-xs' : 'px-3.5 py-2 text-sm'
-  return <button type="button" {...p} className={`inline-flex items-center justify-center gap-1.5 rounded-lg border font-medium shadow-[0_1px_0_rgb(10_37_64/0.03)] transition-colors disabled:opacity-50 ${v} ${s} ${className}`} />
+  return <button type="button" {...p} className={`inline-flex items-center justify-center gap-1.5 rounded-[3px] border font-semibold transition-colors disabled:opacity-50 ${v} ${s} ${className}`} />
 }
 
 export function Badge({ color = '#64748b', children }: { color?: string; children: ReactNode }) {
   return (
-    <span className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-2 py-0.5 text-xs font-medium" style={{ background: color + '1c', color }}>
+    <span className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-[3px] px-2 py-0.5 text-xs font-semibold" style={{ background: color + '1f', color: `color-mix(in srgb, ${color} 78%, #000)` }}>
       <span className="h-1.5 w-1.5 rounded-full" style={{ background: color }} />{children}
     </span>
   )
@@ -31,7 +32,7 @@ export function Modal({ title, onClose, children, footer, wide }: { title: strin
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-ink/40 sm:items-center sm:p-4" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div role="dialog" aria-modal="true" aria-label={title} className={`anim-pop flex max-h-[92dvh] w-full flex-col rounded-t-2xl bg-white shadow-pop sm:rounded-2xl ${wide ? 'sm:max-w-2xl' : 'sm:max-w-lg'}`}>
         <div className="flex items-center justify-between border-b border-line px-5 py-3.5">
-          <h2 className="text-[17px] font-bold text-ink">{title}</h2>
+          <h2 className="text-[17px] font-semibold text-[#2f3a43]">{title}</h2>
           <button onClick={onClose} aria-label="סגירה" className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100"><X size={18} /></button>
         </div>
         <div className="overflow-y-auto px-5 py-4">{children}</div>

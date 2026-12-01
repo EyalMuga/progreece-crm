@@ -43,7 +43,7 @@ export default function ContactForm({ onClose, caller = false }: { onClose: () =
 
   return (
     <Modal title={caller ? 'מטלפן: רישום משיחה נכנסת' : 'מתעניין חדש'} onClose={onClose}
-      footer={<><Btn onClick={onClose}>ביטול</Btn><Btn variant="primary" disabled={!valid || save.isPending} onClick={() => save.mutate()}>{dups.length ? 'ליצור בכל זאת' : 'יצירה'}</Btn></>}>
+      footer={<><Btn onClick={onClose}>ביטול</Btn><Btn variant="confirm" disabled={!valid || save.isPending} onClick={() => save.mutate()}>{dups.length ? 'ליצור בכל זאת' : 'יצירה'}</Btn></>}>
       <div className="grid grid-cols-2 gap-3">
         <Field label="שם פרטי"><input className="field" autoFocus value={f.first_name} onChange={set('first_name')} /></Field>
         <Field label="שם משפחה"><input className="field" value={f.last_name} onChange={set('last_name')} /></Field>

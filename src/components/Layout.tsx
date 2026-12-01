@@ -43,7 +43,7 @@ export default function Layout({ children }: { children: ReactNode }) {
     <NavLink key={n.to} to={n.to} end={n.end} onClick={() => setMenu(false)}
       className={({ isActive }) => `group relative flex items-center gap-3 rounded-lg px-3 py-2 text-[13.5px] transition-colors ${isActive ? 'bg-white/10 font-medium text-white' : muted ? 'text-white/40 hover:bg-white/5 hover:text-white/70' : 'text-white/70 hover:bg-white/6 hover:text-white'}`}>
       {({ isActive }) => <>
-        {isActive && <span className="absolute inset-y-1.5 -right-3 w-1 rounded-l bg-[#6fb1ff]" />}
+        {isActive && <span className="absolute inset-y-1.5 -right-3 w-1 rounded-l bg-brand" />}
         <n.icon size={17} strokeWidth={1.75} />{n.label}
         {muted && <span className="mr-auto rounded bg-white/8 px-1.5 py-px text-[10px] text-white/45">בקרוב</span>}
       </>}
@@ -78,9 +78,23 @@ export default function Layout({ children }: { children: ReactNode }) {
     </div>
   )
 
+  // סרגל צד צר עם אייקון מעל שם המסך, כמו ב-Bmby
+  const railItems: Item[] = [...groups.flatMap((g) => g.items), ...later, { to: '/settings', label: 'הגדרות', icon: Cog }]
+  const short: Record<string, string> = { '/leads': 'פרסום ושיווק', '/pipeline': 'מכירות', '/inventory': 'מלאי', '/soon/whatsapp': 'וואטסאפ' }
+  const rail = (
+    <nav aria-label="תפריט ראשי" className="flex h-full flex-col items-stretch overflow-y-auto bg-ink py-2">
+      {railItems.map((n) => (
+        <NavLink key={n.to} to={n.to} end={n.end} title={n.label}
+          className={({ isActive }) => `flex flex-col items-center gap-1 px-1 py-2.5 text-center text-[11px] font-semibold leading-tight transition-colors ${isActive ? 'bg-[#2f3c46] text-brand' : n.to.startsWith('/soon') ? 'text-white/45 hover:text-white/80' : 'text-white hover:bg-[#44545f]'}`}>
+          <n.icon size={25} strokeWidth={1.6} />{short[n.to] ?? n.label}
+        </NavLink>
+      ))}
+    </nav>
+  )
+
   return (
     <div className="flex h-full">
-      <aside className="hidden w-60 shrink-0 lg:block">{sidebar}</aside>
+      <aside className="hidden w-[84px] shrink-0 lg:block">{rail}</aside>
       {menu && (
         <div className="fixed inset-0 z-40 lg:hidden" onClick={() => setMenu(false)}>
           <div className="absolute inset-0 bg-ink/50" />
@@ -91,10 +105,14 @@ export default function Layout({ children }: { children: ReactNode }) {
         {api.mode === 'demo' && (
           <div className="bg-[#fdf3d7] px-4 py-1 text-center text-[11px] text-[#7a5a10]">מצב הדגמה: נתוני דוגמה, שום דבר לא נשמר. ליד חדש נכנס בערך כל דקה.</div>
         )}
-        <header className="flex items-center gap-2 border-b border-line bg-white px-3 py-2.5 sm:px-6">
+        <header className="flex items-center gap-2 border-b border-line bg-white px-3 py-2 shadow-[0_1px_4px_rgb(60_74_85/0.08)] sm:px-5">
           <button className="rounded-lg p-2 text-slate-600 hover:bg-slate-100 lg:hidden" aria-label="תפריט" onClick={() => setMenu(true)}><Menu size={20} /></button>
-          <GlobalSearch />
-          <div className="mr-auto flex items-center gap-0.5 sm:gap-1.5">
+          <div className="hidden items-center gap-3 lg:flex lg:w-56">
+            <span className="flex h-9 w-9 items-center justify-center rounded-full bg-[#5d4037] text-base text-white">{user.full_name.slice(0, 1)}</span>
+            <span className="truncate text-[15px] text-slate-600">{account.name}</span>
+          </div>
+          <div className="flex min-w-0 flex-1 justify-center"><GlobalSearch /></div>
+          <div className="flex items-center justify-end gap-0.5 sm:gap-1 lg:w-56">
             <NavLink to="/soon/whatsapp" aria-label="וואטסאפ" title="וואטסאפ" className="hidden rounded-full p-2 text-slate-600 hover:bg-slate-100 sm:block"><MessageCircle size={19} strokeWidth={1.75} /></NavLink>
             <Notifications />
             <NavLink to="/soon/help" aria-label="עזרה" title="עזרה" className="hidden rounded-full p-2 text-slate-600 hover:bg-slate-100 sm:block"><HelpCircle size={19} strokeWidth={1.75} /></NavLink>
@@ -140,7 +158,7 @@ function Notifications() {
     <div ref={ref} className="relative">
       <button onClick={() => setOpen(!open)} aria-label={`התראות: ${count}`} className="relative rounded-full p-2 text-slate-600 hover:bg-slate-100">
         <Bell size={19} strokeWidth={1.75} />
-        {count > 0 && <span className="num absolute -left-0.5 -top-0.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-alert px-1 text-[10px] font-bold text-white">{count > 99 ? '99+' : count}</span>}
+        {count > 0 && <span className="num absolute -left-0.5 -top-0.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-[#5b5fe3] px-1 text-[10px] font-bold text-white">{count > 99 ? '99+' : count}</span>}
       </button>
       {open && (
         <div className="anim-pop absolute left-0 top-full z-40 mt-2 w-80 max-w-[calc(100vw-1.5rem)] overflow-hidden rounded-2xl border border-line bg-white shadow-pop">
@@ -192,7 +210,7 @@ function GlobalSearch() {
     setRecent((r) => [{ id, name }, ...r.filter((x) => x.id !== id)].slice(0, 6))
   }
   return (
-    <div ref={box} className="relative min-w-0 flex-1 sm:max-w-lg">
+    <div ref={box} className="relative w-full min-w-0 sm:max-w-sm">
       <Search size={16} className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
       <input ref={input} value={q} role="combobox" aria-expanded={open} aria-label="חיפוש מתעניין"
         onChange={(e) => { setQ(e.target.value); setOpen(true); setActive(0) }} onFocus={() => setOpen(true)}
@@ -202,7 +220,7 @@ function GlobalSearch() {
           if (e.key === 'Enter' && rows[active]) go(rows[active].id, rows[active].full_name)
           if (e.key === 'Escape') { setOpen(false); input.current?.blur() }
         }}
-        placeholder="חיפוש לפי שם, טלפון, מייל או חברה" className="field !rounded-full !border-transparent !bg-sand !pr-10 !pl-14 focus:!border-brand focus:!bg-white" />
+        placeholder="חפש מתעניין או חברה…" className="field !pr-10 !pl-14" />
       {q ? <button aria-label="ניקוי" onClick={() => setQ('')} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"><X size={15} /></button>
         : <kbd className="pointer-events-none absolute left-3 top-1/2 hidden -translate-y-1/2 rounded border border-line bg-white px-1.5 text-[10px] text-slate-400 sm:block">Ctrl K</kbd>}
       {open && (searching || recent.length > 0) && (
@@ -241,8 +259,8 @@ function AddMenu() {
   return (
     <div ref={ref} className="relative">
       <button onClick={() => setOpen(!open)} aria-haspopup="menu" aria-expanded={open}
-        className="flex items-center gap-1.5 rounded-full bg-brand px-4 py-2 text-sm font-medium text-white shadow-sm hover:bg-ink-2">
-        <Plus size={16} /><span className="hidden sm:inline">חדש</span>
+        aria-label="חדש" title="חדש" className="flex h-9 w-9 items-center justify-center rounded-full bg-brand text-white hover:bg-ink-2">
+        <Plus size={20} />
       </button>
       {open && (
         <div role="menu" className="anim-pop absolute left-0 top-full z-40 mt-2 w-60 overflow-hidden rounded-2xl border border-line bg-white py-1.5 shadow-pop">

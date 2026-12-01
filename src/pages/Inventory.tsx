@@ -6,7 +6,7 @@ import type { Unit } from '../lib/types'
 import { Btn, Empty, ErrorNote, Field, Modal, Spinner } from '../components/ui'
 import { eur } from '../components/charts'
 
-const st: Record<Unit['status'], [string, string, string]> = { available: ['פנויה', '#1f8a5b', '#e6f4ec'], reserved: ['שמורה', '#b7791f', '#fbf1dc'], sold: ['נמכרה', '#94a3b8', '#eef1f5'] }
+const st: Record<Unit['status'], [string, string, string]> = { available: ['פנויה', '#8cc63f', '#eff8e2'], reserved: ['שמורה', '#f5a623', '#fff3d6'], sold: ['נמכרה', '#94a3b8', '#eef1f5'] }
 const blank = (project_id: string): Partial<Unit> => ({ project_id, building: '', floor: 1, unit_number: '', unit_type: '', sqm: null, balcony_sqm: null, rooms: null, list_price: null, status: 'available', sku: '' })
 
 /** מלאי דירות: פרויקט ← בניין ← קומה ← דירה, עם מפת זמינות */

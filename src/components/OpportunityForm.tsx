@@ -69,7 +69,7 @@ export default function OpportunityForm({ init, onClose }: { init: OppInit; onCl
 
   return (
     <Modal title={o ? 'הזדמנות מכירה' : 'הזדמנות מכירה חדשה'} onClose={onClose} wide
-      footer={<>{contactId && f.price && <Btn className="ml-auto" onClick={() => setQuote(true)}>הצעת מחיר</Btn>}<Btn onClick={onClose}>ביטול</Btn><Btn variant="primary" disabled={!contactId || save.isPending} onClick={() => save.mutate()}>שמירה</Btn></>}>
+      footer={<>{contactId && f.price && <Btn className="ml-auto" onClick={() => setQuote(true)}>הצעת מחיר</Btn>}<Btn onClick={onClose}>ביטול</Btn><Btn variant="confirm" disabled={!contactId || save.isPending} onClick={() => save.mutate()}>אישור</Btn></>}>
       <div className="grid grid-cols-2 gap-3">
         {contactId ? (
           <Field label="מתעניין" className="col-span-2"><div className="field flex justify-between !bg-sand"><span className="font-medium text-ink">{contactName}</span>
