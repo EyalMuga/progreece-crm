@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { ArrowDown, ArrowUp, Columns3, Crown, Download, FileSpreadsheet, MessageCircle, MessageSquare, MessagesSquare, Phone, Printer } from 'lucide-react'
+import { ArrowDown, ArrowUp, Columns3, Download, FileSpreadsheet, MessageCircle, MessageSquare, MessagesSquare, Phone, Printer } from 'lucide-react'
 import { api } from '../lib/api'
 import { useApp } from '../lib/store'
 import type { LeadQuery, LeadRow, LeadStatus, SavedView } from '../lib/types'
 import { addDays, downloadCsv, endOfDay, fmtDateTime, fmtDuration, leadStatusLabel, startOfDay, toDateInput, waLink } from '../lib/util'
 import { Badge, Btn, ContactLink, Empty, ErrorNote, Modal, Pager, Spinner } from '../components/ui'
+import { LeadTypeIcon } from '../components/icons'
 import { LeadFlag, LeadOriginButton, leadAnswers } from '../components/LeadOrigin'
 import { Donut, Gauge } from '../components/charts'
 
@@ -269,7 +270,7 @@ export default function Leads() {
                       <tr key={l.id} className={fresh.has(l.id) ? 'row-new' : ''}>
                         <td><input type="checkbox" aria-label={`בחירת ${l.contact_name}`} checked={sel.has(l.id)} onChange={() => toggle(l.id)} /></td>
                         <td className="!text-slate-400">{page * 50 + i + 1}</td>
-                        <td title={wa ? 'ליד וואטסאפ' : 'ליד'}>{wa ? <MessageCircle size={16} className="mx-auto text-[#25d366]" /> : <Crown size={16} className="mx-auto text-[#29abe2]" />}</td>
+                        <td><LeadTypeIcon type={wa ? 'whatsapp' : l.is_returning ? 'returning' : 'new'} /></td>
                         {cols.map((c) => <td key={c.key}>{c.render(l, app)}</td>)}
                         <td>
                           <div className="flex items-center justify-center gap-0.5 text-slate-400">

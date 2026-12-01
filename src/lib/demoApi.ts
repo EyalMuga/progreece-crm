@@ -424,8 +424,8 @@ export const demoApi: Api = {
     await wait(null)
   },
   latestLeads: (ids) => {
-    const out: Record<string, Pick<Lead, 'id' | 'status' | 'custom'>> = {}
-    for (const l of [...leads].sort((a, b) => (a.created_at < b.created_at ? 1 : -1))) if (ids.includes(l.contact_id) && !out[l.contact_id]) out[l.contact_id] = { id: l.id, status: l.status, custom: l.custom }
+    const out: Record<string, Pick<Lead, 'id' | 'status' | 'custom' | 'media_id' | 'project_id' | 'is_returning' | 'created_at'>> = {}
+    for (const l of [...leads].sort((a, b) => (a.created_at < b.created_at ? 1 : -1))) if (ids.includes(l.contact_id) && !out[l.contact_id]) out[l.contact_id] = { id: l.id, status: l.status, custom: l.custom, media_id: l.media_id, project_id: l.project_id, is_returning: l.is_returning, created_at: l.created_at }
     return wait(out)
   },
   contactLeads: (id) => wait(leads.filter((l) => l.contact_id === id).sort((a, b) => (a.created_at < b.created_at ? 1 : -1))),

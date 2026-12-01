@@ -1,5 +1,5 @@
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
-import type { Api, Account, Activity, AuditEntry, Contact, ContactPerson, Invite, Lead, LeadQuery, LeadRow, Lookups, Opportunity, ReportRow, Session, Summary, User, Message, WaChat, WaStatus } from './types'
+import type { Api, LatestLead, Account, Activity, AuditEntry, Contact, ContactPerson, Invite, Lead, LeadQuery, LeadRow, Lookups, Opportunity, ReportRow, Session, Summary, User, Message, WaChat, WaStatus } from './types'
 
 function check<T>(res: { data: T | null; error: { message: string } | null }): T {
   if (res.error) throw new Error(res.error.message)
@@ -154,10 +154,10 @@ export function createSupabaseApi(url: string, anonKey: string): Api {
     async setLeadNotRelevant(id, reason) { check(await sb.rpc('set_lead_not_relevant', { p_lead: id, p_reason: reason })) },
     async latestLeads(ids) {
       if (!ids.length) return {}
-      const res = await sb.from('leads').select('id, contact_id, status, custom, created_at').in('contact_id', ids).is('deleted_at', null).order('created_at', { ascending: false })
+      const res = await sb.from('leads').select('id, contact_id, status, custom, media_id, project_id, is_returning, created_at').in('contact_id', ids).is('deleted_at', null).order('created_at', { ascending: false })
       if (res.error) throw new Error(res.error.message)
-      const out: Record<string, Pick<Lead, 'id' | 'status' | 'custom'>> = {}
-      for (const l of res.data ?? []) if (!out[l.contact_id]) out[l.contact_id] = { id: l.id, status: l.status, custom: l.custom }
+      const out: Record<string, LatestLead> = {}
+      for (const l of res.data ?? []) if (!out[l.contact_id]) { const { contact_id: _c, ...rest } = l; void _c; out[l.contact_id] = rest as LatestLead }
       return out
     },
     async contactLeads(id) {

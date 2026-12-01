@@ -3,10 +3,10 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { api } from '../lib/api'
 import { useApp } from '../lib/store'
 import type { ContactQuery } from '../lib/types'
-import { addDays, downloadCsv, fmtDate, fmtDateTime, timeAgo } from '../lib/util'
+import { addDays, downloadCsv, fmtDateTime, timeAgo } from '../lib/util'
 import { Badge, Btn, ContactLink, Empty, ErrorNote, Pager, Spinner } from '../components/ui'
 import { LeadFlag } from '../components/LeadOrigin'
-import { Avatar, hue } from '../components/charts'
+import { LeadTypeIcon, leadType } from '../components/icons'
 
 type View = 'all' | 'new' | 'care'
 const views: [View, string][] = [['all', 'כל המתעניינים'], ['new', 'מתעניינים חדשים'], ['care', 'דורשים טיפול']]
@@ -54,15 +54,16 @@ export default function Contacts() {
             </div>
             <div className={`overflow-x-auto ${fresh.isPlaceholderData ? 'opacity-60' : ''}`}>
               <table className="tbl tbl-center">
-                <thead><tr>{['#', 'איש מכירות', 'שם המתעניין', 'מקור הגעה', 'מוצר', 'סטטוס', 'טלפון', 'סלולרי', 'תאריך ליד', 'טופל', 'רלוונטי'].map((h) => <th key={h}>{h}</th>)}</tr></thead>
+                <thead><tr>{['#', '', 'איש מכירות', 'שם המתעניין', 'מקור הגעה', 'מוצר', 'סטטוס', 'טלפון', 'סלולרי', 'תאריך ליד', 'טופל', 'רלוונטי'].map((h, k) => <th key={k}>{h}</th>)}</tr></thead>
                 <tbody>
                   {(fresh.data?.rows ?? []).map((l, i) => {
                     const st = lookups.statuses.find((x) => x.id === l.contact_status_id)
                     return (
                       <tr key={l.id} className="cursor-pointer" onClick={() => openContact(l.contact_id)}>
                         <td className="!text-slate-400">{page * 50 + i + 1}</td>
+                        <td><LeadTypeIcon type={leadType(l, lookups.media.find((m) => m.id === l.media_id)?.name)} /></td>
                         <td>{userName(l.contact_owner_id ?? l.rep_id)}</td>
-                        <td><span className="flex items-center gap-2.5"><Avatar name={l.contact_name} color={hue(l.contact_name)} size={26} /><ContactLink id={l.contact_id} onOpen={openContact} className="font-semibold text-ink">{l.contact_name}</ContactLink></span></td>
+                        <td><ContactLink id={l.contact_id} onOpen={openContact} className="font-semibold text-ink">{l.contact_name}</ContactLink></td>
                         <td>{lookups.media.find((m) => m.id === l.media_id)?.name}</td>
                         <td>{lookups.projects.find((x) => x.id === l.project_id)?.name}</td>
                         <td>{st && <Badge color={st.color}>{st.name}</Badge>}</td>
@@ -83,22 +84,29 @@ export default function Contacts() {
         ) : (
           <div className={`overflow-x-auto ${list.isPlaceholderData ? 'opacity-60' : ''}`}>
             <table className="tbl tbl-center">
-              <thead><tr>{['שם', 'טלפון', 'מייל', 'סטטוס', 'בטיפול של', 'טופל', 'רלוונטי', 'תאריך רישום', 'פעילות אחרונה', 'הערות'].map((h) => <th key={h}>{h}</th>)}</tr></thead>
+              <thead><tr>{['#', '', 'איש מכירות', 'שם המתעניין', 'מקור הגעה', 'מוצר', 'סטטוס', 'טלפון', 'סלולרי', 'תאריך ליד', 'טופל', 'רלוונטי', 'פעילות אחרונה', 'הערות'].map((h, k) => <th key={k}>{h}</th>)}</tr></thead>
               <tbody>
-                {rows.map((c) => {
+                {rows.map((c, i) => {
                   const st = lookups.statuses.find((s) => s.id === c.status_id)
+                  const ll = lastLead(c.id)
+                  const mediaName = ll ? lookups.media.find((m) => m.id === ll.media_id)?.name : undefined
+                  const source = mediaName ?? (c.custom?.bmby_media as string | undefined)?.split(',')[0]?.trim()
                   return (
                     <tr key={c.id} className="cursor-pointer" onClick={() => openContact(c.id)}>
-                      <td><span className="flex items-center gap-2.5"><Avatar name={c.full_name} color={hue(c.full_name)} size={28} /><ContactLink id={c.id} onOpen={openContact} className="font-semibold text-ink">{c.full_name || 'ללא שם'}</ContactLink></span></td>
-                      <td><span className="num">{c.phone}</span></td>
-                      <td>{c.email}</td>
-                      <td>{st && <Badge color={st.color}>{st.name}</Badge>}</td>
+                      <td className="!text-slate-400">{page * 50 + i + 1}</td>
+                      <td><LeadTypeIcon type={leadType(ll, source)} /></td>
                       <td>{userName(c.owner_id) || <span className="text-slate-400">לא משויך</span>}</td>
-                      <td>{lastLead(c.id) ? <LeadFlag lead={lastLead(c.id)!} kind="handled" /> : <span className="text-slate-300">—</span>}</td>
-                      <td>{lastLead(c.id) ? <LeadFlag lead={lastLead(c.id)!} kind="relevant" showReason /> : <span title={c.objections ?? ''} className={`text-base ${c.not_relevant ? 'no' : 'yes'}`}>{c.not_relevant ? '✖' : '✔'}</span>}</td>
-                      <td>{fmtDate(c.registered_at)}</td>
+                      <td><ContactLink id={c.id} onOpen={openContact} className="font-semibold text-ink">{c.full_name || 'ללא שם'}</ContactLink></td>
+                      <td>{source}</td>
+                      <td>{ll ? lookups.projects.find((x) => x.id === ll.project_id)?.name : ''}</td>
+                      <td>{st && <Badge color={st.color}>{st.name}</Badge>}</td>
+                      <td><span className="num">{c.phone_work}</span></td>
+                      <td><span className="num">{c.phone}</span></td>
+                      <td className="num">{fmtDateTime(ll?.created_at ?? c.registered_at)}</td>
+                      <td>{ll ? <LeadFlag lead={ll} kind="handled" /> : <span className="text-slate-300">—</span>}</td>
+                      <td>{ll ? <LeadFlag lead={ll} kind="relevant" showReason /> : <span title={c.objections ?? ''} className={`text-base ${c.not_relevant ? 'no' : 'yes'}`}>{c.not_relevant ? '✖' : '✔'}</span>}</td>
                       <td className="!text-slate-500">{c.last_activity_at ? timeAgo(c.last_activity_at) : 'אין'}</td>
-                      <td><span className="block max-w-48 truncate">{c.notes}</span></td>
+                      <td><span className="block max-w-48 truncate" title={c.notes ?? ''}>{c.notes}</span></td>
                     </tr>
                   )
                 })}

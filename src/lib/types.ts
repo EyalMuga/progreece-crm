@@ -69,6 +69,7 @@ export interface Lead {
   handled_at: string | null; response_seconds: number | null; is_returning: boolean
   created_at: string
 }
+export type LatestLead = Pick<Lead, 'id' | 'status' | 'custom' | 'media_id' | 'project_id' | 'is_returning' | 'created_at'>
 export interface LeadRow extends Lead {
   contact_name: string; contact_phone: string | null; contact_email: string | null
   contact_status_id: string | null; contact_owner_id: string | null; contact_objections?: string | null; media_name?: string | null; contact_phone_work?: string | null
@@ -189,7 +190,7 @@ export interface Api {
   /** הליד האחרון של כל מתעניין ברשימה (לסימון טופל / רלוונטי) */
   /** סימון ליד כלא רלוונטי, עם סיבה (נוספת גם להתנגדויות של המתעניין) */
   setLeadNotRelevant(id: string, reason: string): Promise<void>
-  latestLeads(contactIds: string[]): Promise<Record<string, Pick<Lead, 'id' | 'status' | 'custom'>>>
+  latestLeads(contactIds: string[]): Promise<Record<string, LatestLead>>
   contactPersons(id: string): Promise<ContactPerson[]>
   saveContactPerson(p: Partial<ContactPerson> & { contact_id: string; name: string }): Promise<void>
   deleteContactPerson(id: string): Promise<void>

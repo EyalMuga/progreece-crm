@@ -1,4 +1,4 @@
-import { CalendarDays, Crown, Flag, Headset, Mail, MessageCircle, MessageSquareText, Phone, PhoneMissed, UserPlus, HandCoins, StickyNote } from 'lucide-react'
+import { CalendarDays, Crown, RotateCw, Flag, Headset, Mail, MessageCircle, MessageSquareText, Phone, PhoneMissed, UserPlus, HandCoins, StickyNote } from 'lucide-react'
 import type { ActivityKind } from '../lib/types'
 
 // אייקון צבעוני לכל סוג פעילות, כמו ב-Bmby: דגל כתום למשימה, לוח שנה ירוק לפגישה, בועה תכלת להערה, כתר ללידים
@@ -10,4 +10,24 @@ const map: Record<ActivityKind | 'noanswer' | 'contact' | 'opp' | 'caller', [typ
 export function KindIcon({ kind, size = 17, title }: { kind: keyof typeof map; size?: number; title?: string }) {
   const [I, color, fill] = map[kind] ?? map.note
   return <I size={size} color={color} fill={fill ? color + '33' : 'none'} strokeWidth={2} aria-label={title} role={title ? 'img' : undefined} className="inline-block shrink-0" />
+}
+
+/** סוג הליד כמו ב-Bmby: כתר כחול = ליד חדש, כתר עם חץ = ליד חוזר, כתר ירוק עם וואטסאפ = ליד מוואטסאפ */
+export type LeadType = 'new' | 'returning' | 'whatsapp' | 'none'
+export const leadTypeLabel: Record<LeadType, string> = { new: 'ליד חדש', returning: 'ליד חוזר', whatsapp: 'ליד וואטסאפ', none: 'ללא ליד' }
+export function leadType(l: { is_returning?: boolean } | null | undefined, mediaName?: string | null): LeadType {
+  if (!l) return 'none'
+  if (/וואטס|whats/i.test(mediaName ?? '')) return 'whatsapp'
+  return l.is_returning ? 'returning' : 'new'
+}
+export function LeadTypeIcon({ type, size = 18 }: { type: LeadType; size?: number }) {
+  if (type === 'none') return <span className="inline-block" style={{ width: size }} aria-hidden />
+  const color = type === 'whatsapp' ? '#7aa800' : '#29abe2'
+  return (
+    <span className="relative inline-flex shrink-0" role="img" aria-label={leadTypeLabel[type]} title={leadTypeLabel[type]}>
+      <Crown size={size} color={color} fill={color + '33'} strokeWidth={2} />
+      {type === 'returning' && <RotateCw size={Math.round(size * 0.55)} color={color} strokeWidth={3} className="absolute -bottom-1 -left-1 rounded-full bg-white" />}
+      {type === 'whatsapp' && <MessageCircle size={Math.round(size * 0.6)} color="#25d366" fill="#fff" strokeWidth={2.6} className="absolute -bottom-1 -left-1" />}
+    </span>
+  )
 }
