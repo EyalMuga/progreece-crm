@@ -47,7 +47,7 @@ const presets: [string, number][] = [['היום', 0], ['7 ימים', 6], ['30 י
 
 export default function Leads() {
   const app = useApp()
-  const { lookups, isManager, openContact, openActivity, openOpportunity, user } = app
+  const { lookups, isManager, openContact, openActivity, openOpportunity, user, project, setProject } = app
   const qc = useQueryClient()
   const [days, setDays] = useState(29)
   const [from, setFrom] = useState(toDateInput(addDays(new Date(), -29))); const [to, setTo] = useState(toDateInput(new Date()))
@@ -63,12 +63,12 @@ export default function Leads() {
   })
   useEffect(() => { try { localStorage.setItem('leads.cols.v3', JSON.stringify([...on])) } catch { /* אין אחסון */ } }, [on])
   useEffect(() => { const x = setTimeout(() => setDeb(search), 200); return () => clearTimeout(x) }, [search])
-  useEffect(() => { setPage(0); setSel(new Set()) }, [from, to, status, rep, mediaId, deb])
+  useEffect(() => { setPage(0); setSel(new Set()) }, [from, to, status, rep, mediaId, project, deb])
 
   const query: LeadQuery = useMemo(() => ({
-    page, pageSize: 50, sort, status, mediaId: mediaId || undefined, search: deb, repIds: rep ? [rep] : undefined,
+    page, pageSize: 50, sort, status, mediaId: mediaId || undefined, projectId: project || undefined, search: deb, repIds: rep ? [rep] : undefined,
     from: startOfDay(new Date(from)).toISOString(), to: endOfDay(new Date(to)).toISOString(),
-  }), [page, sort, status, mediaId, deb, rep, from, to])
+  }), [page, sort, status, mediaId, project, deb, rep, from, to])
   const list = useQuery({ queryKey: ['leads', 'list', query], queryFn: () => api.listLeads(query), placeholderData: keepPreviousData })
   const stats = useQuery({ queryKey: ['leads', 'stats', { ...query, page: 0, sort: undefined, status: '' }], queryFn: () => api.leadStats(query), placeholderData: keepPreviousData })
   const sm = useQuery({ queryKey: ['summary', query.from, query.to, rep], queryFn: () => api.summary(query.from!, query.to!, rep ? [rep] : undefined), placeholderData: keepPreviousData })
@@ -156,6 +156,9 @@ export default function Leads() {
           </select>
           <select aria-label="מדיה" className="field !w-auto !py-1.5 text-xs" value={mediaId} onChange={(e) => setMediaId(e.target.value)}>
             <option value="">כל המקורות</option>{lookups.media.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
+          </select>
+          <select aria-label="פרויקט" className={`field !w-auto !py-1.5 text-xs ${project ? '!border-brand !bg-brand-soft' : ''}`} value={project} onChange={(e) => setProject(e.target.value)}>
+            <option value="">כל הפרויקטים</option>{lookups.projects.filter((p) => p.status !== 'archived' || p.id === project).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
           </select>
           <input className="field !w-44 !py-1.5 text-xs" placeholder="חיפוש חופשי" value={search} onChange={(e) => setSearch(e.target.value)} />
           <div className="mr-auto flex flex-wrap items-center gap-1.5">

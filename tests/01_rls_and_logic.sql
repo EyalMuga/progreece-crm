@@ -76,10 +76,31 @@ select 'routing rule by media wins over rotation', count(*) filter (where rep = 
   select (ingest_lead(current_account_id(), jsonb_build_object('name','t'||g,'phone','05022200'||g,'media','TABOOLA')) ->> 'rep_id') rep from generate_series(10,12) g) x;
 select 'key stored hashed only', key_hash <> current_setting('test.key'), key_prefix from interfaces where name='Facebook Lead Ads';
 
+-- פרויקט עם קליטה משלו: מאגר נפרד לצוות, וסבב בתוך צוות הפרויקט
+insert into projects(name, lead_mode, team_ids, separate_leads) values
+ ('פרויקט נפרד','pool', array['00000000-0000-0000-0000-0000000000a3']::uuid[], true),
+ ('פרויקט סבב','rotation', array['00000000-0000-0000-0000-0000000000a2','00000000-0000-0000-0000-0000000000a3']::uuid[], false);
+select 'pool project leads stay unassigned (t,t)', (ingest_lead(current_account_id(), '{"name":"נפרד א","phone":"0507770001","project":"פרויקט נפרד"}') ->> 'rep_id') is null,
+       (ingest_lead(current_account_id(), '{"name":"נפרד ב","phone":"0507770002","project":"פרויקט נפרד"}') ->> 'rep_id') is null;
+select 'project rotation alternates in team (2 reps)', count(distinct rep) from (
+  select (ingest_lead(current_account_id(), jsonb_build_object('name','סבב'||g,'phone','05077710'||g,'project','פרויקט סבב')) ->> 'rep_id') rep from generate_series(10,11) g) x;
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-0000000000a3',false);
+select 'team member sees separate project leads (2)', count(*) from leads l join projects p on p.id = l.project_id where p.name = 'פרויקט נפרד';
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-0000000000a2',false);
+select 'non-member sees none of them (0, 0 contacts)', (select count(*) from leads l join projects p on p.id = l.project_id where p.name = 'פרויקט נפרד'),
+       (select count(*) from contacts where first_name = 'נפרד');
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-0000000000a1',false);
+insert into projects(name, lead_mode, lead_rep_id) values ('פרויקט קבוע','fixed','00000000-0000-0000-0000-0000000000a3');
+select 'fixed project rep for existing contact of other rep', ingest_lead(current_account_id(), '{"name":"דנה","phone":"0521234567","project":"פרויקט קבוע"}') ->> 'rep_id' = '00000000-0000-0000-0000-0000000000a3';
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-0000000000a3',false);
+select 'project rep can open that contact (1)', count(*) from contacts where first_name = 'דנה';
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-0000000000a1',false);
+select 'manager sees all (2)', count(*) from leads l join projects p on p.id = l.project_id where p.name = 'פרויקט נפרד';
+
 -- נציג 1: רואה רק את שלו
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-0000000000a2',false);
 select 'rep1 sees only own or unassigned contacts', count(*), bool_and(owner_id = auth.uid() or owner_id is null or is_public) from contacts;
-select 'rep1 sees only own leads', count(*), bool_and(rep_id = auth.uid() or rep_id is null) from leads;
+select 'rep1 sees only own leads or leads of own contacts', count(*), bool_and(rep_id = auth.uid() or rep_id is null or (select owner_id from contacts c where c.id = contact_id) = auth.uid()) from leads;
 select 'rep1 search cannot find other rep contact (0)', count(*) from search_contacts('יוסי');
 with u as (update contacts set notes='x' where first_name='יוסי' returning 1) select 'rep1 update other contact affects (0)', count(*) from u;
 with u as (update contact_statuses set name='hack' returning 1) select 'rep1 cannot edit settings (0)', count(*) from u;

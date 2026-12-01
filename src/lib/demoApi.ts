@@ -1,8 +1,7 @@
 // מצב הדגמה: אותו ממשק כמו Supabase, עם נתוני דוגמה בזיכרון. שום דבר לא נשמר.
 import type {
   Api, Account, Activity, ActivityInput, AuditEntry, Contact, ContactInput, ContactPerson, Goal, Interface, Invite, Lead, LeadQuery, LeadRow,
-  Lookups, Opportunity, ReportDim, ReportRow, Session, SettingsTable, Summary, Unit, User,
-} from './types'
+  Lookups, Opportunity, ReportDim, ReportRow, Session, SettingsTable, Summary, Unit, User, Project } from './types'
 
 let seed = 42
 const rnd = () => { seed = (seed * 1664525 + 1013904223) % 4294967296; return seed / 4294967296 }
@@ -44,10 +43,10 @@ const media = mk([
   { name: 'OUTBRAIN', channel: 'ממומן', monthly_cost: 3000 }, { name: 'Website', channel: 'אורגני', monthly_cost: null },
   { name: 'מלווי משקיעים', channel: 'שותפים', monthly_cost: null },
 ])
-const projects = mk([
+const projects: Project[] = mk([
   { name: 'Porfira 5', city: 'סלוניקי', status: 'active' }, { name: 'Kristalli 4', city: 'סלוניקי', status: 'active' },
   { name: 'Lagkada 222', city: 'סלוניקי', status: 'active' }, { name: 'NERÓ Halkidiki', city: 'חלקידיקי', status: 'active' },
-])
+] as Project[]).map((p) => ({ lead_mode: 'account', lead_rep_id: null, team_ids: [], separate_leads: false, ...p }))
 const templates = mk([
   { name: 'נציגנו עסוקים כרגע', body: 'שלום {שם}, נציגינו עסוקים כרגע. נחזור אליך בהקדם.', sort_order: 10 },
   { name: 'נשמח לחזור אליך', body: 'שלום {שם}, נשמח לחזור אליך. מתי נוח לך?', sort_order: 20 },
@@ -217,6 +216,7 @@ function filterLeads(q: LeadQuery, withStatus = true) {
     if (q.repIds?.length && !q.repIds.includes(l.rep_id ?? '')) return false
     if (withStatus && q.status && l.status !== q.status) return false
     if (q.mediaId && l.media_id !== q.mediaId) return false
+    if (q.projectId && l.project_id !== q.projectId) return false
     if (q.search?.trim()) {
       const s = q.search.trim().toLowerCase()
       const mn = (media.find((m) => m.id === l.media_id)?.name ?? '').toLowerCase()
@@ -281,8 +281,20 @@ export const demoApi: Api = {
     if (c?.is_blocked) return { contact_id: c.id, lead_id: '', new_contact: false }
     const itf = interfaces.find((x) => x.id === input.interface_id)
     // שיוך איש מכירות: מהפנייה ← ברירת המחדל של הממשק ← איש המכירות של המתעניין ← סבב
-    let rep = input.rep_id ?? itf?.default_rep_id ?? c?.owner_id ?? null
-    if (!rep) {
+    // פרויקט עם קליטה משלו: נציג קבוע, סבב בצוות הפרויקט, או מאגר לא משויך
+    const proj = projects.find((x) => x.name === input.project) ?? projects.find((x) => x.id === itf?.project_id)
+    let rep: string | null = input.rep_id ?? itf?.default_rep_id ?? null
+    let projRule = false
+    if (!rep && proj && proj.lead_mode && proj.lead_mode !== 'account') {
+      if (proj.lead_mode === 'fixed') rep = users.find((u) => u.id === proj.lead_rep_id && u.is_active)?.id ?? null
+      if (proj.lead_mode === 'rotation') {
+        const lastP = (u: User) => leads.filter((l) => l.rep_id === u.id && l.project_id === proj.id).reduce((m, l) => (l.created_at > m ? l.created_at : m), '')
+        rep = users.filter((u) => u.is_active && (proj.team_ids ?? []).includes(u.id)).sort((a, b) => (lastP(a) < lastP(b) ? -1 : 1))[0]?.id ?? null
+      }
+      projRule = !!rep || proj.lead_mode === 'pool'
+    }
+    if (!rep && !projRule) rep = c?.owner_id ?? null
+    if (!rep && !projRule) {
       // כלל חלוקה לפי פרויקט / מקור: הספציפי ביותר קובע
       const pm = media.find((x) => x.name === input.media)?.id ?? itf?.default_media_id, pp = projects.find((x) => x.name === input.project)?.id ?? itf?.project_id
       const rules = (tables.lead_routing_rules as unknown as { project_id: string | null; media_id: string | null; rep_id: string; sort_order: number; is_active: boolean }[])
@@ -290,7 +302,7 @@ export const demoApi: Api = {
         .sort((a, b) => (Number(!!b.project_id) + Number(!!b.media_id)) - (Number(!!a.project_id) + Number(!!a.media_id)) || a.sort_order - b.sort_order)
       rep = rules[0]?.rep_id ?? null
     }
-    if (!rep && account.auto_assign !== false) {
+    if (!rep && !projRule && account.auto_assign !== false) {
       const last = (u: User) => leads.filter((l) => l.rep_id === u.id).reduce((m, l) => (l.created_at > m ? l.created_at : m), '')
       rep = users.filter((u) => u.is_active && u.role === 'rep').sort((a, b) => (last(a) < last(b) ? -1 : 1))[0]?.id ?? null
     }

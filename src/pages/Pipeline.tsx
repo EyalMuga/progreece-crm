@@ -11,12 +11,13 @@ const net = (o: Opportunity) => (o.price ?? 0) - (o.discount ?? 0)
 const statusLabel: Record<Opportunity['status'], [string, string]> = { open: ['פתוחה', '#29abe2'], won: ['מכירה', '#8cc63f'], lost: ['הפסד', '#94a3b8'], cancelled: ['בוטלה', '#94a3b8'] }
 
 export default function Pipeline() {
-  const { lookups, userName, openOpportunity, openContact, isManager, user } = useApp()
+  const { lookups, userName, openOpportunity, openContact, isManager, user, project } = useApp()
   const qc = useQueryClient()
   const [view, setView] = useState<'board' | 'table'>(() => (window.innerWidth < 768 ? 'table' : 'board'))
   const [owner, setOwner] = useState('')
   const [drag, setDrag] = useState<string | null>(null); const [over, setOver] = useState<string | null>(null)
-  const q = useQuery({ queryKey: ['opportunities', owner], queryFn: () => api.listOpportunities({ ownerIds: owner ? [owner] : undefined }) })
+  const q0 = useQuery({ queryKey: ['opportunities', owner], queryFn: () => api.listOpportunities({ ownerIds: owner ? [owner] : undefined }) })
+  const q = { ...q0, data: project ? q0.data?.filter((o) => o.project_id === project) : q0.data }
   const move = useMutation({
     mutationFn: ({ id, stageId }: { id: string; stageId: string }) => {
       const st = lookups.stages.find((s) => s.id === stageId)!

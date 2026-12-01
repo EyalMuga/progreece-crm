@@ -8,10 +8,16 @@ import { fmtDateTime } from '../lib/util'
 import { roleLabel } from '../lib/util'
 import { Badge, Btn, ErrorNote, Field, Modal } from '../components/ui'
 
-type FieldDef = { key: string; label: string; type?: 'text' | 'color' | 'number' | 'select' | 'textarea' | 'list' | 'checkbox' | 'month'; options?: [string, string][]; from?: 'media' | 'users' | 'projects'; none?: string; def?: unknown; required?: boolean }
+type FieldDef = { key: string; label: string; type?: 'text' | 'color' | 'number' | 'select' | 'textarea' | 'list' | 'checkbox' | 'month' | 'multi'; options?: [string, string][]; from?: 'media' | 'users' | 'projects'; none?: string; def?: unknown; required?: boolean }
 interface Section { id: string; title: string; hint: string; table?: SettingsTable; lookup?: 'statuses' | 'stages' | 'media' | 'templates' | 'customFields' | 'projects'; rows?: 'interfaces' | 'goals' | 'lead_routing_rules'; fields?: FieldDef[] }
 
 const name: FieldDef = { key: 'name', label: 'שם', required: true }
+const modeLabel: Record<string, string> = { account: 'לפי כללי החברה', fixed: 'איש מכירות קבוע', rotation: 'סבב בצוות', pool: 'מאגר לצוות' }
+function projectSummary(r: Record<string, unknown>, nameOf: (id: string) => string) {
+  const team = (Array.isArray(r.team_ids) ? (r.team_ids as string[]) : []).map(nameOf).filter(Boolean)
+  const mode = String(r.lead_mode ?? 'account')
+  return [mode === 'fixed' ? `לידים ל${nameOf(String(r.lead_rep_id ?? '')) || '—'}` : `לידים: ${modeLabel[mode]}`, team.length ? `צוות: ${team.join(', ')}` : '', r.separate_leads ? 'נפרד' : ''].filter(Boolean).join(' · ')
+}
 const color: FieldDef = { key: 'color', label: 'צבע', type: 'color', def: '#2563eb' }
 const order: FieldDef = { key: 'sort_order', label: 'סדר', type: 'number', def: 100 }
 const active: FieldDef = { key: 'is_active', label: 'פעיל', type: 'checkbox', def: true }
@@ -24,8 +30,12 @@ const sections: Section[] = [
     fields: [name, color, order, { key: 'kind', label: 'סוג', type: 'select', options: [['open', 'פתוח'], ['won', 'זכייה'], ['lost', 'הפסד']], def: 'open' }, active] },
   { id: 'media', title: 'מקורות מדיה', hint: 'מאיפה מגיעים הלידים. מקור חדש שמגיע דרך ה-API נוסף לכאן לבד.', table: 'media_sources', lookup: 'media',
     fields: [name, { key: 'channel', label: 'ערוץ' }, { key: 'monthly_cost', label: 'עלות חודשית', type: 'number', def: null }, active] },
-  { id: 'projects', title: 'פרויקטים', hint: 'הפרויקטים שלידים משויכים אליהם. מלאי הדירות ייבנה בשלב 3.', table: 'projects', lookup: 'projects',
-    fields: [name, { key: 'city', label: 'עיר' }, { key: 'status', label: 'סטטוס', type: 'select', options: [['active', 'פעיל'], ['sold_out', 'נמכר'], ['archived', 'בארכיון']], def: 'active' }] },
+  { id: 'projects', title: 'פרויקטים', hint: 'לכל פרויקט אפשר לקבוע איך הלידים שלו נכנסים: לפי כללי החברה, לאיש מכירות קבוע, בסבב בין צוות הפרויקט, או למאגר שהצוות מחלק. פרויקט "נפרד" גלוי רק לצוות שלו ולמנהלים.', table: 'projects', lookup: 'projects',
+    fields: [name, { key: 'city', label: 'עיר' }, { key: 'status', label: 'סטטוס', type: 'select', options: [['active', 'פעיל'], ['sold_out', 'נמכר'], ['archived', 'בארכיון']], def: 'active' },
+      { key: 'lead_mode', label: 'קליטת לידים', type: 'select', options: [['account', 'לפי כללי החברה'], ['fixed', 'איש מכירות קבוע'], ['rotation', 'סבב בין צוות הפרויקט'], ['pool', 'מאגר לא משויך לצוות']], def: 'account' },
+      { key: 'lead_rep_id', label: 'איש מכירות קבוע', type: 'select', from: 'users', none: 'ללא', def: null },
+      { key: 'team_ids', label: 'צוות הפרויקט', type: 'multi', from: 'users', def: [] },
+      { key: 'separate_leads', label: 'פרויקט נפרד: הלידים גלויים רק לצוות הפרויקט ולמנהלים', type: 'checkbox', def: false }] },
   { id: 'templates', title: 'תבניות הודעה', hint: 'הודעות מוכנות. השליחה תופעל עם חיבור ספק SMS / וואטסאפ.', table: 'sms_templates', lookup: 'templates',
     fields: [name, { key: 'body', label: 'תוכן ההודעה', type: 'textarea', required: true }, order, active] },
   { id: 'fields', title: 'שדות מותאמים', hint: 'שדות נוספים למתעניין או לפגישה (מחליף את השדות הדינמיים של Bmby).', table: 'custom_field_defs', lookup: 'customFields',
@@ -70,6 +80,7 @@ export default function Settings() {
           <p className="mb-3 text-sm text-slate-600">{s.hint}{!isManager && ' לצפייה בלבד: עריכה פתוחה למנהלים.'}</p>
           {s.id === 'company' ? <Company /> : s.id === 'users' ? <Users /> : <ListEditor key={s.id} s={s} />}
           {s.id === 'interfaces' && <InterfaceLinks />}
+          {s.id === 'projects' && <ProjectLinks />}
         </div>
       </div>
     </div>
@@ -88,7 +99,7 @@ function ListEditor({ s }: { s: Section }) {
   const save = useMutation({
     mutationFn: () => {
       const row: Record<string, unknown> = { id: edit!.id }
-      for (const f of s.fields!) row[f.key] = f.type === 'number' ? (edit![f.key] === '' || edit![f.key] == null ? null : Number(edit![f.key])) : f.from ? edit![f.key] || null : edit![f.key]
+      for (const f of s.fields!) row[f.key] = f.type === 'multi' ? (Array.isArray(edit![f.key]) ? edit![f.key] : []) : f.type === 'number' ? (edit![f.key] === '' || edit![f.key] == null ? null : Number(edit![f.key])) : f.from ? edit![f.key] || null : edit![f.key]
       return api.saveSetting(s.table!, row)
     }, onSuccess: done,
   })
@@ -105,7 +116,7 @@ function ListEditor({ s }: { s: Section }) {
           <div key={r.id} className={`flex items-center gap-3 px-4 py-2.5 text-sm ${r.is_active === false ? 'opacity-50' : ''}`}>
             {typeof r.color === 'string' ? <Badge color={r.color}>{title(r)}</Badge> : <span className="font-medium text-ink">{title(r)}</span>}
             <span className="min-w-0 flex-1 truncate text-xs text-slate-500">
-              {[r.is_default && 'ברירת מחדל', r.channel, r.city, r.body, r.kind === 'won' ? 'זכייה' : r.kind === 'lost' ? 'הפסד' : null, r.entity && `${r.entity} · ${r.field_type}`, r.month && `${String(r.month).slice(5, 7)}/${String(r.month).slice(0, 4)}`, s.rows === 'goals' && (lookups.users.find((u) => u.id === r.user_id)?.full_name ?? 'כל החברה'), s.rows === 'lead_routing_rules' && `${lookups.projects.find((x) => x.id === r.project_id)?.name ?? 'כל הפרויקטים'} + ${lookups.media.find((x) => x.id === r.media_id)?.name ?? 'כל המקורות'} ← ${lookups.users.find((u) => u.id === r.rep_id)?.full_name ?? ''}`, r.kind === 'form' ? 'טופס' : r.kind === 'api' ? 'API' : r.kind === 'webhook' ? 'Webhook' : null, r.landing_url, r.is_active === false && 'לא פעיל'].filter(Boolean).join(' · ')}
+              {[r.is_default && 'ברירת מחדל', r.channel, r.city, r.body, r.kind === 'won' ? 'זכייה' : r.kind === 'lost' ? 'הפסד' : null, r.entity && `${r.entity} · ${r.field_type}`, r.month && `${String(r.month).slice(5, 7)}/${String(r.month).slice(0, 4)}`, s.rows === 'goals' && (lookups.users.find((u) => u.id === r.user_id)?.full_name ?? 'כל החברה'), s.rows === 'lead_routing_rules' && `${lookups.projects.find((x) => x.id === r.project_id)?.name ?? 'כל הפרויקטים'} + ${lookups.media.find((x) => x.id === r.media_id)?.name ?? 'כל המקורות'} ← ${lookups.users.find((u) => u.id === r.rep_id)?.full_name ?? ''}`, r.kind === 'form' ? 'טופס' : r.kind === 'api' ? 'API' : r.kind === 'webhook' ? 'Webhook' : null, r.landing_url, s.id === 'projects' && projectSummary(r, (id) => lookups.users.find((u) => u.id === id)?.full_name ?? ''), r.is_active === false && 'לא פעיל'].filter(Boolean).join(' · ')}
             </span>
             {isManager && <>
               <button aria-label="עריכה" onClick={() => setEdit({ ...r })} className="rounded p-1.5 text-slate-400 hover:bg-slate-100 hover:text-brand"><Pencil size={15} /></button>
@@ -125,6 +136,16 @@ function ListEditor({ s }: { s: Section }) {
           <div className="space-y-3">
             {s.fields!.map((f) => {
               const v = edit[f.key]; const set = (x: unknown) => setEdit({ ...edit, [f.key]: x })
+              if (f.type === 'multi') {
+                const arr = Array.isArray(v) ? (v as string[]) : []
+                return (
+                  <Field key={f.key} label={f.label}>
+                    <div className="flex flex-wrap gap-x-4 gap-y-1.5 rounded-[3px] border border-[#c9d1da] px-2.5 py-2">
+                      {opts(f).map(([k, l]) => <label key={k} className="flex items-center gap-1.5 text-sm"><input type="checkbox" checked={arr.includes(k)} onChange={(e) => set(e.target.checked ? [...arr, k] : arr.filter((x) => x !== k))} />{l}</label>)}
+                    </div>
+                  </Field>
+                )
+              }
               if (f.type === 'checkbox') return <label key={f.key} className="flex items-center gap-2 text-sm"><input type="checkbox" checked={!!v} onChange={(e) => set(e.target.checked)} />{f.label}</label>
               return (
                 <Field key={f.key} label={f.label}>
@@ -295,6 +316,71 @@ function Company() {
         <span><b className="font-medium text-ink">סבב נציגים</b><br /><span className="text-xs text-slate-500">ליד שנכנס בלי איש מכירות משויך אוטומטית לנציג הפעיל שקיבל ליד לפני הכי הרבה זמן.</span></span></label>
       {save.error != null && <ErrorNote error={save.error} />}
       {user.role === 'admin' && <Btn variant="primary" disabled={save.isPending || !n.trim() || n === account.name} onClick={() => save.mutate()}>שמירה</Btn>}
+    </div>
+  )
+}
+
+/** קישור לידים לכל פרויקט: יוצר ממשק שמשויך לפרויקט, כך שכל ליד מהקישור נכנס לפרויקט ולחלוקה שלו */
+function ProjectLinks() {
+  const { lookups, isManager, userName, openContact } = useApp()
+  const qc = useQueryClient()
+  const itfs = useQuery({ queryKey: ['rows', 'interfaces'], queryFn: () => api.listRows<Interface>('interfaces') })
+  const [link, setLink] = useState<{ project: string; url: string } | null>(null)
+  const [test, setTest] = useState<{ project: string; text: string; contact?: string } | null>(null)
+  const [copied, setCopied] = useState(false)
+  const refresh = () => { for (const k of ['rows', 'leads', 'activities', 'summary']) void qc.invalidateQueries({ queryKey: [k] }) }
+  const ensure = async (projectId: string, name: string) => {
+    let i = (await api.listRows<Interface>('interfaces')).find((x) => x.project_id === projectId)
+    if (!i) {
+      await api.saveSetting('interfaces', { name: `${name}: לידים`, kind: 'webhook', project_id: projectId, is_active: true })
+      i = (await api.listRows<Interface>('interfaces')).find((x) => x.project_id === projectId)
+    }
+    if (!i) throw new Error('לא הצלחתי ליצור ממשק לפרויקט')
+    return i
+  }
+  const make = useMutation({
+    mutationFn: async (p: { id: string; name: string }) => { const i = await ensure(p.id, p.name); const r = await api.createInterfaceKey(i.id); return { project: p.id, url: r.url } },
+    onSuccess: (r) => { setLink(r); setCopied(false); refresh() },
+  })
+  const send = useMutation({
+    mutationFn: async (p: { id: string; name: string }) => {
+      const r = await api.ingestLead({ name: 'ליד בדיקה', phone: `050-${Math.floor(1000000 + Math.random() * 8999999)}`, content: `בדיקת קליטה לפרויקט ${p.name}`, project: p.name, campaign: 'test' })
+      return { p, r }
+    },
+    onSuccess: ({ p, r }) => { setTest({ project: p.id, text: r.rep_id ? `הליד נקלט לפרויקט ושויך ל${userName(r.rep_id)}.` : 'הליד נקלט לפרויקט בלי איש מכירות (מאגר לצוות).', contact: r.contact_id }); refresh() },
+  })
+  const projects = lookups.projects.filter((p) => p.status !== 'archived')
+  if (!projects.length) return null
+  return (
+    <div className="mt-6 space-y-3">
+      <h2 className="text-[1.12rem] font-normal text-[#2f3a43]">קישור לידים לכל פרויקט</h2>
+      <p className="text-xs text-slate-500">כל ליד שמגיע מהקישור של פרויקט נכנס אליו ומחולק לפי ההגדרה שלו. את הקישור מדביקים בדף הנחיתה, ב-Zapier/Make או ב-Webhook של פייסבוק.</p>
+      {projects.map((p) => {
+        const i = (itfs.data ?? []).find((x) => x.project_id === p.id)
+        return (
+          <div key={p.id} className="card p-3">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+              <h3 className="text-sm font-semibold text-ink">{p.name}</h3>
+              {p.separate_leads && <Badge color="#a763c9">נפרד</Badge>}
+              <span className="text-xs text-slate-500">{projectSummary(p as unknown as Record<string, unknown>, userName)}</span>
+              <div className="mr-auto flex gap-2">
+                <Btn size="sm" disabled={send.isPending} onClick={() => send.mutate(p)}>ליד בדיקה</Btn>
+                {isManager && <Btn size="sm" variant="primary" disabled={make.isPending} onClick={() => make.mutate(p)}>{i?.key_prefix ? 'קישור חדש' : 'יצירת קישור'}</Btn>}
+              </div>
+            </div>
+            <p className="mt-1 text-xs text-slate-500">{i?.key_prefix ? <>יש קישור פעיל{i.last_lead_at ? `, ליד אחרון ${fmtDateTime(i.last_lead_at)}` : ', עוד לא התקבל ליד'}. קישור חדש מבטל את הקודם.</> : 'עוד אין קישור לפרויקט הזה.'}</p>
+            {link?.project === p.id && (
+              <div className="mt-2 flex gap-2 rounded-[3px] border border-brand/40 bg-brand-soft p-2">
+                <input readOnly dir="ltr" aria-label="קישור הפרויקט" className="field !bg-white text-xs" value={link.url} onFocus={(e) => e.target.select()} />
+                <Btn size="sm" onClick={() => { void navigator.clipboard?.writeText(link.url).then(() => setCopied(true)) }}>{copied ? 'הועתק' : 'העתקה'}</Btn>
+              </div>
+            )}
+            {link?.project === p.id && <p className="mt-1 text-[11px] text-[#1787b8]">הקישור מוצג פעם אחת. להעתיק ולשמור עכשיו.</p>}
+            {test?.project === p.id && <p className="mt-2 rounded-[3px] bg-[#eff8e2] px-3 py-1.5 text-xs text-[#5f9a17]">{test.text} {test.contact && <button className="font-semibold underline" onClick={() => openContact(test.contact!)}>פתיחת הכרטיס</button>}</p>}
+          </div>
+        )
+      })}
+      {(make.error ?? send.error) != null && <ErrorNote error={make.error ?? send.error} />}
     </div>
   )
 }

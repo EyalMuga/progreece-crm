@@ -111,6 +111,7 @@ export default function Layout({ children }: { children: ReactNode }) {
           <div className="hidden shrink-0 items-center gap-3 lg:flex lg:min-w-56">
             <span title={user.full_name} className="flex h-9 w-9 items-center justify-center rounded-full bg-[#5d4037] text-[1.1rem] text-white">{user.full_name.slice(0, 1)}</span>
             <span className="truncate text-[1.05rem] text-[#5b6770]">{account.name}</span>
+            <ProjectSwitch />
           </div>
           <div className="flex min-w-0 flex-1 justify-center"><GlobalSearch /></div>
           <div className="flex shrink-0 items-center justify-end gap-0.5 sm:gap-1 lg:min-w-56">
@@ -290,5 +291,23 @@ function AddMenu() {
         </div>
       )}
     </div>
+  )
+}
+
+/** בחירת פרויקט בסרגל העליון: מפריד את הלידים, ההזדמנויות וסדר היום לפרויקט אחד */
+function ProjectSwitch() {
+  const { lookups, project, setProject } = useApp()
+  const list = lookups.projects.filter((p) => p.status !== 'archived' || p.id === project)
+  if (list.length === 0) return null
+  const cur = list.find((p) => p.id === project)
+  return (
+    <label className={`flex items-center gap-1 rounded-[3px] border px-2 py-1 text-sm ${cur ? 'border-brand bg-brand-soft text-[#1787b8]' : 'border-[#c9d1da] text-[#5b6770]'}`}>
+      <span className="sr-only">פרויקט</span>
+      <Building2 size={15} className="shrink-0" />
+      <select aria-label="פרויקט" value={project} onChange={(e) => setProject(e.target.value)} className="max-w-40 cursor-pointer bg-transparent font-semibold outline-none">
+        <option value="">כל הפרויקטים</option>
+        {list.map((p) => <option key={p.id} value={p.id}>{p.name}{p.separate_leads ? ' (נפרד)' : ''}</option>)}
+      </select>
+    </label>
   )
 }

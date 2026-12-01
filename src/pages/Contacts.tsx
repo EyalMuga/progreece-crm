@@ -11,7 +11,7 @@ type View = 'all' | 'new' | 'care'
 const views: [View, string][] = [['all', 'כל המתעניינים'], ['new', 'מתעניינים חדשים'], ['care', 'דורשים טיפול']]
 
 export default function Contacts() {
-  const { lookups, userName, openContact, openNewContact } = useApp()
+  const { lookups, userName, openContact, openNewContact, project } = useApp()
   const [view, setView] = useState<View>('all')
   const [statusId, setStatusId] = useState(''); const [ownerId, setOwnerId] = useState('')
   const [search, setSearch] = useState(''); const [deb, setDeb] = useState(''); const [page, setPage] = useState(0)
@@ -20,7 +20,7 @@ export default function Contacts() {
   const q: ContactQuery = { page, pageSize: 50, statusId: statusId || undefined, ownerId: ownerId || undefined, search: deb, onlyNew: view === 'new', needsCare: view === 'care' }
   const list = useQuery({ queryKey: ['contacts', 'list', q], queryFn: () => api.listContacts(q), placeholderData: keepPreviousData })
   const rows = list.data?.rows ?? []
-  const lq = { page, pageSize: 50, from: addDays(new Date(), -30).toISOString(), repIds: ownerId ? [ownerId] : undefined, search: deb }
+  const lq = { page, pageSize: 50, from: addDays(new Date(), -30).toISOString(), projectId: project || undefined, repIds: ownerId ? [ownerId] : undefined, search: deb }
   const fresh = useQuery({ queryKey: ['leads', 'newContacts', lq], queryFn: () => api.listLeads(lq), enabled: view === 'new', placeholderData: keepPreviousData })
   const yn = (ok: boolean) => <span className={`text-base ${ok ? 'yes' : 'no'}`} aria-label={ok ? 'כן' : 'לא'}>{ok ? '✔' : '✖'}</span>
 

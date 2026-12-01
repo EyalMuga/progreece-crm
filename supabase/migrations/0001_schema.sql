@@ -154,6 +154,11 @@ create table projects (
   status text not null default 'active',
   description text,
   legacy_id text,
+  -- קליטת לידים לפרויקט: account = לפי כללי החברה, fixed = איש מכירות קבוע, rotation = סבב בצוות הפרויקט, pool = נשאר לא משויך לצוות
+  lead_mode text not null default 'account' check (lead_mode in ('account','fixed','rotation','pool')),
+  lead_rep_id uuid,
+  team_ids uuid[] not null default '{}',
+  separate_leads boolean not null default false,  -- לידים של הפרויקט גלויים רק לצוות שלו ולמנהלים
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
   created_by uuid,
@@ -605,12 +610,33 @@ end $$;
 create trigger users_guard before update on users for each row execute function tg_users_guard();
 
 -- ───────────────────────── הרשאות (RLS) ─────────────────────────
+-- פרויקט נפרד: הלידים שלו מוסתרים ממי שלא בצוות הפרויקט (מנהלים רואים הכל)
+create or replace function project_hidden(pid uuid) returns boolean
+language sql stable security definer set search_path = public as $$
+  select pid is not null and not is_manager() and coalesce((
+    select p.separate_leads and not (auth.uid() = any(p.team_ids)) from projects p where p.id = pid and p.account_id = current_account_id()
+  ), false)
+$$;
+
+-- מתעניין לא משויך שהגיע מפרויקט נפרד: מוסתר ממי שלא בצוות
+create or replace function contact_hidden(cid uuid) returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (select 1 from leads l where l.contact_id = cid and l.deleted_at is null and project_hidden(l.project_id))
+$$;
+
+-- נציג שליד של המתעניין משויך אליו רואה את הכרטיס, גם כשהמתעניין שייך לנציג אחר (למשל ליד מפרויקט עם צוות משלו)
+create or replace function has_my_lead(cid uuid) returns boolean
+language sql stable security definer set search_path = public as $$
+  select exists (select 1 from leads l where l.contact_id = cid and l.rep_id = auth.uid() and l.deleted_at is null)
+$$;
+
 create or replace function can_access_contact(cid uuid) returns boolean
 language sql stable security definer set search_path = public as $$
   select exists (
     select 1 from contacts c
      where c.id = cid and c.account_id = current_account_id()
-       and (is_manager() or c.owner_id = auth.uid() or c.owner_id is null or c.is_public)
+       and (is_manager() or c.owner_id = auth.uid() or c.is_public or has_my_lead(c.id)
+            or (c.owner_id is null and not contact_hidden(c.id)))
   )
 $$;
 
@@ -641,18 +667,18 @@ end $$;
 -- מתעניינים: נציג רואה את שלו + ציבורי + לא משויך; מנהל רואה הכול
 alter table contacts enable row level security;
 create policy contacts_select on contacts for select to authenticated
-  using (account_id = current_account_id() and (is_manager() or owner_id = auth.uid() or owner_id is null or is_public));
+  using (account_id = current_account_id() and (is_manager() or owner_id = auth.uid() or is_public or has_my_lead(id) or (owner_id is null and not contact_hidden(id))));
 create policy contacts_insert on contacts for insert to authenticated
   with check (account_id = current_account_id());
 create policy contacts_update on contacts for update to authenticated
-  using (account_id = current_account_id() and (is_manager() or owner_id = auth.uid() or owner_id is null))
+  using (account_id = current_account_id() and (is_manager() or owner_id = auth.uid() or has_my_lead(id) or (owner_id is null and not contact_hidden(id))))
   with check (account_id = current_account_id());
 create policy contacts_delete on contacts for delete to authenticated
   using (account_id = current_account_id() and is_admin());
 
 alter table leads enable row level security;
 create policy leads_select on leads for select to authenticated
-  using (account_id = current_account_id() and (is_manager() or rep_id = auth.uid() or rep_id is null or can_access_contact(contact_id)));
+  using (account_id = current_account_id() and (is_manager() or rep_id = auth.uid() or ((rep_id is null or can_access_contact(contact_id)) and not project_hidden(project_id))));
 create policy leads_insert on leads for insert to authenticated
   with check (account_id = current_account_id() and can_access_contact(contact_id));
 create policy leads_update on leads for update to authenticated
@@ -872,6 +898,7 @@ returns jsonb language plpgsql security definer set search_path = public as $$
 declare
   cc text; v_phone text; v_email text; v_contact contacts; v_lead uuid; v_existing uuid;
   v_media uuid; v_project uuid; v_rep uuid; v_new boolean := false; v_idem text; v_if interfaces; v_auto boolean; v_name text;
+  v_proj projects; v_proj_rule boolean := false;
 begin
   if p_account is null then raise exception 'account required'; end if;
   -- קריאה מתוך האפליקציה: מותר רק לחשבון של המשתמש
@@ -920,8 +947,23 @@ begin
   end if;
   v_project := coalesce(v_project, v_if.project_id);
 
-  v_rep := coalesce(nullif(payload->>'rep_id','')::uuid, v_if.default_rep_id, v_contact.owner_id, route_lead(p_account, v_project, v_media));
-  if v_rep is null and coalesce(v_auto, true) then
+  if v_project is not null then select * into v_proj from projects where id = v_project; end if;
+  v_rep := coalesce(nullif(payload->>'rep_id','')::uuid, v_if.default_rep_id);
+  -- פרויקט עם קליטה משלו: איש מכירות קבוע, סבב בצוות הפרויקט, או מאגר לא משויך
+  if v_rep is null and coalesce(v_proj.lead_mode, 'account') <> 'account' then
+    if v_proj.lead_mode = 'fixed' then
+      select id into v_rep from users where id = v_proj.lead_rep_id and account_id = p_account and is_active and deleted_at is null;
+    elsif v_proj.lead_mode = 'rotation' then
+      select u.id into v_rep from users u
+       where u.account_id = p_account and u.is_active and u.deleted_at is null and u.id = any(v_proj.team_ids)
+       order by (select max(l.created_at) from leads l where l.rep_id = u.id and l.project_id = v_project) asc nulls first, u.created_at limit 1;
+    end if;
+    v_proj_rule := v_rep is not null or v_proj.lead_mode = 'pool';
+  end if;
+  if v_rep is null and not v_proj_rule then
+    v_rep := coalesce(v_contact.owner_id, route_lead(p_account, v_project, v_media));
+  end if;
+  if v_rep is null and not v_proj_rule and coalesce(v_auto, true) then
     -- סבב: הנציג הפעיל שקיבל ליד לפני הכי הרבה זמן
     select u.id into v_rep from users u
      where u.account_id = p_account and u.is_active and u.deleted_at is null and u.role = 'rep'
@@ -1106,7 +1148,7 @@ begin
   foreach f in array array['tg_defaults()','tg_contact_normalize()','tg_audit()','tg_activity_touch()','tg_activity_done()','tg_users_touch()','tg_users_guard()','tg_opportunity_sync()'] loop
     execute format('revoke execute on function %s from public, anon, authenticated', f);
   end loop;
-  foreach f in array array['current_account_id()','current_user_role()','is_manager()','is_admin()','can_access_contact(uuid)',
+  foreach f in array array['current_account_id()','current_user_role()','is_manager()','is_admin()','can_access_contact(uuid)','project_hidden(uuid)','contact_hidden(uuid)','has_my_lead(uuid)',
     'search_contacts(text, int)','find_duplicate_contact(text, text)','leads_report(text, timestamptz, timestamptz, uuid[])','dashboard_summary(timestamptz, timestamptz, uuid[])'] loop
     execute format('revoke execute on function %s from public, anon', f);
     execute format('grant execute on function %s to authenticated, service_role', f);

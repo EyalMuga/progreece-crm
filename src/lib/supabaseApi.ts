@@ -20,6 +20,7 @@ export function createSupabaseApi(url: string, anonKey: string): Api {
     if (q.repIds?.length) qb = qb.in('rep_id', q.repIds)
     if (withStatus && q.status) qb = qb.eq('status', q.status)
     if (q.mediaId) qb = qb.eq('media_id', q.mediaId)
+    if (q.projectId) qb = qb.eq('project_id', q.projectId)
     if (q.search?.trim()) {
       const s = esc(q.search)
       const digits = s.replace(/\D/g, '').replace(/^0+/, '')

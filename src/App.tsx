@@ -38,6 +38,8 @@ function Shell({ user, account }: { user: import('./lib/types').User; account: i
   const [activity, openActivity] = useState<ActivityInit | null>(null)
   const [newContact, openNewContact] = useState<boolean | 'caller'>(false)
   const [opp, openOpportunity] = useState<OppInit | null>(null)
+  const [project, setProjectState] = useState<string>(() => { try { return localStorage.getItem('crm.project') ?? '' } catch { return '' } })
+  const setProject = (id: string) => { setProjectState(id); try { localStorage.setItem('crm.project', id) } catch { /* אין אחסון */ } }
 
   // זמן אמת: כל שינוי בשרת מרענן את השאילתות הרלוונטיות, בלי רענון דף
   useEffect(() => api.subscribe((table) => { void qc.invalidateQueries({ queryKey: [table] }); void qc.invalidateQueries({ queryKey: ['summary'] }) }), [qc])
@@ -50,8 +52,10 @@ function Shell({ user, account }: { user: import('./lib/types').User; account: i
       userName: (id?: string | null) => (id ? names.get(id) ?? '' : ''),
       isManager: user.role === 'admin' || user.role === 'manager',
       openContact, openActivity, openNewContact, openOpportunity,
+      project: lookups.data.projects.some((p) => p.id === project) ? project : '', setProject,
     }
-  }, [user, account, lookups.data])
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [user, account, lookups.data, project])
 
   if (lookups.error) return <div className="mx-auto max-w-md p-6"><ErrorNote error={lookups.error} /></div>
   if (!ctx) return <div className="pt-24"><Spinner /></div>

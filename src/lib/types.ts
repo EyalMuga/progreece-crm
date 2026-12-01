@@ -11,7 +11,11 @@ export interface User {
 export interface ContactStatus { id: string; name: string; color: string; sort_order: number; is_default: boolean; is_active: boolean }
 export interface PipelineStage { id: string; name: string; color: string; sort_order: number; kind: 'open' | 'won' | 'lost'; is_active: boolean }
 export interface MediaSource { id: string; name: string; channel?: string | null; monthly_cost?: number | null; is_active: boolean }
-export interface Project { id: string; name: string; city?: string | null; status: string }
+export type ProjectLeadMode = 'account' | 'fixed' | 'rotation' | 'pool'
+export interface Project {
+  id: string; name: string; city?: string | null; status: string
+  lead_mode?: ProjectLeadMode; lead_rep_id?: string | null; team_ids?: string[]; separate_leads?: boolean
+}
 export interface SmsTemplate { id: string; name: string; body: string; sort_order: number; is_active: boolean }
 export interface CustomFieldDef {
   id: string; entity: 'contact' | 'lead' | 'activity' | 'opportunity' | 'unit'; key: string; label: string
@@ -82,7 +86,7 @@ export interface Lookups {
 
 export interface LeadQuery {
   page: number; pageSize: number
-  from?: string; to?: string; repIds?: string[]; status?: LeadStatus | ''; mediaId?: string; search?: string
+  from?: string; to?: string; repIds?: string[]; status?: LeadStatus | ''; mediaId?: string; projectId?: string; search?: string
   sort?: { col: string; dir: 'asc' | 'desc' }
 }
 export interface ContactQuery {

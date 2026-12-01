@@ -20,6 +20,9 @@ interface Ctx {
   openActivity: (init: ActivityInit | null) => void
   openNewContact: (v: boolean | 'caller') => void
   openOpportunity: (init: OppInit | null) => void
+  /** הפרויקט שנבחר בסרגל העליון ('' = כל הפרויקטים). לידים, הזדמנויות וסדר היום מסוננים לפיו. */
+  project: string
+  setProject: (id: string) => void
 }
 export interface OppInit { opp?: Opportunity; contactId?: string; contactName?: string }
 export interface ActivityInit { activity?: Activity; kind?: 'task' | 'meeting' | 'note'; contactId?: string | null; contactName?: string | null; start?: Date; ownerId?: string }
