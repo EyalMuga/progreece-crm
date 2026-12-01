@@ -1,4 +1,6 @@
 import { useState } from 'react'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { api } from '../lib/api'
 import { ExternalLink, Film, ImageOff, Megaphone } from 'lucide-react'
 import { useApp } from '../lib/store'
 import type { Lead } from '../lib/types'
@@ -101,5 +103,26 @@ export function LeadOriginButton({ lead, label, className = '' }: { lead: Lead; 
       </button>
       {open && <Modal title="מקור הליד" wide onClose={() => setOpen(false)} footer={<Btn onClick={() => setOpen(false)}>סגירה</Btn>}><LeadOrigin lead={lead} /></Modal>}
     </>
+  )
+}
+
+/** ✔/✖ של "טופל" או "רלוונטי" ברשימת הלידים, בלחיצה משנה את הסטטוס של הליד (כמו ב-Bmby) */
+export function LeadFlag({ lead: l, kind, withLabel = false }: { lead: Pick<Lead, 'id' | 'status'>; kind: 'handled' | 'relevant'; withLabel?: boolean }) {
+  const qc = useQueryClient()
+  const on = kind === 'handled' ? l.status !== 'new' : l.status !== 'not_relevant'
+  // טופל: לא טופל ⇄ טופל. רלוונטי: לא רלוונטי ⇄ טופל (סימון כלא רלוונטי הוא גם טיפול)
+  const next = kind === 'handled' ? (on ? 'new' : 'handled') : (on ? 'not_relevant' : 'handled')
+  const m = useMutation({
+    mutationFn: () => api.updateLead(l.id, { status: next }),
+    onSuccess: () => { for (const k of ['leads', 'summary', 'contacts']) void qc.invalidateQueries({ queryKey: [k] }) },
+  })
+  const label = kind === 'handled' ? 'טופל' : 'רלוונטי'
+  return (
+    <button type="button" disabled={m.isPending} onClick={(e) => { e.stopPropagation(); m.mutate() }}
+      aria-pressed={on} aria-label={`${label}: ${on ? 'כן' : 'לא'}. לחיצה משנה`} title={m.error ? (m.error as Error).message : `${label}: ${on ? 'כן' : 'לא'} (לחיצה משנה)`}
+      className={`inline-flex items-center gap-1 rounded-[3px] px-1.5 py-0.5 hover:bg-black/5 disabled:opacity-50 ${m.error ? 'ring-1 ring-alert' : ''}`}>
+      {withLabel && <span className="text-[12px] text-[#5b6770]">{label}</span>}
+      <span className={`text-base leading-none ${on ? 'yes' : 'no'}`}>{on ? '✔' : '✖'}</span>
+    </button>
   )
 }

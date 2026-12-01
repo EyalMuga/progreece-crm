@@ -5,6 +5,7 @@ import { useApp } from '../lib/store'
 import type { ContactQuery } from '../lib/types'
 import { addDays, downloadCsv, fmtDate, fmtDateTime, timeAgo } from '../lib/util'
 import { Badge, Btn, Empty, ErrorNote, Pager, Spinner } from '../components/ui'
+import { LeadFlag } from '../components/LeadOrigin'
 import { Avatar, hue } from '../components/charts'
 
 type View = 'all' | 'new' | 'care'
@@ -22,8 +23,7 @@ export default function Contacts() {
   const rows = list.data?.rows ?? []
   const lq = { page, pageSize: 50, from: addDays(new Date(), -30).toISOString(), projectId: project || undefined, repIds: ownerId ? [ownerId] : undefined, search: deb }
   const fresh = useQuery({ queryKey: ['leads', 'newContacts', lq], queryFn: () => api.listLeads(lq), enabled: view === 'new', placeholderData: keepPreviousData })
-  const yn = (ok: boolean) => <span className={`text-base ${ok ? 'yes' : 'no'}`} aria-label={ok ? 'כן' : 'לא'}>{ok ? '✔' : '✖'}</span>
-
+  
   return (
     <div className="space-y-4 p-4 sm:p-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -66,7 +66,7 @@ export default function Contacts() {
                         <td><span className="num">{l.contact_phone_work}</span></td>
                         <td><span className="num">{l.contact_phone}</span></td>
                         <td>{fmtDateTime(l.created_at)}</td>
-                        <td>{yn(l.status !== 'new')}</td><td>{yn(l.status !== 'not_relevant')}</td>
+                        <td><LeadFlag lead={l} kind="handled" /></td><td><LeadFlag lead={l} kind="relevant" /></td>
                       </tr>
                     )
                   })}

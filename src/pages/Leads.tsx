@@ -6,7 +6,7 @@ import { useApp } from '../lib/store'
 import type { LeadQuery, LeadRow, LeadStatus, SavedView } from '../lib/types'
 import { addDays, downloadCsv, endOfDay, fmtDateTime, fmtDuration, leadStatusLabel, startOfDay, toDateInput, waLink } from '../lib/util'
 import { Badge, Btn, Empty, ErrorNote, Modal, Pager, Spinner } from '../components/ui'
-import { LeadOriginButton, leadAnswers } from '../components/LeadOrigin'
+import { LeadFlag, LeadOriginButton, leadAnswers } from '../components/LeadOrigin'
 import { Donut, Gauge } from '../components/charts'
 
 const statusColor: Record<LeadStatus, string> = { new: '#ed1e79', handled: '#8cc63f', not_relevant: '#94a3b8' }
@@ -15,7 +15,6 @@ type Col = { key: string; label: string; sort?: string; on: boolean; render: (l:
 const media = (l: LeadRow, x: App) => x.lookups.media.find((m) => m.id === l.media_id)?.name ?? ''
 const t = (f: (l: LeadRow, x: App) => string | null | undefined) => ({ render: (l: LeadRow, x: App) => f(l, x) ?? '', text: (l: LeadRow, x: App) => f(l, x) ?? '' })
 const cstatus = (l: LeadRow, x: App) => x.lookups.statuses.find((s) => s.id === l.contact_status_id)
-const yn = (ok: boolean) => <span className={`text-base ${ok ? 'yes' : 'no'}`} aria-label={ok ? 'כן' : 'לא'}>{ok ? '✔' : '✖'}</span>
 // ברירת המחדל: העמודות והסדר של טבלת "מתעניינים חדשים" ב-Bmby. שאר העמודות ב"בחירת עמודות".
 const allCols: Col[] = [
   { key: 'owner', label: 'איש מכירות', on: true, ...t((l, x) => x.userName(l.contact_owner_id ?? l.rep_id)) },
@@ -30,8 +29,8 @@ const allCols: Col[] = [
   { key: 'phone_work', label: 'טלפון', on: true, render: (l) => <span className="num">{l.contact_phone_work}</span>, text: (l) => l.contact_phone_work ?? '' },
   { key: 'phone', label: 'סלולרי', on: true, render: (l) => <span className="num">{l.contact_phone}</span>, text: (l) => l.contact_phone ?? '' },
   { key: 'created_at', label: 'תאריך ליד', sort: 'created_at', on: true, render: (l) => <span className="num">{fmtDateTime(l.created_at)}</span>, text: (l) => fmtDateTime(l.created_at) },
-  { key: 'handled', label: 'טופל', sort: 'status', on: true, render: (l) => yn(l.status !== 'new'), text: (l) => (l.status !== 'new' ? 'כן' : 'לא') },
-  { key: 'relevant', label: 'רלוונטי', on: true, render: (l) => yn(l.status !== 'not_relevant'), text: (l) => (l.status !== 'not_relevant' ? 'כן' : 'לא') },
+  { key: 'handled', label: 'טופל', sort: 'status', on: true, render: (l) => <LeadFlag lead={l} kind="handled" />, text: (l) => (l.status !== 'new' ? 'כן' : 'לא') },
+  { key: 'relevant', label: 'רלוונטי', on: true, render: (l) => <LeadFlag lead={l} kind="relevant" />, text: (l) => (l.status !== 'not_relevant' ? 'כן' : 'לא') },
   { key: 'status', label: 'סטטוס ליד', on: false, render: (l) => <Badge color={statusColor[l.status]}>{leadStatusLabel[l.status]}</Badge>, text: (l) => leadStatusLabel[l.status] },
   { key: 'stage', label: 'תחנת פייפליין', on: false, ...t((l, x) => x.lookups.stages.find((s) => s.id === l.stage_id)?.name) },
   { key: 'email', label: 'מייל', on: false, ...t((l) => l.contact_email) },
@@ -224,11 +223,15 @@ export default function Leads() {
                   <li key={l.id} className={`flex items-start gap-3 px-3 py-3 ${fresh.has(l.id) ? 'row-new' : ''}`}>
                     <input type="checkbox" className="mt-1.5" aria-label={`בחירת ${l.contact_name}`} checked={sel.has(l.id)} onChange={() => toggle(l.id)} />
                     <button className="min-w-0 flex-1 text-right" onClick={() => openContact(l.contact_id)}>
-                      <div className="flex items-center justify-between gap-2"><span className="truncate font-semibold text-ink">{l.contact_name || 'ללא שם'}</span><Badge color={statusColor[l.status]}>{leadStatusLabel[l.status]}</Badge></div>
+                      <div className="truncate font-semibold text-ink">{l.contact_name || 'ללא שם'}</div>
                       <div className="mt-0.5 truncate text-xs text-slate-500">{[fmtDateTime(l.created_at), media(l, app), app.userName(l.rep_id)].filter(Boolean).join(' · ')}</div>
                       {l.content && <div className="mt-0.5 truncate text-xs text-slate-600">{l.content}</div>}
                       {st && <div className="mt-1.5"><Badge color={st.color}>{st.name}</Badge></div>}
                     </button>
+                    <div className="flex shrink-0 flex-col items-end gap-1">
+                      <LeadFlag lead={l} kind="handled" withLabel />
+                      <LeadFlag lead={l} kind="relevant" withLabel />
+                    </div>
                     {l.contact_phone && <a aria-label="חיוג" href={`tel:${l.contact_phone}`} className="rounded-full bg-brand-soft p-2.5 text-brand"><Phone size={16} /></a>}
                   </li>
                 )
