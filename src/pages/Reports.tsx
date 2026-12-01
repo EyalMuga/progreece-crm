@@ -12,6 +12,7 @@ import { fmtDateTime } from '../lib/util'
 import { Btn, Empty, ErrorNote, Spinner } from '../components/ui'
 import { DealsDialog, MeetingsDialog, moneyAll, sumByCur } from '../components/DealsDialog'
 import { useNavigate } from 'react-router-dom'
+import ConversionTimes from '../components/ConversionTimes'
 import { Drill, MonthlyReport, Num, ReportBuilder, type DrillMetric } from '../components/ReportBuilder'
 import type { Activity } from '../lib/types'
 import SegmentExport from '../components/SegmentExport'
@@ -257,7 +258,7 @@ export default function Reports() {
   const [range, setRange] = useState(initialRange('90'))
   const sales = id === 'sales'
   const security = id === 'security'
-  const special = id === 'monthly-summary' ? { id, name: tx('דוח חודשי'), about: tx('כמה לידים נכנסו, כמה פגישות היו וכמה עסקאות נסגרו בחודש, מול החודש הקודם.') } : id === 'export' ? { id, name: tx('ייצוא מודולרי'), about: tx('בונים רשימת מתעניינים לפי תנאים (למשל: היו בפגישה ולא התקדמו) ומורידים אותה ל-Excel עם טלפונים ומיילים.') } : id === 'builder' ? { id, name: tx('דוח מודולרי'), about: tx('בונים דוח לפי מה שצריך: בוחרים לפי מה לקבץ ואילו נתונים להציג, ושומרים לשימוש חוזר.') } : null
+  const special = id === 'times' ? { id, name: tx('זמני המרה'), about: tx('כמה זמן עובר מהרגע שמתעניין נכנס למערכת עד שהוא מגיע לפגישה ועד שהוא רוכש, כמה פגישות ופניות יש בדרך, ואיך זה מתחלק. לחיצה על כל שורה או מספר מציגה מי האנשים.') } : id === 'monthly-summary' ? { id, name: tx('דוח חודשי'), about: tx('כמה לידים נכנסו, כמה פגישות היו וכמה עסקאות נסגרו בחודש, מול החודש הקודם.') } : id === 'export' ? { id, name: tx('ייצוא מודולרי'), about: tx('בונים רשימת מתעניינים לפי תנאים (למשל: היו בפגישה ולא התקדמו) ומורידים אותה ל-Excel עם טלפונים ומיילים.') } : id === 'builder' ? { id, name: tx('דוח מודולרי'), about: tx('בונים דוח לפי מה שצריך: בוחרים לפי מה לקבץ ואילו נתונים להציג, ושומרים לשימוש חוזר.') } : null
   const ex = special ?? (sales ? { id: 'sales', name: tx('דו"ח מכירות'), about: tx('מה קרה בתקופה הנבחרת: ריכוז וניתוח של פעילות המכירות.') } : security ? { id: 'security', name: tx('אבטחה'), about: tx('כל יצירה, עדכון ומחיקה במערכת: מי ביצע ומתי.') } : extra.find((r) => r.id === id))
   const rep = reports.find((r) => r.id === id) ?? reports[0]
   const { from, to } = rangeIso(range)
@@ -288,12 +289,12 @@ export default function Reports() {
       </div>
       <div className="grid gap-4 lg:grid-cols-[220px_1fr]">
         <nav className="flex gap-1 overflow-x-auto lg:flex-col" aria-label={tx('רשימת דוחות')}>
-          {[{ id: 'sales', name: tx('דו"ח מכירות') }, { id: 'monthly-summary', name: tx('דוח חודשי') }, { id: 'builder', name: tx('דוח מודולרי') }, { id: 'export', name: tx('ייצוא מודולרי') }, ...reports, ...extra, { id: 'security', name: tx('אבטחה') }].map((r) => <button key={r.id} onClick={() => setId(r.id)} className={`whitespace-nowrap rounded-lg px-3 py-2 text-start text-sm ${id === r.id ? 'bg-white font-medium text-brand shadow-card ring-1 ring-line' : 'text-slate-600 hover:bg-white/70'}`}>{r.name}</button>)}
+          {[{ id: 'sales', name: tx('דו"ח מכירות') }, { id: 'monthly-summary', name: tx('דוח חודשי') }, { id: 'times', name: tx('זמני המרה') }, { id: 'builder', name: tx('דוח מודולרי') }, { id: 'export', name: tx('ייצוא מודולרי') }, ...reports, ...extra, { id: 'security', name: tx('אבטחה') }].map((r) => <button key={r.id} onClick={() => setId(r.id)} className={`whitespace-nowrap rounded-lg px-3 py-2 text-start text-sm ${id === r.id ? 'bg-white font-medium text-brand shadow-card ring-1 ring-line' : 'text-slate-600 hover:bg-white/70'}`}>{r.name}</button>)}
         </nav>
         <div className="min-w-0 space-y-4">
           {id !== 'monthly-summary' && id !== 'export' && <RangeBar value={range} onChange={setRange} />}
           <p className="text-sm text-slate-600">{(ex ?? rep).about}</p>
-          {id === 'export' ? <SegmentExport /> : id === 'monthly-summary' ? <MonthlyReport /> : id === 'builder' ? <ReportBuilder from={from} to={to} reps={range.reps} /> : sales ? <SalesBoard from={from} to={to} reps={range.reps} /> : security ? <SecurityReport from={from} to={to} /> : ex ? <ExtraReport id={ex.id} from={from} to={to} reps={range.reps} /> : q.error != null ? <ErrorNote error={q.error} /> : q.isLoading ? <Spinner /> : rows.length === 0 ? <div className="card"><Empty title={tx('אין נתונים בתקופה שנבחרה')} hint={tx('אפשר להרחיב את טווח התאריכים.')} /></div> : <>
+          {id === 'export' ? <SegmentExport /> : id === 'monthly-summary' ? <MonthlyReport /> : id === 'times' ? <ConversionTimes from={from} to={to} reps={range.reps} /> : id === 'builder' ? <ReportBuilder from={from} to={to} reps={range.reps} /> : sales ? <SalesBoard from={from} to={to} reps={range.reps} /> : security ? <SecurityReport from={from} to={to} /> : ex ? <ExtraReport id={ex.id} from={from} to={to} reps={range.reps} /> : q.error != null ? <ErrorNote error={q.error} /> : q.isLoading ? <Spinner /> : rows.length === 0 ? <div className="card"><Empty title={tx('אין נתונים בתקופה שנבחרה')} hint={tx('אפשר להרחיב את טווח התאריכים.')} /></div> : <>
             {id === 'journey' || id === 'conversion' ? (
               <div className="card grid gap-3 p-5 sm:grid-cols-4">
                 {funnel.map(([l, v], i) => (

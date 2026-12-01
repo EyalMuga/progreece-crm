@@ -1,4 +1,4 @@
-import { tx, LOCALE } from '../lib/i18n'
+import { tx, LOCALE, isEn } from '../lib/i18n'
 import { useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useNavigate } from 'react-router-dom'
@@ -130,11 +130,11 @@ export default function LeadsOverview() {
       </div>
 
       {/* גרף עמודות מוערמות: כל צבע הוא מקור הגעה. מעבר עם העכבר (או נגיעה) מציג את המספרים לפי מקור */}
-      <div className="relative mt-4" onPointerLeave={(e) => { if (e.pointerType === 'mouse') { setHover(null); setHoverSrc(null) } }}>
+      <div className="relative mt-4" dir="ltr" onPointerLeave={(e) => { if (e.pointerType === 'mouse') { setHover(null); setHoverSrc(null) } }}>
         <div className="relative h-40">
           {[1, 0.5].map((f) => (
             <div key={f} className="pointer-events-none absolute inset-x-0 border-t border-dashed border-[#e3e7ed]" style={{ bottom: `${f * 88}%` }}>
-              <span className="absolute -top-2 end-0 bg-white pe-1 text-[10px] text-slate-400">{Math.round(max * f)}</span>
+              <span className="absolute -top-2 left-0 bg-white pr-1 text-[10px] text-slate-400">{Math.round(max * f)}</span>
             </div>
           ))}
           <div className="absolute inset-0 flex items-end justify-around gap-[3px] border-b border-[#cfd6de]" role="img" aria-label={tx('לידים לפי תאריך ומקור הגעה, סה"כ {0}', total)}>
@@ -165,7 +165,7 @@ export default function LeadsOverview() {
           {buckets.map((b, i) => <span key={b.key} className="min-w-0 max-w-[72px] flex-1 whitespace-nowrap text-center text-[10px] text-slate-500">{i % step === 0 ? b.label : ''}</span>)}
         </div>
         {hb && (
-          <div className="pointer-events-none absolute bottom-full z-10 mb-1 w-56 rounded-lg border border-line bg-white p-2.5 text-xs shadow-pop"
+          <div className="pointer-events-none absolute bottom-full z-10 mb-1 w-56 rounded-lg border border-line bg-white p-2.5 text-xs shadow-pop" dir={isEn ? 'ltr' : 'rtl'}
             style={{ insetInlineStart: `clamp(0px, calc(${((hover! + 0.5) / buckets.length) * 100}% - 7rem), calc(100% - 14rem))` }}>
             <div className="font-semibold text-ink">{hb.title}</div>
             <div className="mb-1 text-[13px]"><b className="text-base text-ink">{hb.total.toLocaleString('en-US')}</b> {tx('לידים')}</div>

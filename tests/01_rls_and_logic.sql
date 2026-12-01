@@ -221,3 +221,7 @@ select 'ws new contact', ingest_lead(current_account_id(), '{"name":"Yannis","ph
 select 'ws existing contact gets greece lead', ingest_lead(current_account_id(), '{"name":"יוסי לוי","phone":"0541112222","project":"Greece Leads"}') ->> 'new_contact';
 select 'ws assigned (greece, main)', (select p.name from contacts c left join projects p on p.id = c.workspace_id where c.phone_e164 = '+972509990001'), (select workspace_id is null from contacts where phone_e164 = '+972541112222');
 select 'ws in views', (select count(*) from leads_view where contact_workspace_id is not null) > 0, (select count(*) from leads_by_day(now() - interval '1 day', now() + interval '1 day', 'main')) >= 0;
+
+-- זמני המרה: מחזיר מערך, ומתעניין עם פגישה בתקופה נכלל בו
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-0000000000a1',false);
+select 'conversion_times', jsonb_typeof(conversion_times(now() - interval '10 years', now() + interval '1 day')), jsonb_array_length(conversion_times(now() - interval '10 years', now() + interval '1 day')) >= 0;

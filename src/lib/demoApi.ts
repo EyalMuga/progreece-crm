@@ -1,7 +1,7 @@
 // מצב הדגמה: אותו ממשק כמו Supabase, עם נתוני דוגמה בזיכרון. שום דבר לא נשמר.
 import type {
   Api, Account, Activity, ActivityInput, AuditEntry, Contact, ContactInput, ContactPerson, Goal, Interface, Invite, Lead, LeadQuery, LeadRow, Lookups, Opportunity, ReportDim, ReportRow, Session, SettingsTable, Summary, Unit, User, Project, Message, WaChat,
-} from './types'
+  ConvRow } from './types'
 
 let seed = 42
 const rnd = () => { seed = (seed * 1664525 + 1013904223) % 4294967296; return seed / 4294967296 }
@@ -545,6 +545,22 @@ export const demoApi: Api = {
   async calendarKinds(kinds) { if (kinds) demoKinds = kinds; return demoKinds },
   async updateAccount(patch) { Object.assign(account, patch) },
 
+  async conversionTimes(from, to, repIds) {
+    const out: ConvRow[] = []
+    for (const c of contacts) {
+      if (repIds?.length && !repIds.includes(c.owner_id ?? '')) continue
+      const ls = leads.filter((l) => l.contact_id === c.id).sort((a, b) => a.created_at.localeCompare(b.created_at))
+      const ms = activities.filter((a) => a.contact_id === c.id && a.kind === 'meeting' && a.status !== 'cancelled' && a.start_at && a.start_at <= iso(new Date())).map((a) => a.start_at!).sort()
+      const ws = opportunities.filter((o) => o.contact_id === c.id && o.status === 'won').map((o) => o.closed_at ?? o.created_at).sort()
+      const fm = ms[0] ?? null, fw = ws[0] ?? null
+      if (!((fm && fm >= from && fm <= to) || (fw && fw >= from && fw <= to))) continue
+      const entered = ls[0] && ls[0].created_at < c.created_at ? ls[0].created_at : c.created_at
+      out.push({ id: c.id, name: c.full_name, phone: c.phone ?? null, owner_id: c.owner_id ?? null, media_id: ls[0]?.media_id ?? null, entered, first_meet: fm, first_won: fw,
+        deals: ws.length, won_value: null, currency: null, meets: ms.filter((x) => !fw || x <= fw).length,
+        leads_to_meet: fm ? ls.filter((l) => l.created_at <= fm).length : 0, leads_to_won: fw ? ls.filter((l) => l.created_at <= fw).length : 0 })
+    }
+    return wait(out)
+  },
   async summary(from, to, repIds) {
     const inR = (d?: string | null) => !!d && d >= from && d <= to
     const mine = (id?: string | null) => !repIds?.length || repIds.includes(id ?? '')

@@ -151,6 +151,12 @@ export interface Unit {
   sqm: number | null; balcony_sqm: number | null; rooms: number | null; list_price: number | null; currency: string
   status: 'available' | 'reserved' | 'sold'; sku: string | null; plan_url?: string | null
 }
+/** שורה בדוח זמני המרה: מתי נכנס, מתי נפגש לראשונה, מתי רכש, וכמה פגישות ופניות היו בדרך */
+export interface ConvRow {
+  id: string; name: string; phone: string | null; owner_id: string | null; media_id: string | null
+  entered: string; first_meet: string | null; first_won: string | null; deals: number; won_value: number | null; currency: string | null
+  meets: number; leads_to_meet: number; leads_to_won: number
+}
 export interface Opportunity {
   id: string; contact_id: string; project_id: string | null; unit_id: string | null; stage_id: string | null; owner_id: string | null
   price: number | null; discount: number | null; currency: string; status: 'open' | 'won' | 'lost' | 'cancelled'
@@ -263,6 +269,8 @@ export interface Api {
   deleteInvite(id: string): Promise<void>
 
   summary(from: string, to: string, repIds?: string[]): Promise<Summary>
+  /** מתעניינים שנפגשו לראשונה או רכשו בתקופה, עם מועדי הכניסה, הפגישה והרכישה שלהם */
+  conversionTimes(from: string, to: string, repIds?: string[]): Promise<ConvRow[]>
   segment(f: SegmentFilter): Promise<SegmentRow[]>
   report(dim: ReportDim, from: string, to: string, repIds?: string[]): Promise<ReportRow[]>
   listRows<T>(table: 'units' | 'interfaces' | 'goals' | 'saved_views' | 'lead_routing_rules', eq?: Record<string, string>): Promise<T[]>

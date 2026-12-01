@@ -1,6 +1,6 @@
 import { tx, isEn } from './i18n'
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
-import type { Api, ContactDoc, ContactScore, SegmentRow, LatestLead, Account, Activity, AuditEntry, Contact, ContactPerson, Invite, Lead, LeadQuery, LeadRow, Lookups, Opportunity, ReportRow, Session, Summary, User, Message, WaChat, WaStatus } from './types'
+import type { Api, ConvRow, ContactDoc, ContactScore, SegmentRow, LatestLead, Account, Activity, AuditEntry, Contact, ContactPerson, Invite, Lead, LeadQuery, LeadRow, Lookups, Opportunity, ReportRow, Session, Summary, User, Message, WaChat, WaStatus } from './types'
 
 function check<T>(res: { data: T | null; error: { message: string } | null }): T {
   if (res.error) throw new Error(res.error.message)
@@ -236,6 +236,9 @@ export function createSupabaseApi(url: string, anonKey: string): Api {
     async createInvite(i) { check(await sb.from('invites').insert({ ...i, email: i.email.trim().toLowerCase() }).select('id')) },
     async deleteInvite(id) { check(await sb.from('invites').update({ deleted_at: new Date().toISOString() }).eq('id', id).select('id')) },
 
+    async conversionTimes(from, to, repIds) {
+      return (check(await sb.rpc('conversion_times', { p_from: from, p_to: to, p_workspace: ws || null, p_reps: repIds?.length ? repIds : null })) ?? []) as ConvRow[]
+    },
     async summary(from, to, repIds) {
       return check(await sb.rpc('dashboard_summary', { p_from: from, p_to: to, p_reps: repIds?.length ? repIds : null })) as Summary
     },

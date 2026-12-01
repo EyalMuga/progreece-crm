@@ -11,6 +11,7 @@ const presets: [string, string, () => [Date, Date]][] = [
   ['quarter', tx('רבעון נוכחי'), () => { const n = new Date(); return [new Date(n.getFullYear(), Math.floor(n.getMonth() / 3) * 3, 1), n] }],
   ['pquarter', tx('רבעון קודם'), () => { const n = new Date(); const q = Math.floor(n.getMonth() / 3) * 3; return [new Date(n.getFullYear(), q - 3, 1), new Date(n.getFullYear(), q, 0)] }],
   ['year', tx('השנה'), () => [new Date(new Date().getFullYear(), 0, 1), new Date()]],
+  ['all', tx('כל הזמן'), () => [new Date(2015, 0, 1), new Date()]],
   ['pyear', tx('שנה קודמת'), () => { const y = new Date().getFullYear() - 1; return [new Date(y, 0, 1), new Date(y, 11, 31)] }],
 ]
 export const initialRange = (preset = 'month'): Range => {

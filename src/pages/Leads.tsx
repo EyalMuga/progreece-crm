@@ -6,11 +6,12 @@ import { ArrowDown, ArrowUp, Columns3, Download, FileSpreadsheet, MessageCircle,
 import { api } from '../lib/api'
 import { useApp } from '../lib/store'
 import type { LeadQuery, LeadRow, LeadStatus, SavedView } from '../lib/types'
-import { addDays, downloadCsv, endOfDay, fmtDateTime, fmtDuration, leadStatusLabel, startOfDay, toDateInput, waLink } from '../lib/util'
+import { addDays, downloadCsv, endOfDay, fmtDate, fmtDateTime, fmtDuration, leadStatusLabel, startOfDay, toDateInput, waLink } from '../lib/util'
 import { Badge, Btn, ContactLink, DeleteBtn, Empty, ErrorNote, Modal, Pager, Spinner } from '../components/ui'
 import { LeadTypeIcon } from '../components/icons'
 import { LeadFlag, LeadOriginButton, leadAnswers } from '../components/LeadOrigin'
 import { Donut, Gauge } from '../components/charts'
+import { DealsDialog, LeadsDialog, MeetingsDialog } from '../components/DealsDialog'
 
 const statusColor: Record<LeadStatus, string> = { new: '#ed1e79', handled: '#8cc63f', not_relevant: '#94a3b8' }
 type App = ReturnType<typeof useApp>
@@ -53,6 +54,23 @@ const allCols: Col[] = [
     .map((k): Col => ({ key: k, label: ({ campaign_id: 'campaignID', adgroup_id: 'adgroupId', ad_id: 'adId' } as Record<string, string>)[k] ?? k, on: false, ...t((l) => l[k]) })),
 ]
 const presets: [string, number][] = [[tx('היום'), 0], [tx('7 ימים'), 6], [tx('30 יום'), 29], [tx('90 יום'), 89]]
+
+type StatKind = 'total' | LeadStatus | 'meetings' | 'opps' | 'won'
+/** מי מאחורי מספר בסיכום שבראש המסך: לידים, פגישות, הזדמנויות או עסקאות, עם קישור לתיק המתעניין */
+function StatDrill({ kind, query, rep, onClose }: { kind: StatKind; query: LeadQuery; rep: string; onClose: () => void }) {
+  const isLeads = kind === 'total' || kind === 'new' || kind === 'handled' || kind === 'not_relevant'
+  const from = query.from!, to = query.to!
+  const leads = useQuery({ queryKey: ['leads', 'stat-drill', kind, { ...query, page: 0, sort: undefined, status: '' }], enabled: isLeads, queryFn: () => api.listLeads({ ...query, page: 0, pageSize: 1000, sort: undefined, status: kind === 'total' ? '' : kind as LeadStatus }) })
+  const meets = useQuery({ queryKey: ['activities', 'stat-drill', from, to, rep], enabled: kind === 'meetings', queryFn: () => api.listActivities({ from, to, kinds: ['meeting'], status: 'all', ownerIds: rep ? [rep] : undefined }) })
+  const opps = useQuery({ queryKey: ['opportunities', 'stat-drill', rep], enabled: kind === 'opps' || kind === 'won', queryFn: () => api.listOpportunities({ ownerIds: rep ? [rep] : undefined }) })
+  if (leads.isLoading || meets.isLoading || opps.isLoading) return <div className="fixed inset-0 z-40 flex items-center justify-center bg-ink/30"><Spinner /></div>
+  const period = `${fmtDate(from)} – ${fmtDate(to)}`
+  if (kind === 'meetings') return <MeetingsDialog title={tx('פגישות בתקופה')} sub={period} meetings={meets.data ?? []} onClose={onClose} />
+  if (kind === 'opps') return <DealsDialog title={tx('הזדמנויות מכירה שנפתחו בתקופה')} sub={period} opps={(opps.data ?? []).filter((o) => o.created_at >= from && o.created_at <= to)} onClose={onClose} />
+  if (kind === 'won') return <DealsDialog title={tx('עסקאות שנסגרו בתקופה')} sub={period} opps={(opps.data ?? []).filter((o) => o.status === 'won' && !!o.closed_at && o.closed_at >= from && o.closed_at <= to)} onClose={onClose} />
+  const title = kind === 'total' ? tx('כל הלידים בתקופה') : kind === 'new' ? tx('לידים שלא טופלו') : kind === 'handled' ? tx('לידים שטופלו') : tx('לידים לא רלוונטיים')
+  return <LeadsDialog title={title} leads={leads.data?.rows ?? []} onClose={onClose} />
+}
 
 export default function Leads() {
   const app = useApp()
@@ -110,6 +128,7 @@ export default function Leads() {
     if (v.columns?.length) setOn(new Set(v.columns))
   }
   const cols = allCols.filter((c) => on.has(c.key))
+  const [drill, setDrill] = useState<StatKind | null>(null)   // מספר בסיכום שנפתח לרשימה
   const s = stats.data
   const notRel = nr.data?.total ?? 0
   const handledOnly = s ? Math.max(0, s.handled - notRel) : 0
@@ -139,17 +158,19 @@ export default function Leads() {
           <Donut label={`${pct}%`} sub={tx('ציון טיפול')} parts={[{ name: tx('טופל'), value: handledOnly, color: statusColor.handled }, { name: tx('לא רלוונטי'), value: notRel, color: statusColor.not_relevant }, { name: tx('לא טופל'), value: s?.unhandled ?? 0, color: statusColor.new }]} />
           <ul className="space-y-1.5 text-sm">
             {([['handled', handledOnly], ['new', s?.unhandled ?? 0], ['not_relevant', notRel]] as [LeadStatus, number][]).map(([k, v]) => (
-              <li key={k}><button onClick={() => setStatus(status === k ? '' : k)} className={`flex w-36 items-center gap-2 rounded-lg px-2 py-1 text-start hover:bg-slate-50 ${status === k ? 'bg-slate-100' : ''}`}>
+              <li key={k}><button onClick={() => setDrill(k)} title={tx('מי אלה? לחיצה מציגה את הרשימה')} className="flex w-36 items-center gap-2 rounded-lg px-2 py-1 text-start hover:bg-slate-50">
                 <span className="h-2.5 w-2.5 rounded-full" style={{ background: statusColor[k] }} /><span className="flex-1 text-slate-600">{leadStatusLabel[k]}</span><b className="text-ink">{v}</b></button></li>
             ))}
           </ul>
         </section>
-        <section className="card flex flex-col items-center justify-center px-6 py-3">
-          <div className="mb-1 text-xs font-medium text-slate-500">{tx('לידומטר')}</div>
+        <button type="button" onClick={() => setDrill('new')} title={tx('מי אלה? לחיצה מציגה את הרשימה')} className="card flex flex-col items-center justify-center px-6 py-3 hover:ring-1 hover:ring-brand">
+          <span className="mb-1 block text-xs font-medium text-slate-500">{tx('לידומטר')}</span>
           <Gauge value={s?.unhandled ?? 0} max={s?.total ?? 0} />
-        </section>
+        </button>
         <section className="grid grid-cols-2 gap-3 sm:grid-cols-5 lg:grid-cols-3 2xl:grid-cols-5">
-          {([[tx('סך הכול לידים'), s?.total.toLocaleString()], [tx('פגישות'), s?.meetings], [tx('הזדמנויות מכירה'), sm.data?.opps_created], [tx('עסקאות'), sm.data?.won], [tx('זמן תגובה ממוצע'), resp]] as [string, string | number | undefined][]).map(([l, v]) => (
+          {([[tx('סך הכול לידים'), s?.total.toLocaleString(), 'total'], [tx('פגישות'), s?.meetings, 'meetings'], [tx('הזדמנויות מכירה'), sm.data?.opps_created, 'opps'], [tx('עסקאות'), sm.data?.won, 'won'], [tx('זמן תגובה ממוצע'), resp, null]] as [string, string | number | undefined, StatKind | null][]).map(([l, v, k]) => k ? (
+            <button key={l} type="button" onClick={() => setDrill(k)} title={tx('מי אלה? לחיצה מציגה את הרשימה')} className="card flex flex-col justify-center p-4 text-start hover:ring-1 hover:ring-brand"><span className="block text-xs text-slate-500">{l}</span><span className="mt-1.5 block text-2xl font-bold leading-none text-ink">{v ?? '…'}</span></button>
+          ) : (
             <div key={l} className="card flex flex-col justify-center p-4"><div className="text-xs text-slate-500">{l}</div><div className="mt-1.5 text-2xl font-bold leading-none text-ink">{v ?? '…'}</div></div>
           ))}
         </section>
@@ -314,6 +335,7 @@ export default function Leads() {
       {one.error != null && <ErrorNote error={one.error} />}
       {sms && <BulkSms rows={(list.data?.rows ?? []).filter((r) => sel.size === 0 || sel.has(r.id))} onClose={() => setSms(false)} />}
       <p className="text-xs text-slate-500">{tx('מחובר כ-')}{user.full_name}. {isManager ? tx('מוצגים כל הלידים בחשבון.') : tx('מוצגים הלידים שלך ולידים לא משויכים.')}</p>
+      {drill && <StatDrill kind={drill} query={query} rep={rep} onClose={() => setDrill(null)} />}
     </div>
   )
 }

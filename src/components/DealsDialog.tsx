@@ -22,7 +22,7 @@ export function sumByCur(list: Opportunity[]) {
 }
 export const moneyAll = (m: Record<string, number>, empty = '€0') => Object.entries(m).filter(([, n]) => n).sort((a, b) => b[1] - a[1]).map(([c, n]) => money(n, c)).join(' + ') || empty
 
-function Shell({ title, sub, onClose, children, tools }: { title: string; sub?: string; onClose: () => void; children: React.ReactNode; tools?: React.ReactNode }) {
+export function Shell({ title, sub, onClose, children, tools }: { title: string; sub?: string; onClose: () => void; children: React.ReactNode; tools?: React.ReactNode }) {
   useEffect(() => {
     const h = (e: KeyboardEvent) => e.key === 'Escape' && document.querySelectorAll('[role=dialog][aria-modal=true]:not([data-list])').length === 0 && onClose()
     window.addEventListener('keydown', h); return () => window.removeEventListener('keydown', h)
