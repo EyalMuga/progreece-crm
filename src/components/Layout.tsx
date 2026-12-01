@@ -247,13 +247,14 @@ function ProjectSwitch() {
   // פרויקט נפרד מוצג רק לצוות שלו ולמנהלים
   const list = lookups.projects.filter((p) => p.is_workspace && (p.status !== 'archived' || p.id === project) && (isManager || !p.separate_leads || (p.team_ids ?? []).includes(user.id)))
   if (list.length === 0) return null
-  const cur = list.find((p) => p.id === project)
+  const cur = project === 'main' ? { name: 'ראשי' } : list.find((p) => p.id === project)
   return (
     <label className={`flex items-center gap-1 rounded-[3px] border px-2 py-1 text-sm ${cur ? 'border-brand bg-brand-soft text-[#1787b8]' : 'border-[#c9d1da] text-[#5b6770]'}`}>
       <span className="sr-only">פרויקט</span>
       <Building2 size={15} className="shrink-0" />
       <select aria-label="פרויקט" value={project} onChange={(e) => setProject(e.target.value)} className="max-w-40 cursor-pointer bg-transparent font-semibold outline-none">
         <option value="">כל הפרויקטים</option>
+        <option value="main">ראשי</option>
         {list.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
       </select>
     </label>

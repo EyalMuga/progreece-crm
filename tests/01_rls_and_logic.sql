@@ -214,3 +214,10 @@ select 'deleted contact is gone from lists (0,0)', (select count(*) from contact
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-0000000000a1',false);
 select 'scores', count(*), min(score) >= 0, max(score) <= 100, count(*) filter (where action_code is null) from contact_scores(array(select id from contacts where deleted_at is null));
 select 'score sample', score, tier, action_code, reasons from contact_scores(array(select id from contacts where deleted_at is null order by created_at limit 2));
+
+-- סביבת עבודה של מתעניין: ליד ראשון בסביבה משייך אותו אליה; מתעניין קיים נשאר בראשית
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-0000000000a1',false);
+select 'ws new contact', ingest_lead(current_account_id(), '{"name":"Yannis","phone":"0509990001","project":"Greece Leads"}') ->> 'new_contact';
+select 'ws existing contact gets greece lead', ingest_lead(current_account_id(), '{"name":"יוסי לוי","phone":"0541112222","project":"Greece Leads"}') ->> 'new_contact';
+select 'ws assigned (greece, main)', (select p.name from contacts c left join projects p on p.id = c.workspace_id where c.phone_e164 = '+972509990001'), (select workspace_id is null from contacts where phone_e164 = '+972541112222');
+select 'ws in views', (select count(*) from leads_view where contact_workspace_id is not null) > 0, (select count(*) from leads_by_day(now() - interval '1 day', now() + interval '1 day', 'main')) >= 0;

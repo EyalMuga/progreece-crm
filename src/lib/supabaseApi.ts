@@ -9,6 +9,10 @@ const esc = (s: string) => s.replace(/[%,()]/g, ' ').trim()
 
 export function createSupabaseApi(url: string, anonKey: string): Api {
   const sb: SupabaseClient = createClient(url, anonKey)
+  // סביבת העבודה שנבחרה: מתעניינים, לידים, פעולות והזדמנויות מוצגים רק ממנה
+  let ws = ''
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const inWs = (qb: any, col: string) => (ws === 'main' ? qb.is(col, null) : ws ? qb.eq(col, ws) : qb)
 
   // מסנני טבלת הלידים — משותפים לרשימה ולסטטיסטיקה
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -19,6 +23,7 @@ export function createSupabaseApi(url: string, anonKey: string): Api {
     if (withStatus && q.status) qb = qb.eq('status', q.status)
     if (q.mediaId) qb = qb.eq('media_id', q.mediaId)
     if (q.projectId) qb = qb.eq('project_id', q.projectId)
+    qb = inWs(qb, 'contact_workspace_id')
     if (q.search?.trim()) {
       const s = esc(q.search)
       const digits = s.replace(/\D/g, '').replace(/^0+/, '')
@@ -31,6 +36,7 @@ export function createSupabaseApi(url: string, anonKey: string): Api {
 
   const api: Api = {
     mode: 'supabase',
+    setWorkspace(id) { ws = id },
 
     async getSession(): Promise<Session> {
       const { data } = await sb.auth.getSession()
@@ -123,7 +129,7 @@ export function createSupabaseApi(url: string, anonKey: string): Api {
 
     async listContacts(q) {
       const from = q.page * q.pageSize
-      let qb = sb.from('contacts').select('*', { count: 'exact' }).is('deleted_at', null)
+      let qb = inWs(sb.from('contacts').select('*', { count: 'exact' }).is('deleted_at', null), 'workspace_id')
       if (q.statusId) qb = qb.eq('status_id', q.statusId)
       if (q.ownerId) qb = qb.eq('owner_id', q.ownerId)
       if (q.activeOnly) qb = qb.eq('not_relevant', false)
@@ -178,7 +184,10 @@ export function createSupabaseApi(url: string, anonKey: string): Api {
     },
 
     async listActivities(q) {
-      let qb = sb.from('activities').select('*, contacts(full_name, phone, status_id)').is('deleted_at', null)
+      // בסביבת עבודה מסוימת: רק פעולות של מתעניינים שלה. בראשית: מתעניינים בלי סביבה ופעולות כלליות (מסונן למטה)
+      const scoped = !q.contactId && ws && ws !== 'main'
+      let qb = sb.from('activities').select(scoped ? '*, contacts!inner(full_name, phone, status_id, workspace_id)' : '*, contacts(full_name, phone, status_id, workspace_id)').is('deleted_at', null)
+      if (scoped) qb = qb.eq('contacts.workspace_id', ws)
       if (q.contactId) qb = qb.eq('contact_id', q.contactId)
       // משימה או פגישה מופיעה גם אצל המשתתפים הנוספים שלה
       if (q.ownerIds?.length) qb = qb.or(`owner_id.in.(${q.ownerIds.join(',')}),participants.ov.{${q.ownerIds.join(',')}}`)
@@ -190,7 +199,8 @@ export function createSupabaseApi(url: string, anonKey: string): Api {
         if (q.to) qb = qb.lte('start_at', q.to)
       }
       const order = q.contactId ? 'created_at' : 'start_at'
-      const rows = check(await qb.order(order, { ascending: !q.contactId }).limit(500)) as (Activity & { contacts?: { full_name: string; phone: string | null; status_id: string | null } | null })[]
+      let rows = check(await qb.order(order, { ascending: !q.contactId }).limit(500)) as unknown as (Activity & { contacts?: { full_name: string; phone: string | null; status_id: string | null; workspace_id?: string | null } | null })[]
+      if (!q.contactId && ws === 'main') rows = rows.filter((r) => !r.contacts?.workspace_id)
       return rows.map(({ contacts, ...a }) => ({ ...a, contact_name: contacts?.full_name ?? null, contact_phone: contacts?.phone ?? null, contact_status_id: contacts?.status_id ?? null }))
     },
     async createActivity(input) { return check(await sb.from('activities').insert(input).select().single()) as Activity },
@@ -235,7 +245,7 @@ export function createSupabaseApi(url: string, anonKey: string): Api {
       return check(await qb.order('created_at').limit(2000)) as T[]
     },
     async leadsByDay(from, to, projectId) {
-      return check(await sb.rpc('leads_by_day', { p_from: from, p_to: to, p_project: projectId ?? null }).limit(20000)) as { day: string; media_id: string | null; leads: number }[]
+      return check(await sb.rpc('leads_by_day', { p_from: from, p_to: to, p_workspace: ws || null }).limit(20000)) as { day: string; media_id: string | null; leads: number }[]
     },
     async contactScores(ids) { return ids.length ? check(await sb.rpc('contact_scores', { p_ids: ids })) as ContactScore[] : [] },
     async deleteContact(id) { check(await sb.rpc('delete_contact', { p_contact: id })) },
@@ -315,6 +325,7 @@ export function createSupabaseApi(url: string, anonKey: string): Api {
     },
     async listOpportunities(q) {
       let qb = sb.from('opportunities_view').select('*')
+      if (!q.contactId) qb = inWs(qb, 'contact_workspace_id')
       if (q.status) qb = qb.eq('status', q.status)
       if (q.ownerIds?.length) qb = qb.in('owner_id', q.ownerIds)
       if (q.contactId) qb = qb.eq('contact_id', q.contactId)

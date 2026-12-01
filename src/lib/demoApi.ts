@@ -295,6 +295,7 @@ const demoDocs: DemoDoc[] = []
 let demoKinds: ('meeting' | 'task')[] = ['meeting', 'task']
 export const demoApi: Api = {
   mode: 'demo',
+  setWorkspace() { /* בהדגמה אין סביבות עבודה */ },
   async getSession(): Promise<Session> { return signedIn ? { state: 'ready', user: me(), account } : { state: 'signed_out' } },
   onAuthChange(cb) { authCbs.add(cb); return () => authCbs.delete(cb) },
   async signIn() { signedIn = true; authCbs.forEach((c) => c()) },

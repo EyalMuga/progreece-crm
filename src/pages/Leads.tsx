@@ -55,7 +55,9 @@ const presets: [string, number][] = [['היום', 0], ['7 ימים', 6], ['30 י
 
 export default function Leads() {
   const app = useApp()
-  const { lookups, isManager, openContact, openActivity, openOpportunity, user, project, setProject } = app
+  const { lookups, isManager, openContact, openActivity, openOpportunity, user } = app
+  // סינון לפי מוצר / בניין של הליד (לא סביבת העבודה שבסרגל העליון)
+  const [project, setProject] = useState('')
   const qc = useQueryClient()
   const [days, setDays] = useState(29)
   const [from, setFrom] = useState(toDateInput(addDays(new Date(), -29))); const [to, setTo] = useState(toDateInput(new Date()))

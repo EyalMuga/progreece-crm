@@ -12,7 +12,7 @@ type View = 'all' | 'new' | 'care'
 const views: [View, string][] = [['all', 'כל המתעניינים'], ['new', 'מתעניינים חדשים'], ['care', 'דורשים טיפול']]
 
 export default function Contacts() {
-  const { lookups, userName, openContact, openNewContact, project } = useApp()
+  const { lookups, userName, openContact, openNewContact } = useApp()
   const [view, setView] = useState<View>('all')
   const [statusId, setStatusId] = useState(''); const [ownerId, setOwnerId] = useState('')
   const [search, setSearch] = useState(''); const [deb, setDeb] = useState(''); const [page, setPage] = useState(0)
@@ -24,7 +24,7 @@ export default function Contacts() {
   const ids = rows.map((c) => c.id)
   const lastLead = (id: string) => last.data?.[id]
   const last = useQuery({ queryKey: ['leads', 'latest', ids], queryFn: () => api.latestLeads(ids), enabled: view !== 'new' && ids.length > 0, placeholderData: keepPreviousData })
-  const lq = { page, pageSize: 50, from: addDays(new Date(), -30).toISOString(), projectId: project || undefined, repIds: ownerId ? [ownerId] : undefined, search: deb }
+  const lq = { page, pageSize: 50, from: addDays(new Date(), -30).toISOString(), repIds: ownerId ? [ownerId] : undefined, search: deb }
   const fresh = useQuery({ queryKey: ['leads', 'newContacts', lq], queryFn: () => api.listLeads(lq), enabled: view === 'new', placeholderData: keepPreviousData })
   
   return (

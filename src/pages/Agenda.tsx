@@ -44,7 +44,7 @@ export default function Agenda() {
   const nextTo = endOfDay(addDays(now, 7)).toISOString()
   const upcoming = useQuery({ queryKey: ['activities', 'upcoming', repsBy.meetings.join(','), to], queryFn: () => api.listActivities({ ownerIds: repsBy.meetings.length ? repsBy.meetings : undefined, kinds: ['meeting'], from: to, to: nextTo, status: 'all' }) })
   const week = addDays(startOfDay(now), -6).toISOString()
-  const incoming = useQuery({ queryKey: ['leads', 'incoming', scope, user.id, week, project], queryFn: () => api.listLeads({ page: 0, pageSize: 12, from: week, projectId: project || undefined, repIds: scope === 'mine' ? [user.id] : undefined }) })
+  const incoming = useQuery({ queryKey: ['leads', 'incoming', scope, user.id, week, project], queryFn: () => api.listLeads({ page: 0, pageSize: 12, from: week, repIds: scope === 'mine' ? [user.id] : undefined }) })
   const calls = useQuery({ queryKey: ['activities', 'calls', user.id, week], queryFn: () => api.listActivities({ ownerIds: isManager ? undefined : [user.id], kinds: ['call'], from: week, to, status: 'all' }) })
   const sf = new Date(sFrom + 'T00:00:00').toISOString(), st = new Date(sTo + 'T23:59:59').toISOString()
   const sum = useQuery({ queryKey: ['summary', sf, st, 'agenda'], queryFn: () => api.summary(sf, st) })
@@ -106,7 +106,7 @@ export default function Agenda() {
     <span role="radiogroup" aria-label={name} className="flex items-center gap-3 text-[0.9rem]">{opts.map(([k, l]) => <label key={k} className="flex cursor-pointer items-center gap-1"><input type="radio" name={name} checked={value === k} onChange={() => set(k)} />{l}</label>)}</span>
   )
   const stages = lookups.stages.filter((s) => s.is_active)
-  const projRows = lookups.projects.filter((p) => !project || p.id === project).map((p) => ({ p, list: (opps.data ?? []).filter((o) => o.project_id === p.id) })).filter((r) => r.list.length)
+  const projRows = lookups.projects.map((p) => ({ p, list: (opps.data ?? []).filter((o) => o.project_id === p.id) })).filter((r) => r.list.length)
   const callRows = (calls.data ?? []).filter((a) => callTab === 'none' ? a.subject === 'אין מענה' : callTab === 'in' ? a.subject === 'שיחה נכנסת' : callTab === 'callme' ? a.subject === 'Call Me' : a.subject !== 'שיחה נכנסת' && a.subject !== 'אין מענה' && a.subject !== 'Call Me').slice(0, 8)
   const s = sum.data
   const dayLabels: string[] = []; const dayTotal: number[] = []; const dayUnique: number[] = []

@@ -190,6 +190,8 @@ export interface NewLeadInput {
 
 export interface Api {
   mode: 'demo' | 'supabase'
+  /** סביבת העבודה שנבחרה בסרגל העליון: '' = הכול, 'main' = הראשית, אחרת מזהה. כל הרשימות מסוננות לפיה */
+  setWorkspace(id: string): void
   getSession(): Promise<Session>
   onAuthChange(cb: () => void): () => void
   signIn(email: string, password: string): Promise<void>
