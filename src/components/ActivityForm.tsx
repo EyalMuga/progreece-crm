@@ -146,7 +146,7 @@ export default function ActivityForm({ init, onClose }: { init: ActivityInit; on
             {lookups.users.filter((u) => u.is_active).map((u) => <option key={u.id} value={u.id}>{u.full_name}</option>)}
           </select>
         </Row>
-        {kind === 'meeting' && <Row label="משתתפים נוספים" top>
+        {kind !== 'note' && <Row label="משתתפים נוספים" top>
           <div className="flex flex-wrap gap-x-4 gap-y-1.5 pt-1.5">
             {lookups.users.filter((u) => u.is_active && u.id !== ownerId).map((u) => (
               <label key={u.id} className="flex items-center gap-1.5 text-sm"><input type="checkbox" checked={participants.includes(u.id)} onChange={(e) => setParticipants(e.target.checked ? [...participants, u.id] : participants.filter((x) => x !== u.id))} />{u.full_name}</label>

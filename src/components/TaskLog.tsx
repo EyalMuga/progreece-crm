@@ -105,7 +105,7 @@ export default function TaskLog({ events, days, loading, cursor, onWeek }: { eve
                         <td className="text-center"><input type="checkbox" aria-label="בוצע" title={a.status === 'done' ? 'בוצע (לחיצה מחזירה לפתוח)' : 'סימון כבוצע'} checked={a.status === 'done'} disabled={done.isPending} onChange={() => done.mutate(a)} /></td>
                         <td className={`num whitespace-nowrap ${tone}`}>{fmtTime(a.start_at)} - {fmtTime(a.end_at)}</td>
                         <td className="text-center"><KindIcon kind={a.kind} size={14} title={kindLabel[a.kind]} /></td>
-                        <td className={`truncate ${tone}`} title={userName(a.owner_id)}>{userName(a.owner_id)}</td>
+                        <td className={`truncate ${tone}`} title={[a.owner_id, ...a.participants].map((u) => userName(u)).filter(Boolean).join(', ')}>{userName(a.owner_id)}{a.participants.length > 0 && <span className="text-slate-500"> +{a.participants.length}</span>}</td>
                         <td className="truncate">{a.contact_id ? <ContactLink id={a.contact_id} onOpen={openContact} className={`font-semibold ${tone || 'text-ink'}`}>{a.contact_name || 'ללא שם'}</ContactLink> : <span className="text-slate-400">ללא מתעניין</span>}</td>
                         <td className={`truncate ${tone || 'text-slate-600'}`} title={st?.name}>{st?.name}</td>
                         <td className={tone}><button title={[a.subject, a.body].filter(Boolean).join(' · ')} className={`line-clamp-2 text-right hover:underline ${a.status === 'done' ? 'line-through' : ''}`} onClick={() => openActivity({ activity: a })}>

@@ -180,7 +180,8 @@ export function createSupabaseApi(url: string, anonKey: string): Api {
     async listActivities(q) {
       let qb = sb.from('activities').select('*, contacts(full_name, phone, status_id)').is('deleted_at', null)
       if (q.contactId) qb = qb.eq('contact_id', q.contactId)
-      if (q.ownerIds?.length) qb = qb.in('owner_id', q.ownerIds)
+      // משימה או פגישה מופיעה גם אצל המשתתפים הנוספים שלה
+      if (q.ownerIds?.length) qb = qb.or(`owner_id.in.(${q.ownerIds.join(',')}),participants.ov.{${q.ownerIds.join(',')}}`)
       if (q.kinds?.length) qb = qb.in('kind', q.kinds)
       if (q.status && q.status !== 'all') qb = qb.eq('status', q.status)
       if (q.overdueBefore) qb = qb.lt('start_at', q.overdueBefore)

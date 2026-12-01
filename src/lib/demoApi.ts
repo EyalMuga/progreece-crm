@@ -403,6 +403,7 @@ export const demoApi: Api = {
     return wait(c)
   },
   async updateContact(id, patch) {
+    { const cur = contacts.find((x) => x.id === id); if (cur && patch.owner_id && patch.owner_id !== cur.owner_id) for (const a of activities) if (a.contact_id === id && a.status === 'open' && (a.kind === 'task' || a.kind === 'meeting') && a.owner_id === cur.owner_id) a.owner_id = patch.owner_id }
     const c = findC(id)
     const before: Record<string, unknown> = {}, after: Record<string, unknown> = {}
     for (const [k, v] of Object.entries(patch)) {
@@ -440,7 +441,7 @@ export const demoApi: Api = {
   async listActivities(q) {
     const rows = activities.filter((a) => {
       if (q.contactId) return a.contact_id === q.contactId
-      if (q.ownerIds?.length && !q.ownerIds.includes(a.owner_id ?? '')) return false
+      if (q.ownerIds?.length && !q.ownerIds.includes(a.owner_id ?? '') && !a.participants.some((x) => q.ownerIds!.includes(x))) return false
       if (q.kinds?.length && !q.kinds.includes(a.kind)) return false
       if (q.status && q.status !== 'all' && a.status !== q.status) return false
       if (q.overdueBefore) return !!a.start_at && a.start_at < q.overdueBefore

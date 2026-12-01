@@ -73,7 +73,7 @@ export default function Agenda() {
         <div className="flex flex-wrap items-baseline gap-x-3">
           <button className={`text-right text-sm font-semibold text-ink hover:text-brand ${a.status === 'done' ? 'line-through' : ''}`} onClick={() => openActivity({ activity: a })}>{a.subject || kindLabel[a.kind]}</button>
           {a.contact_id && <ContactLink id={a.contact_id} onOpen={openContact} className="text-sm text-slate-500">{a.contact_name}</ContactLink>}
-          {multi && <span className="rounded bg-[#eef1f7] px-1.5 text-[11px] text-slate-600">{userName(a.owner_id)}</span>}
+          {(multi || a.participants.length > 0) && <span className="rounded bg-[#eef1f7] px-1.5 text-[11px] text-slate-600" title="נציג ומשתתפים">{[a.owner_id, ...a.participants].map((u) => userName(u)).filter(Boolean).join(', ')}</span>}
         </div>
         {(a.body || a.location) && <p className="mt-0.5 truncate text-sm text-slate-600">{[a.body, a.location].filter(Boolean).join(' · ')}</p>}
         {a.contact_phone && <a href={`tel:${a.contact_phone}`} className="num mt-1 inline-flex items-center gap-1.5 text-[0.9rem] text-[#5b6770] hover:text-brand"><Phone size={12} />{a.contact_phone}</a>}
