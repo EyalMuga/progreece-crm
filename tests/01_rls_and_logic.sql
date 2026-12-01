@@ -179,3 +179,23 @@ update opportunities set deleted_at = now(), status = 'cancelled' where price = 
 select 'delete offer keeps sold unit', status from units where unit_number = 'A-21';
 update opportunities set deleted_at = now(), status = 'cancelled' where price = 100;
 select 'older won deal still holds unit', status from units where unit_number = 'A-21';
+
+-- סביבת עבודה + משתמש מוגבל לפרויקט: רואה רק את הלידים של הפרויקט שלו
+reset role;
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-0000000000a1',false);
+set role authenticated;
+insert into projects(name, is_workspace, separate_leads, lead_mode) values ('Greece Leads', true, true, 'pool');
+select 'greece lead in', ingest_lead(current_account_id(), '{"name":"Nikos","phone":"0508880001","project":"Greece Leads"}') ->> 'new_contact';
+select 'general pool lead in', ingest_lead(current_account_id(), jsonb_build_object('name','כללי','phone','0508880002','rep_id',null)) ->> 'new_contact';
+update leads set rep_id = null where contact_id in (select id from contacts where phone_e164 in ('+972508880001','+972508880002'));
+update contacts set owner_id = null where phone_e164 in ('+972508880001','+972508880002');
+update projects set team_ids = array['00000000-0000-0000-0000-0000000000a2'::uuid] where name = 'Greece Leads';
+update users set project_scope = array[(select id from projects where name = 'Greece Leads')] where id = '00000000-0000-0000-0000-0000000000a2';
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-0000000000a2',false);
+select 'scoped rep: greece lead visible, general hidden', (select count(*) from leads l join contacts c on c.id = l.contact_id where c.phone_e164 = '+972508880001'), (select count(*) from contacts where phone_e164 = '+972508880002'), (select count(*) from leads where project_id is null and rep_id is null);
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-0000000000a3',false);
+select 'other rep: greece hidden, general visible', (select count(*) from contacts where phone_e164 = '+972508880001'), (select count(*) from contacts where phone_e164 = '+972508880002');
+select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-0000000000a2',false);
+do $$ begin update users set project_scope = '{}' where id = auth.uid(); exception when others then raise notice 'ok: blocked (%)', sqlerrm; end $$;
+reset role;
+select 'rep cannot clear own project scope', cardinality(project_scope) from users where id = '00000000-0000-0000-0000-0000000000a2';

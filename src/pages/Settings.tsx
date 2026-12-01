@@ -41,7 +41,8 @@ const sections: Section[] = [
       { key: 'lead_mode', label: 'קליטת לידים', type: 'select', options: [['account', 'לפי כללי החברה'], ['fixed', 'איש מכירות קבוע'], ['rotation', 'סבב בין צוות הפרויקט'], ['pool', 'מאגר לא משויך לצוות']], def: 'account' },
       { key: 'lead_rep_id', label: 'איש מכירות קבוע', type: 'select', from: 'users', none: 'ללא', def: null },
       { key: 'team_ids', label: 'צוות הפרויקט', type: 'multi', from: 'users', def: [] },
-      { key: 'separate_leads', label: 'פרויקט נפרד: הלידים גלויים רק לצוות הפרויקט ולמנהלים', type: 'checkbox', def: false }] },
+      { key: 'separate_leads', label: 'פרויקט נפרד: הלידים גלויים רק לצוות הפרויקט ולמנהלים', type: 'checkbox', def: false },
+      { key: 'is_workspace', label: 'סביבת עבודה: מופיע בבורר שבסרגל העליון (מקור לידים נפרד, לא בניין)', type: 'checkbox', def: false }] },
   { id: 'templates', title: 'תבניות הודעה', hint: 'הודעות מוכנות. השליחה תופעל עם חיבור ספק SMS / וואטסאפ.', table: 'sms_templates', lookup: 'templates',
     fields: [name, { key: 'body', label: 'תוכן ההודעה', type: 'textarea', required: true }, order, active] },
   { id: 'fields', title: 'שדות מותאמים', hint: 'שדות נוספים למתעניין או לפגישה (מחליף את השדות הדינמיים של Bmby).', table: 'custom_field_defs', lookup: 'customFields',
@@ -188,7 +189,7 @@ function Users() {
   const refresh = () => { void qc.invalidateQueries({ queryKey: ['lookups'] }); void qc.invalidateQueries({ queryKey: ['session'] }) }
   const save = useMutation({
     mutationFn: async () => {
-      await api.updateUser(edit!.id, { full_name: edit!.full_name, phone: edit!.phone ?? null, team: edit!.team ?? null, color: edit!.color, ...(isAdmin ? { role: edit!.role } : {}) })
+      await api.updateUser(edit!.id, { full_name: edit!.full_name, phone: edit!.phone ?? null, team: edit!.team ?? null, color: edit!.color, ...(isAdmin ? { role: edit!.role, project_scope: edit!.project_scope ?? [] } : {}) })
       const before = lookups.users.find((u) => u.id === edit!.id)
       if (isAdmin && before && before.is_active !== edit!.is_active) await api.adminUsers('set_active', { user_id: edit!.id, active: edit!.is_active })
       if (pw) await api.adminUsers('set_password', { user_id: edit!.id, password: pw })
@@ -245,6 +246,18 @@ function Users() {
             <Field label={edit.id === user.id ? 'סיסמה חדשה (לא חובה)' : 'סיסמה חדשה למשתמש (לא חובה)'} className="col-span-2">
               <div className="flex gap-2"><input className="field" dir="ltr" autoComplete="new-password" placeholder="השאירו ריק כדי לא לשנות" value={pw} onChange={(e) => setPw(e.target.value)} />{isAdmin && edit.id !== user.id && <Btn onClick={() => setPw(gen())}>סיסמה אקראית</Btn>}</div>
             </Field>
+            {isAdmin && edit.id !== user.id && edit.role !== 'admin' && edit.role !== 'manager' && lookups.projects.some((p) => p.is_workspace) && (
+              <fieldset className="col-span-2">
+                <legend className="label">מוגבל לפרויקטים (בלי סימון: רואה לפי ההרשאות הרגילות)</legend>
+                <div className="flex flex-wrap gap-1.5">
+                  {lookups.projects.filter((p) => p.is_workspace && p.status !== 'archived').map((p) => {
+                    const on = (edit.project_scope ?? []).includes(p.id)
+                    return <button key={p.id} type="button" aria-pressed={on} onClick={() => setEdit({ ...edit, project_scope: on ? (edit.project_scope ?? []).filter((x) => x !== p.id) : [...(edit.project_scope ?? []), p.id] })} className={`rounded-full border px-2.5 py-1 text-xs ${on ? 'border-brand bg-brand text-white' : 'border-line bg-white text-slate-600 hover:border-brand'}`}>{p.name}</button>
+                  })}
+                </div>
+                <p className="mt-1 text-xs text-slate-500">משתמש מוגבל רואה רק לידים ומתעניינים של הפרויקטים שסומנו, ומה ששויך אליו אישית. צריך לצרף אותו גם לצוות הפרויקט.</p>
+              </fieldset>
+            )}
             {isAdmin && edit.id !== user.id && <label className="col-span-2 flex items-center gap-2 text-sm"><input type="checkbox" checked={edit.is_active} onChange={(e) => setEdit({ ...edit, is_active: e.target.checked })} />משתמש פעיל (ביטול הסימון חוסם את הכניסה שלו)</label>}
             {save.error != null && <div className="col-span-2"><ErrorNote error={save.error} /></div>}
           </div>
@@ -412,7 +425,7 @@ function NewProject() {
     mutationFn: async () => {
       const name = f.name.trim()
       if (lookups.projects.some((p) => p.name.trim().toLowerCase() === name.toLowerCase())) throw new Error('כבר יש פרויקט בשם הזה.')
-      await api.saveSetting('projects', { name, city: f.city.trim() || null, status: 'active', lead_mode: f.mode, lead_rep_id: f.mode === 'fixed' ? f.rep || null : null, team_ids: f.team, separate_leads: f.separate })
+      await api.saveSetting('projects', { name, city: f.city.trim() || null, status: 'active', is_workspace: true, lead_mode: f.mode, lead_rep_id: f.mode === 'fixed' ? f.rep || null : null, team_ids: f.team, separate_leads: f.separate })
       const proj = (await api.lookups()).projects.find((p) => p.name === name)
       if (!proj) throw new Error('הפרויקט נוצר, אבל לא הצלחתי ליצור לו קישור. אפשר ליצור אותו למטה, ב"קישור לידים לכל פרויקט".')
       await api.saveSetting('interfaces', { name: `${name}: לידים`, kind: 'webhook', project_id: proj.id, is_active: true })
@@ -502,7 +515,8 @@ function ProjectLinks() {
     },
     onSuccess: ({ p, r }) => { setTest({ project: p.id, text: r.rep_id ? `הליד נקלט לפרויקט ושויך ל${userName(r.rep_id)}.` : 'הליד נקלט לפרויקט בלי איש מכירות (מאגר לצוות).', contact: r.contact_id }); refresh() },
   })
-  const projects = lookups.projects.filter((p) => p.status !== 'archived')
+  // קישור לידים יש לסביבות עבודה, ולבניין שכבר יש לו קישור
+  const projects = lookups.projects.filter((p) => p.status !== 'archived' && (p.is_workspace || (itfs.data ?? []).some((x) => x.project_id === p.id)))
   if (!projects.length) return null
   return (
     <div className="mt-6 space-y-3">

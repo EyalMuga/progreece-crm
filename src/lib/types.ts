@@ -13,6 +13,8 @@ export interface Account { id: string; name: string; logo_url?: string | null; t
 export interface User {
   id: string; account_id: string; full_name: string; email: string; phone?: string | null
   role: Role; team?: string | null; color: string; is_active: boolean
+  /** אם לא ריק: המשתמש רואה רק לידים ומתעניינים של הפרויקטים האלה */
+  project_scope?: string[]
 }
 export interface ContactStatus { id: string; name: string; color: string; sort_order: number; is_default: boolean; is_active: boolean }
 export interface PipelineStage { id: string; name: string; color: string; sort_order: number; kind: 'open' | 'won' | 'lost'; is_active: boolean }
@@ -21,6 +23,8 @@ export type ProjectLeadMode = 'account' | 'fixed' | 'rotation' | 'pool'
 export interface Project {
   id: string; name: string; city?: string | null; status: string
   lead_mode?: ProjectLeadMode; lead_rep_id?: string | null; team_ids?: string[]; separate_leads?: boolean
+  /** סביבת עבודה (מקור לידים נפרד) ולא בניין במלאי. רק אלה מופיעות בבורר שבסרגל העליון */
+  is_workspace?: boolean
 }
 export interface SmsTemplate { id: string; name: string; body: string; sort_order: number; is_active: boolean }
 export interface CustomFieldDef {
@@ -228,7 +232,7 @@ export interface Api {
   deleteSetting(table: SettingsTable, id: string): Promise<void>
   /** ניהול משתמשים בידי אדמין: הוספה עם סיסמה, החלפת סיסמה, חסימה */
   adminUsers(action: 'create' | 'set_password' | 'set_active', body: Record<string, unknown>): Promise<{ ok: boolean; id?: string }>
-  updateUser(id: string, patch: Partial<Pick<User, 'full_name' | 'phone' | 'role' | 'team' | 'color' | 'is_active'>>): Promise<void>
+  updateUser(id: string, patch: Partial<Pick<User, 'full_name' | 'phone' | 'role' | 'team' | 'color' | 'is_active' | 'project_scope'>>): Promise<void>
   updateAccount(patch: Partial<Pick<Account, 'name' | 'timezone' | 'auto_assign' | 'settings' | 'currency' | 'logo_url' | 'default_country_code'>>): Promise<void>
   /** לידים לפי יום ומקור הגעה, לגרף בדף הבית */
   leadsByDay(from: string, to: string, projectId?: string): Promise<{ day: string; media_id: string | null; leads: number }[]>
