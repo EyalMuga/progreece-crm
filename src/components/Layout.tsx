@@ -107,22 +107,22 @@ export default function Layout({ children }: { children: ReactNode }) {
         {api.mode === 'demo' && (
           <div className="bg-[#fdf3d7] px-4 py-1 text-center text-[11px] text-[#7a5a10]">מצב הדגמה: נתוני דוגמה, שום דבר לא נשמר. ליד חדש נכנס בערך כל דקה.</div>
         )}
-        <header className="flex items-center gap-2 bg-white px-3 py-1.5 shadow-[0_1px_4px_rgb(59_74_85/0.12)] sm:px-4">
+        <header className="relative z-20 flex items-center gap-3 bg-white px-3 py-2 shadow-[0_2px_8px_rgb(59_74_85/0.14)] sm:px-6 lg:py-3.5">
           <button className="rounded-lg p-2 text-slate-600 hover:bg-slate-100 lg:hidden" aria-label="תפריט" onClick={() => setMenu(true)}><Menu size={20} /></button>
-          <div className="hidden shrink-0 items-center gap-3 lg:flex lg:min-w-56">
-            <span title={user.full_name} className="flex h-9 w-9 items-center justify-center rounded-full bg-[#5d4037] text-[1.1rem] text-white">{user.full_name.slice(0, 1)}</span>
-            <span className="truncate text-[1.05rem] text-[#5b6770]">{account.name}</span>
+          <div className="hidden shrink-0 items-center gap-4 lg:flex lg:min-w-64">
+            <span title={user.full_name} className="flex h-11 w-11 items-center justify-center rounded-full bg-[#5d4037] text-[1.3rem] text-white">{user.full_name.slice(0, 1)}</span>
+            <span className="truncate text-[1.2rem] text-[#5b6770]">{account.name}</span>
             <ProjectSwitch />
           </div>
           <div className="flex min-w-0 flex-1 justify-center"><GlobalSearch /></div>
-          <div className="flex shrink-0 items-center justify-end gap-0.5 sm:gap-1 lg:min-w-56">
+          <div className="flex shrink-0 items-center justify-end gap-1 sm:gap-2.5 lg:min-w-64 [&_svg]:lg:h-[25px] [&_svg]:lg:w-[25px]">
             {/* סדר כמו ב-Bmby: הגדרות, עזרה, חדש, התראות, וואטסאפ, לוגו */}
             <NavLink to="/settings" aria-label="הגדרות" title="הגדרות" className="hidden rounded-full p-1.5 text-[#222] hover:bg-slate-100 sm:block"><Cog size={21} strokeWidth={1.8} /></NavLink>
             <NavLink to="/soon/help" aria-label="עזרה" title="עזרה" className="hidden rounded-full p-1.5 text-[#222] hover:bg-slate-100 sm:block"><HelpCircle size={21} strokeWidth={1.8} /></NavLink>
             <AddMenu />
             <Notifications />
             <WaButton />
-            <span className="mr-2 hidden h-8 w-8 shrink-0 items-center justify-center rounded-[6px] bg-brand text-base font-bold text-white sm:flex" title={account.name}>{account.name.slice(0, 1)}</span>
+            <span className="mr-3 hidden h-10 w-10 shrink-0 items-center justify-center rounded-[6px] bg-brand text-base font-bold text-white sm:flex" title={account.name}>{account.name.slice(0, 1)}</span>
           </div>
         </header>
         <main className="min-h-0 flex-1 overflow-y-auto pb-16 lg:pb-0">{children}</main>
@@ -227,7 +227,7 @@ function GlobalSearch() {
     setRecent((r) => [{ id, name }, ...r.filter((x) => x.id !== id)].slice(0, 6))
   }
   return (
-    <div ref={box} className="relative w-full min-w-0 sm:max-w-sm">
+    <div ref={box} className="relative w-full min-w-0 sm:max-w-md">
       <Search size={16} className="pointer-events-none absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
       <input ref={input} value={q} role="combobox" aria-expanded={open} aria-label="חיפוש מתעניין"
         onChange={(e) => { setQ(e.target.value); setOpen(true); setActive(0) }} onFocus={() => setOpen(true)}
@@ -237,7 +237,7 @@ function GlobalSearch() {
           if (e.key === 'Enter' && rows[active]) go(rows[active].id, rows[active].full_name)
           if (e.key === 'Escape') { setOpen(false); input.current?.blur() }
         }}
-        placeholder="חפש מתעניין או חברה..." className="field !py-2 !pr-10 !pl-14" />
+        placeholder="חפש מתעניין או חברה..." className="field !rounded-md !py-2 !pr-10 !pl-14 lg:!py-2.5 lg:!text-[0.98rem]" />
       {q ? <button aria-label="ניקוי" onClick={() => setQ('')} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"><X size={15} /></button>
         : <kbd className="pointer-events-none absolute left-3 top-1/2 hidden -translate-y-1/2 rounded border border-line bg-white px-1.5 text-[10px] text-slate-400 sm:block">Ctrl K</kbd>}
       {open && (searching || recent.length > 0) && (
