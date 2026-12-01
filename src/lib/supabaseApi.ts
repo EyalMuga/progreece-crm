@@ -151,12 +151,13 @@ export function createSupabaseApi(url: string, anonKey: string): Api {
     },
     async createContact(input) { return check(await sb.from('contacts').insert(input).select().single()) as Contact },
     async updateContact(id, patch) { return check(await sb.from('contacts').update(patch).eq('id', id).select().single()) as Contact },
+    async setLeadNotRelevant(id, reason) { check(await sb.rpc('set_lead_not_relevant', { p_lead: id, p_reason: reason })) },
     async latestLeads(ids) {
       if (!ids.length) return {}
-      const res = await sb.from('leads').select('id, contact_id, status, created_at').in('contact_id', ids).is('deleted_at', null).order('created_at', { ascending: false })
+      const res = await sb.from('leads').select('id, contact_id, status, custom, created_at').in('contact_id', ids).is('deleted_at', null).order('created_at', { ascending: false })
       if (res.error) throw new Error(res.error.message)
-      const out: Record<string, { id: string; status: Lead['status'] }> = {}
-      for (const l of res.data ?? []) if (!out[l.contact_id]) out[l.contact_id] = { id: l.id, status: l.status }
+      const out: Record<string, Pick<Lead, 'id' | 'status' | 'custom'>> = {}
+      for (const l of res.data ?? []) if (!out[l.contact_id]) out[l.contact_id] = { id: l.id, status: l.status, custom: l.custom }
       return out
     },
     async contactLeads(id) {

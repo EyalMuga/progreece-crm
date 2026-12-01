@@ -4,6 +4,7 @@ import { Ban, CalendarPlus, ExternalLink, Check, HandCoins, ListPlus, Mail, Maxi
 import { KindIcon } from './icons'
 import WhatsAppChat from './WhatsAppChat'
 import { LeadOrigin, LeadOriginButton } from './LeadOrigin'
+import { NotRelevantDialog } from './NotRelevant'
 import { api } from '../lib/api'
 import { useApp } from '../lib/store'
 import type { Activity, ActivityKind, Contact, ContactInput, Opportunity } from '../lib/types'
@@ -27,6 +28,7 @@ export default function ContactDrawer({ id, onClose, page = false }: { id: strin
   const [full, setFull] = useState(false)
   const [kebab, setKebab] = useState(false)
   const [tpl, setTpl] = useState(false)
+  const [askNr, setAskNr] = useState(false)
   const srcs = useQuery({ queryKey: ['leads', 'contact', id], queryFn: () => api.contactLeads(id) })
   const opps = useQuery({ queryKey: ['opportunities', 'contact', id], queryFn: () => api.listOpportunities({ contactId: id }) })
   const q = useQuery({ queryKey: ['contacts', 'one', id], queryFn: () => api.getContact(id) })
@@ -53,6 +55,8 @@ export default function ContactDrawer({ id, onClose, page = false }: { id: strin
       {!page && <div className="absolute inset-0 bg-ink/40" onClick={onClose} />}
       {/* כרטיס מתעניין במבנה של Bmby: פאנל צד מימין, תוכן משמאל */}
       <aside role="dialog" aria-modal="true" data-drawer aria-label="כרטיס מתעניין" className={page ? 'relative flex min-h-screen w-full flex-col bg-sand lg:h-screen lg:flex-row' : `anim-drawer relative mr-auto flex h-full w-full flex-col bg-sand shadow-pop lg:flex-row ${full ? 'lg:w-[calc(100vw-78px)]' : 'lg:w-[min(1120px,calc(100vw-84px))]'}`}>
+        {askNr && c && <NotRelevantDialog title="למה המתעניין לא רלוונטי?" onClose={() => setAskNr(false)}
+          onConfirm={(reason) => { patch.mutate({ not_relevant: true, objections: mergeReason(c.objections, reason) }); setAskNr(false) }} />}
         {!c ? (q.error ? <div className="p-5"><ErrorNote error={q.error} /></div> : <div className="flex-1"><Spinner /></div>) : (
           <>
             <div className="flex shrink-0 flex-col border-line bg-white lg:w-[270px] lg:border-l lg:shadow-card">
@@ -69,7 +73,7 @@ export default function ContactDrawer({ id, onClose, page = false }: { id: strin
                     {kebab && (
                       <div role="menu" onMouseLeave={() => setKebab(false)} className="anim-pop absolute left-0 top-full z-30 mt-1 w-48 rounded-[3px] border border-line bg-white py-1 text-sm shadow-pop">
                         {([['עריכת פרטים', () => setTab('details')], ['מסמכי מתעניין', () => setTab('docs')], ['הזדמנות מכירה חדשה', () => openOpportunity({ contactId: c.id, contactName: c.full_name })],
-                          [c.not_relevant ? 'סימון כרלוונטי' : 'סימון כלא רלוונטי', () => patch.mutate({ not_relevant: !c.not_relevant })], ['לוג שינויים', () => setTab('log')]] as [string, () => void][]).map(([l, fn]) => (
+                          [c.not_relevant ? 'סימון כרלוונטי' : 'סימון כלא רלוונטי', () => c.not_relevant ? patch.mutate({ not_relevant: false }) : setAskNr(true)], ['לוג שינויים', () => setTab('log')]] as [string, () => void][]).map(([l, fn]) => (
                           <button key={l} role="menuitem" onClick={() => { setKebab(false); fn() }} className="block w-full px-3 py-1.5 text-right text-[#333c44] hover:bg-[#e9f6fc]">{l}</button>))}
                       </div>
                     )}
@@ -170,6 +174,9 @@ function FileTab({ c, onPatch }: { c: Contact; onPatch: (p: ContactInput) => voi
   })
   const upd = useMutation({ mutationFn: ({ id, patch }: { id: string; patch: Partial<Activity> }) => api.updateActivity(id, patch), onSuccess: refresh })
   const updLead = useMutation({ mutationFn: ({ id, status }: { id: string; status: 'new' | 'not_relevant' }) => api.updateLead(id, { status }), onSuccess: refresh })
+  const [askLead, setAskLead] = useState<string | null>(null)
+  const [askContact, setAskContact] = useState(false)
+  const nrLead = useMutation({ mutationFn: ({ id, reason }: { id: string; reason: string }) => api.setLeadNotRelevant(id, reason), onSuccess: () => { setAskLead(null); refresh() } })
   const all = acts.data ?? []
   const rows = all.filter((a) => (!kind || a.kind === kind) && (!rep || (a.owner_id ?? a.created_by) === rep))
     .sort((a, b) => Number(!!b.is_pinned) - Number(!!a.is_pinned))
@@ -182,6 +189,9 @@ function FileTab({ c, onPatch }: { c: Contact; onPatch: (p: ContactInput) => voi
 
   return (
     <div className="space-y-4">
+      {askLead && <NotRelevantDialog onClose={() => setAskLead(null)} onConfirm={(reason) => nrLead.mutate({ id: askLead, reason })} pending={nrLead.isPending} error={nrLead.error} />}
+      {askContact && <NotRelevantDialog title="למה המתעניין לא רלוונטי?" onClose={() => setAskContact(false)}
+        onConfirm={(reason) => { onPatch({ not_relevant: true, objections: mergeReason(c.objections, reason) }); setAskContact(false) }} />}
       <section className="card overflow-hidden border-violet/30">
         <header className="flex items-center gap-2 bg-[linear-gradient(90deg,rgb(167_99_201/0.10),rgb(41_171_226/0.08))] px-4 py-2.5">
           <Sparkles size={16} className="text-violet" /><h3 className="text-sm font-semibold text-ink">תקציר AI</h3>
@@ -203,7 +213,7 @@ function FileTab({ c, onPatch }: { c: Contact; onPatch: (p: ContactInput) => voi
             {row('טלפון', <span className="num">{c.phone2}</span>)}
             {row('סלולרי', c.phone ? <a href={`tel:${c.phone_e164 ?? c.phone}`} className="num inline-flex items-center gap-1.5 rounded-full bg-[#eff8e2] px-2.5 py-0.5 text-xs font-semibold text-[#5f9a17] hover:bg-[#e2f2c9]"><Phone size={12} />{c.phone}</a> : '')}
             {row('כתובת', [c.address, c.city].filter(Boolean).join(', '))}
-            {row('לא רלוונטי', <input type="checkbox" aria-label="לא רלוונטי" checked={c.not_relevant} onChange={(e) => onPatch({ not_relevant: e.target.checked })} />)}
+            {row('לא רלוונטי', <span className="flex items-center gap-2"><input type="checkbox" aria-label="לא רלוונטי" checked={c.not_relevant} onChange={(e) => e.target.checked ? setAskContact(true) : onPatch({ not_relevant: false })} />{c.not_relevant && c.objections && <span className="text-[12.5px] text-slate-500">{c.objections}</span>}</span>)}
           </div>
           <div>
             {row('טלפון עבודה', <span className="num">{c.phone_work}</span>)}
@@ -290,12 +300,12 @@ function FileTab({ c, onPatch }: { c: Contact; onPatch: (p: ContactInput) => voi
                 {!kind && !rep && (leads.data ?? []).map((l, i) => (
                   <tr key={l.id}>
                     <td className="!text-slate-400">{rows.length + i + 1}</td>
-                    <td><input type="checkbox" aria-label="לא רלוונטי" title="לא רלוונטי" checked={l.status === 'not_relevant'} onChange={(e) => updLead.mutate({ id: l.id, status: e.target.checked ? 'not_relevant' : 'new' })} /></td>
+                    <td><input type="checkbox" aria-label="לא רלוונטי" title="לא רלוונטי" checked={l.status === 'not_relevant'} onChange={(e) => e.target.checked ? setAskLead(l.id) : updLead.mutate({ id: l.id, status: 'new' })} /></td>
                     <td>{fmtDate(l.created_at)}</td>
                     <td><KindIcon kind="lead" title="ליד" /></td>
                     <td>{userName(l.rep_id)}</td>
                     <td className="!whitespace-normal"><b className="font-semibold">ליד</b> · {lookups.media.find((m) => m.id === l.media_id)?.name ?? 'ללא מדיה'}{l.campaign || l.utm_campaign ? ` · ${l.campaign ?? l.utm_campaign}` : ''}{l.ad ? ` · ${l.ad}` : ''}{l.content ? ` · ${l.content}` : ''} <LeadOriginButton lead={l} label="מודעה ותשובות" className="text-xs" /></td>
-                    <td>{l.status === 'new' ? <span className="font-semibold text-alert" dir="ltr">To Contact</span> : <span className="text-slate-500">{leadStatusLabel[l.status]}</span>}</td>
+                    <td>{l.status === 'new' ? <span className="font-semibold text-alert" dir="ltr">To Contact</span> : <span className="text-slate-500">{leadStatusLabel[l.status]}{l.status === 'not_relevant' && l.custom?.not_relevant_reason ? `: ${l.custom.not_relevant_reason}` : ''}</span>}</td>
                     <td />
                   </tr>
                 ))}
@@ -405,6 +415,8 @@ function CallsTab({ contactId }: { contactId: string }) {
   )
 }
 
+/** הוספת סיבה להתנגדויות בלי כפילויות */
+const mergeReason = (cur: string | null | undefined, r: string) => (!r ? cur ?? null : !cur ? r : cur.includes(r) ? cur : `${cur} · ${r}`)
 const oppStatus: Record<Opportunity['status'], string> = { open: 'פתוחה', won: 'נסגרה', lost: 'הפסד', cancelled: 'בוטלה' }
 /** הזדמנויות מכירה בתיק המתעניין, כמו הטבלה של Bmby: מה רכש, מתי, כמה ושולם */
 function DealsTable({ contactId }: { contactId: string }) {

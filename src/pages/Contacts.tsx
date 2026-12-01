@@ -95,7 +95,7 @@ export default function Contacts() {
                       <td>{st && <Badge color={st.color}>{st.name}</Badge>}</td>
                       <td>{userName(c.owner_id) || <span className="text-slate-400">לא משויך</span>}</td>
                       <td>{lastLead(c.id) ? <LeadFlag lead={lastLead(c.id)!} kind="handled" /> : <span className="text-slate-300">—</span>}</td>
-                      <td>{lastLead(c.id) ? <LeadFlag lead={lastLead(c.id)!} kind="relevant" /> : <span className={`text-base ${c.not_relevant ? 'no' : 'yes'}`}>{c.not_relevant ? '✖' : '✔'}</span>}</td>
+                      <td>{lastLead(c.id) ? <LeadFlag lead={lastLead(c.id)!} kind="relevant" showReason /> : <span title={c.objections ?? ''} className={`text-base ${c.not_relevant ? 'no' : 'yes'}`}>{c.not_relevant ? '✖' : '✔'}</span>}</td>
                       <td>{fmtDate(c.registered_at)}</td>
                       <td className="!text-slate-500">{c.last_activity_at ? timeAgo(c.last_activity_at) : 'אין'}</td>
                       <td><span className="block max-w-48 truncate">{c.notes}</span></td>

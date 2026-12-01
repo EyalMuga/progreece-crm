@@ -416,9 +416,16 @@ export const demoApi: Api = {
     emit('contacts', 'UPDATE')
     return wait(c)
   },
+  async setLeadNotRelevant(id, reason) {
+    const l = leads.find((x) => x.id === id); if (!l) throw new Error('lead not found')
+    l.status = 'not_relevant'; l.custom = { ...(l.custom ?? {}), not_relevant_reason: reason || undefined }
+    const c = contacts.find((x) => x.id === l.contact_id)
+    if (c && reason && !(c.objections ?? '').includes(reason)) c.objections = c.objections ? `${c.objections} · ${reason}` : reason
+    await wait(null)
+  },
   latestLeads: (ids) => {
-    const out: Record<string, Pick<Lead, 'id' | 'status'>> = {}
-    for (const l of [...leads].sort((a, b) => (a.created_at < b.created_at ? 1 : -1))) if (ids.includes(l.contact_id) && !out[l.contact_id]) out[l.contact_id] = { id: l.id, status: l.status }
+    const out: Record<string, Pick<Lead, 'id' | 'status' | 'custom'>> = {}
+    for (const l of [...leads].sort((a, b) => (a.created_at < b.created_at ? 1 : -1))) if (ids.includes(l.contact_id) && !out[l.contact_id]) out[l.contact_id] = { id: l.id, status: l.status, custom: l.custom }
     return wait(out)
   },
   contactLeads: (id) => wait(leads.filter((l) => l.contact_id === id).sort((a, b) => (a.created_at < b.created_at ? 1 : -1))),

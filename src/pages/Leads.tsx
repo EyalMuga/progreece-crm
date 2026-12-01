@@ -31,6 +31,7 @@ const allCols: Col[] = [
   { key: 'created_at', label: 'תאריך ליד', sort: 'created_at', on: true, render: (l) => <span className="num">{fmtDateTime(l.created_at)}</span>, text: (l) => fmtDateTime(l.created_at) },
   { key: 'handled', label: 'טופל', sort: 'status', on: true, render: (l) => <LeadFlag lead={l} kind="handled" />, text: (l) => (l.status !== 'new' ? 'כן' : 'לא') },
   { key: 'relevant', label: 'רלוונטי', on: true, render: (l) => <LeadFlag lead={l} kind="relevant" />, text: (l) => (l.status !== 'not_relevant' ? 'כן' : 'לא') },
+  { key: 'nr_reason', label: 'סיבת לא רלוונטי', on: true, render: (l) => <span className="block max-w-44 truncate text-slate-600" title={l.custom?.not_relevant_reason ?? ''}>{l.status === 'not_relevant' ? l.custom?.not_relevant_reason ?? '' : ''}</span>, text: (l) => (l.status === 'not_relevant' ? l.custom?.not_relevant_reason ?? '' : '') },
   { key: 'status', label: 'סטטוס ליד', on: false, render: (l) => <Badge color={statusColor[l.status]}>{leadStatusLabel[l.status]}</Badge>, text: (l) => leadStatusLabel[l.status] },
   { key: 'stage', label: 'תחנת פייפליין', on: false, ...t((l, x) => x.lookups.stages.find((s) => s.id === l.stage_id)?.name) },
   { key: 'email', label: 'מייל', on: false, ...t((l) => l.contact_email) },
@@ -62,10 +63,10 @@ export default function Leads() {
   const [sms, setSms] = useState(false)
   const [colsOpen, setColsOpen] = useState(false)
   const [on, setOn] = useState<Set<string>>(() => {
-    try { const s = localStorage.getItem('leads.cols.v4'); if (s) return new Set(JSON.parse(s) as string[]) } catch { /* אין אחסון */ }
+    try { const s = localStorage.getItem('leads.cols.v5'); if (s) return new Set(JSON.parse(s) as string[]) } catch { /* אין אחסון */ }
     return new Set(allCols.filter((c) => c.on).map((c) => c.key))
   })
-  useEffect(() => { try { localStorage.setItem('leads.cols.v4', JSON.stringify([...on])) } catch { /* אין אחסון */ } }, [on])
+  useEffect(() => { try { localStorage.setItem('leads.cols.v5', JSON.stringify([...on])) } catch { /* אין אחסון */ } }, [on])
   useEffect(() => { const x = setTimeout(() => setDeb(search), 200); return () => clearTimeout(x) }, [search])
   useEffect(() => { setPage(0); setSel(new Set()) }, [from, to, status, rep, mediaId, project, deb])
 

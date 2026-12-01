@@ -46,7 +46,7 @@ export interface ContactPerson { id: string; contact_id: string; name: string; p
 /** המודעה שממנה הגיע הליד (נשמרת על הליד ברגע הקליטה) */
 export interface AdCreative { name?: string | null; title?: string | null; body?: string | null; image_url?: string | null; preview_url?: string | null; permalink?: string | null; is_video?: boolean }
 /** שדות נוספים על הליד: תשובות לשאלות הסינון בטופס, פרטי הטופס והמודעה */
-export interface LeadCustom { answers?: { q: string; a: string }[]; form_name?: string; form_id?: string; platform?: string; leadgen_id?: string; ad?: AdCreative; [k: string]: unknown }
+export interface LeadCustom { not_relevant_reason?: string; answers?: { q: string; a: string }[]; form_name?: string; form_id?: string; platform?: string; leadgen_id?: string; ad?: AdCreative; [k: string]: unknown }
 /** הודעת וואטסאפ (נכנסת או יוצאת) */
 export interface Message {
   id: string; contact_id: string | null; channel: 'whatsapp' | 'sms' | 'email'; direction: 'in' | 'out'
@@ -187,7 +187,9 @@ export interface Api {
   updateContact(id: string, patch: ContactInput): Promise<Contact>
   contactLeads(id: string): Promise<Lead[]>
   /** הליד האחרון של כל מתעניין ברשימה (לסימון טופל / רלוונטי) */
-  latestLeads(contactIds: string[]): Promise<Record<string, Pick<Lead, 'id' | 'status'>>>
+  /** סימון ליד כלא רלוונטי, עם סיבה (נוספת גם להתנגדויות של המתעניין) */
+  setLeadNotRelevant(id: string, reason: string): Promise<void>
+  latestLeads(contactIds: string[]): Promise<Record<string, Pick<Lead, 'id' | 'status' | 'custom'>>>
   contactPersons(id: string): Promise<ContactPerson[]>
   saveContactPerson(p: Partial<ContactPerson> & { contact_id: string; name: string }): Promise<void>
   deleteContactPerson(id: string): Promise<void>
