@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Download, Printer, Save, Trash2 } from 'lucide-react'
 import { api } from '../lib/api'
+import { useApp } from '../lib/store'
 import type { ReportDim, ReportRow } from '../lib/types'
 import { downloadCsv, leadStatusLabel } from '../lib/util'
 import { Btn, Empty, ErrorNote, Spinner } from './ui'
@@ -83,6 +84,8 @@ export function MonthlyReport() {
   const now = new Date()
   const [month, setMonth] = useState(`${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`)
   const [list, setList] = useState<'won' | 'meetings' | null>(null)
+  const { lookups, userName } = useApp()
+  const [drill, setDrill] = useState<{ by: 'media' | 'rep'; key: string } | null>(null)
   const [y, m] = month.split('-').map(Number)
   const range = (off: number): [string, string] => [new Date(y, m - 1 + off, 1).toISOString(), new Date(y, m + off, 0, 23, 59, 59).toISOString()]
   const [from, to] = range(0); const [pf, pt] = range(-1)
@@ -91,6 +94,8 @@ export function MonthlyReport() {
   const prev = useQuery({ queryKey: ['leads', 'report', 'media', pf, pt], queryFn: () => api.report('media', pf, pt) })
   const meets = useQuery({ queryKey: ['activities', 'monthly', pf, to], queryFn: () => api.listActivities({ from: pf, to, kinds: ['meeting'], status: 'all' }) })
   const opps = useQuery({ queryKey: ['opportunities', 'report', []], queryFn: () => api.listOpportunities({}) })
+  // לחיצה על "עסקאות" בשורה: הלידים של החודש מאותו מקור / נציג, והעסקאות שנסגרו למתעניינים האלה
+  const monthLeads = useQuery({ queryKey: ['leads', 'monthly-drill', from, to], queryFn: () => api.listLeads({ page: 0, pageSize: 1000, from, to }), enabled: !!drill })
   if (media.isLoading || reps.isLoading || prev.isLoading || meets.isLoading || opps.isLoading) return <Spinner />
   const err = media.error ?? reps.error ?? prev.error ?? meets.error ?? opps.error
   if (err != null) return <ErrorNote error={err} />
@@ -109,12 +114,13 @@ export function MonthlyReport() {
     ['עסקאות שנסגרו', String(won.length), delta(won.length, wonPrev.length), '#8cc63f', () => setList('won')],
     ['היקף עסקאות', moneyAll(sumByCur(won), '—'), `חודש קודם: ${moneyAll(sumByCur(wonPrev), '—')}`, '#a763c9', () => setList('won')],
   ]
-  const tbl = (title: string, rows: ReportRow[] | undefined) => {
+  const tbl = (title: string, rows: ReportRow[] | undefined, by: 'media' | 'rep') => {
     const r = [...(rows ?? [])].sort((a, b) => b.leads - a.leads)
     return (
       <section className="card overflow-x-auto"><h2 className="px-4 pt-3 text-sm font-bold text-ink">{title}</h2>
         <table className="tbl tbl-center mt-2"><thead><tr>{[title.replace('לפי ', ''), 'לידים', 'חדשים', 'חוזרים', 'לא רלוונטי', 'פגישות', 'ליד ← פגישה', 'עסקאות'].map((h) => <th key={h}>{h}</th>)}</tr></thead>
-          <tbody>{r.map((x) => <tr key={x.key}><td className="!text-right font-medium !text-ink">{x.key || 'לא צוין'}</td><td>{x.leads}</td><td>{x.leads - x.returning_leads}</td><td>{x.returning_leads}</td><td>{x.not_relevant}</td><td>{x.meetings}</td><td>{pct(x.meetings, x.leads)}</td><td>{x.won}</td></tr>)}
+          <tbody>{r.map((x) => <tr key={x.key}><td className="!text-right font-medium !text-ink">{x.key || 'לא צוין'}</td><td>{x.leads}</td><td>{x.leads - x.returning_leads}</td><td>{x.returning_leads}</td><td>{x.not_relevant}</td><td>{x.meetings}</td><td>{pct(x.meetings, x.leads)}</td>
+            <td>{x.won > 0 ? <button title="מי אלה? לחיצה מציגה את העסקאות" className="rounded px-2 font-semibold text-brand underline decoration-dotted underline-offset-4 hover:bg-brand-soft" onClick={() => setDrill({ by, key: x.key })}>{x.won}</button> : 0}</td></tr>)}
             <tr className="[&>td]:!bg-[#f1f3f8] [&>td]:!font-semibold"><td className="!text-right">סה"כ</td><td>{sum(r, (x) => x.leads)}</td><td>{sum(r, (x) => x.leads - x.returning_leads)}</td><td>{sum(r, (x) => x.returning_leads)}</td><td>{sum(r, (x) => x.not_relevant)}</td><td>{sum(r, (x) => x.meetings)}</td><td>{pct(sum(r, (x) => x.meetings), sum(r, (x) => x.leads))}</td><td>{sum(r, (x) => x.won)}</td></tr></tbody></table></section>
     )
   }
@@ -123,6 +129,11 @@ export function MonthlyReport() {
     ...(reps.data ?? []).map((x) => [x.key, x.leads, x.leads - x.returning_leads, x.returning_leads, x.not_relevant, x.meetings, x.won])])
   return (
     <div className="space-y-4">
+      {drill && (monthLeads.isLoading ? <div className="fixed inset-0 z-40 flex items-center justify-center bg-ink/30"><Spinner /></div> : (() => {
+        const name = (l: { media_id: string | null; rep_id: string | null }) => drill.by === 'media' ? lookups.media.find((x) => x.id === l.media_id)?.name ?? 'ללא מקור' : userName(l.rep_id) || 'לא משויך'
+        const ids = new Set((monthLeads.data?.rows ?? []).filter((l) => name(l) === drill.key).map((l) => l.contact_id))
+        return <DealsDialog title={`עסקאות של לידים מ-${m}/${y}: ${drill.key}`} sub="מתעניינים שהשאירו ליד בחודש הזה וסגרו עסקה" opps={(opps.data ?? []).filter((o) => o.status === 'won' && ids.has(o.contact_id))} onClose={() => setDrill(null)} />
+      })())}
       {list === 'won' && <DealsDialog title={`עסקאות שנסגרו ב-${m}/${y}`} opps={won} onClose={() => setList(null)} />}
       {list === 'meetings' && <MeetingsDialog title={`פגישות ב-${m}/${y}`} meetings={mNow} onClose={() => setList(null)} />}
       <div className="flex flex-wrap items-center gap-2">
@@ -137,8 +148,8 @@ export function MonthlyReport() {
             </div>
           ))}
         </div>
-        {tbl('לפי מקור הגעה', media.data)}
-        {tbl('לפי נציג', reps.data)}
+        {tbl('לפי מקור הגעה', media.data, 'media')}
+        {tbl('לפי נציג', reps.data, 'rep')}
       </div>
     </div>
   )
