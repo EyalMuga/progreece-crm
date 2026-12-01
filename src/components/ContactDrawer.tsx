@@ -219,8 +219,8 @@ function FileTab({ c, onPatch }: { c: Contact; onPatch: (p: ContactInput) => voi
         <button className="mt-2 text-xs text-slate-500 hover:text-brand" onClick={() => setMore(!more)}>{more ? '▾ סגור פרטים נוספים' : '▸ פרטים נוספים'}</button>
         {more && (
           <div className="mt-1 grid gap-x-6 sm:grid-cols-2">
-            <div>{row('מקור הגעה', sources)}{row('צורך הנכס', c.property_need)}</div>
-            <div>{row('utm campaign', last?.utm_campaign ?? last?.campaign)}{row('התנגדויות', c.objections)}</div>
+            <div>{row('מקור הגעה', sources || String(c.custom?.bmby_media ?? ''))}{row('צורך הנכס', c.property_need)}</div>
+            <div>{row('utm campaign', last?.utm_campaign ?? last?.campaign ?? (c.custom?.utm_campaign as string | undefined))}{row('התנגדויות', c.objections)}</div>
             <Inline label="הערות" value={c.notes} onSave={(v) => onPatch({ notes: v })} className="mt-2 sm:col-span-2" />
           </div>
         )}
