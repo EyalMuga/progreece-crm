@@ -55,8 +55,8 @@ export default function Layout({ children }: { children: ReactNode }) {
   )
 
   const sidebar = (
-    <div className="flex h-full flex-col overflow-y-auto bg-ink px-3 py-4">
-      <div className="mb-5 flex items-center gap-2.5 px-2">
+    <div className="flex h-full flex-col overflow-y-auto bg-ink px-3 pb-4">
+      <div className="sticky top-0 z-10 -mx-3 mb-3 flex items-center gap-2.5 bg-ink px-5 pb-3 pt-4">
         <div className="flex h-9 w-9 items-center justify-center overflow-hidden rounded-xl bg-white text-base font-bold text-ink">{account.logo_url ? <img src={account.logo_url} alt="" className="max-h-full max-w-full object-contain" /> : account.name.slice(0, 1)}</div>
         <div className="min-w-0">
           <div className="truncate text-[15px] font-semibold text-white">{account.name}</div>
@@ -87,7 +87,7 @@ export default function Layout({ children }: { children: ReactNode }) {
   const short: Record<string, string> = { '/leads': 'פרסום ושיווק', '/pipeline': 'מכירות', '/inventory': 'מלאי', '/team': 'אנשי מכירות' }
   const rail = (
     <nav aria-label="תפריט ראשי" className="flex h-full flex-col items-stretch overflow-y-auto bg-[linear-gradient(180deg,#44535e,#36434d)] [scrollbar-width:none]">
-      <div className="flex flex-col items-center gap-1.5 border-b border-black/15 pb-3 pt-4" title="Avelon CRM"><Mark size={30} /><span dir="ltr" className="text-[10px] font-semibold tracking-[0.14em] text-white/70" style={{ fontFamily: 'var(--font-brand)' }}>AVELON</span></div>
+      <div className="sticky top-0 z-10 flex shrink-0 flex-col items-center gap-1.5 border-b border-black/15 bg-[#44535e] pb-3 pt-4 shadow-[0_1px_0_rgba(0,0,0,.12)]" title="Avelon CRM"><Mark size={30} /><span dir="ltr" className="text-[10px] font-semibold tracking-[0.14em] text-white/70" style={{ fontFamily: 'var(--font-brand)' }}>AVELON</span></div>
       {railItems.map((n) => (
         <NavLink key={n.to} to={n.to} end={n.end} title={n.label}
           className={({ isActive }) => `relative flex flex-col items-center gap-2 border-b border-black/10 px-1.5 py-[1.05rem] text-center text-[0.84rem] font-normal leading-tight transition-colors ${isActive ? 'bg-[#2c3842] text-brand' : n.to.startsWith('/soon') ? 'text-white/40 hover:text-white/75' : 'text-white hover:bg-[#4c5b66]'}`}>
