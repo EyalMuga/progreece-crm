@@ -84,11 +84,11 @@ export default function Layout({ children }: { children: ReactNode }) {
   const railItems: Item[] = [...groups.flatMap((g) => g.items), ...later, { to: '/settings', label: 'הגדרות', icon: Cog }]
   const short: Record<string, string> = { '/leads': 'פרסום ושיווק', '/pipeline': 'מכירות', '/inventory': 'מלאי', '/team': 'אנשי מכירות' }
   const rail = (
-    <nav aria-label="תפריט ראשי" className="flex h-full flex-col items-stretch overflow-y-auto bg-ink pt-1">
+    <nav aria-label="תפריט ראשי" className="flex h-full flex-col items-stretch overflow-y-auto bg-[linear-gradient(180deg,#44535e,#36434d)] pt-2 [scrollbar-width:none]">
       {railItems.map((n) => (
         <NavLink key={n.to} to={n.to} end={n.end} title={n.label}
-          className={({ isActive }) => `relative flex flex-col items-center gap-1 px-1 py-[0.6rem] text-center text-[0.8rem] font-semibold leading-tight transition-colors ${isActive ? 'bg-[#2c3842] text-brand' : n.to.startsWith('/soon') ? 'text-white/40 hover:text-white/75' : 'text-white hover:bg-[#46555f]'}`}>
-          {({ isActive }) => <>{isActive && <span className="absolute inset-y-0 right-0 w-[3px] bg-brand" />}<n.icon size={26} strokeWidth={1.6} />{short[n.to] ?? n.label}</>}
+          className={({ isActive }) => `relative flex flex-col items-center gap-2 border-b border-black/10 px-1.5 py-[1.05rem] text-center text-[0.84rem] font-normal leading-tight transition-colors ${isActive ? 'bg-[#2c3842] text-brand' : n.to.startsWith('/soon') ? 'text-white/40 hover:text-white/75' : 'text-white hover:bg-[#4c5b66]'}`}>
+          {({ isActive }) => <>{isActive && <span className="absolute inset-y-0 right-0 w-1 bg-brand" />}<n.icon size={30} strokeWidth={1.7} fill="currentColor" fillOpacity={isActive ? 0.28 : 0.2} />{short[n.to] ?? n.label}</>}
         </NavLink>
       ))}
     </nav>
@@ -96,7 +96,7 @@ export default function Layout({ children }: { children: ReactNode }) {
 
   return (
     <div className="flex h-full">
-      <aside className="hidden w-[78px] shrink-0 lg:block">{rail}</aside>
+      <aside className="hidden w-[98px] shrink-0 lg:block">{rail}</aside>
       {menu && (
         <div className="fixed inset-0 z-40 lg:hidden" onClick={() => setMenu(false)}>
           <div className="absolute inset-0 bg-ink/50" />

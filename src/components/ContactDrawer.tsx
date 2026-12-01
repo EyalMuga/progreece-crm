@@ -54,7 +54,7 @@ export default function ContactDrawer({ id, onClose, page = false }: { id: strin
     <div className={page ? 'flex min-h-screen' : 'fixed inset-0 z-40 flex justify-end'} onMouseDown={(e) => !page && e.target === e.currentTarget && onClose()}>
       {!page && <div className="absolute inset-0 bg-ink/40" onClick={onClose} />}
       {/* כרטיס מתעניין במבנה של Bmby: פאנל צד מימין, תוכן משמאל */}
-      <aside role="dialog" aria-modal="true" data-drawer aria-label="כרטיס מתעניין" className={page ? 'relative flex min-h-screen w-full flex-col bg-sand lg:h-screen lg:flex-row' : `anim-drawer relative mr-auto flex h-full w-full flex-col bg-sand shadow-pop lg:flex-row ${full ? 'lg:w-[calc(100vw-78px)]' : 'lg:w-[min(1120px,calc(100vw-84px))]'}`}>
+      <aside role="dialog" aria-modal="true" data-drawer aria-label="כרטיס מתעניין" className={page ? 'relative flex min-h-screen w-full flex-col bg-sand lg:h-screen lg:flex-row' : `anim-drawer relative mr-auto flex h-full w-full flex-col bg-sand shadow-pop lg:flex-row ${full ? 'lg:w-[calc(100vw-98px)]' : 'lg:w-[min(1120px,calc(100vw-104px))]'}`}>
         {askNr && c && <NotRelevantDialog title="למה המתעניין לא רלוונטי?" onClose={() => setAskNr(false)}
           onConfirm={(reason) => { patch.mutate({ not_relevant: true, objections: mergeReason(c.objections, reason) }); setAskNr(false) }} />}
         {!c ? (q.error ? <div className="p-5"><ErrorNote error={q.error} /></div> : <div className="flex-1"><Spinner /></div>) : (
