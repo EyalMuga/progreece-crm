@@ -4,6 +4,8 @@ import { useNavigate } from 'react-router-dom'
 import { api } from '../lib/api'
 import { useApp } from '../lib/store'
 import { addDays, startOfDay, toDateInput } from '../lib/util'
+import { LeadsDialog } from './DealsDialog'
+import { Spinner } from './ui'
 
 type Preset = 'today' | '7' | '30' | 'month' | 'custom'
 const presets: [Preset, string][] = [['today', 'היום'], ['7', '7 ימים'], ['30', '30 יום'], ['month', 'החודש'], ['custom', 'תאריכים']]
@@ -24,6 +26,8 @@ export default function LeadsOverview() {
   const [picked, setPicked] = useState<string[]>([])   // ריק = כל המקורות
   const [hover, setHover] = useState<number | null>(null)
   const [hoverSrc, setHoverSrc] = useState<string | null>(null)
+  const [open, setOpen] = useState<{ title: string; from: string; to: string } | null>(null)   // העמודה שנפתחה לרשימת הלידים
+  const [tapped, setTapped] = useState<number | null>(null)   // במגע: הקשה ראשונה מציגה מספרים, שנייה פותחת את הרשימה
   const pick = (p: Preset) => { setPreset(p); try { localStorage.setItem('home.leads.preset', p) } catch { /* אין אחסון */ } }
 
   const [from, to] = useMemo<[string, string]>(() => {
@@ -57,16 +61,17 @@ export default function LeadsOverview() {
     const start = new Date(from + 'T00:00:00'), end = new Date(to + 'T00:00:00')
     const days = Math.round((end.getTime() - start.getTime()) / 864e5) + 1
     const mode = days <= 45 ? 'day' : days <= 200 ? 'week' : 'month'
-    const out: { key: string; label: string; title: string; total: number; parts: Map<string, number> }[] = []
+    const out: { key: string; label: string; title: string; total: number; parts: Map<string, number>; from: string; to: string }[] = []
     const index = new Map<string, number>()
     const keyOf = (d: Date) => mode === 'day' ? iso(d) : mode === 'month' ? `${d.getFullYear()}-${d.getMonth()}` : String(Math.floor((d.getTime() - start.getTime()) / (7 * 864e5)))
     for (let d = new Date(start); d <= end; d = addDays(d, 1)) {
       const k = keyOf(d)
       if (index.has(k)) continue
       index.set(k, out.length)
-      const last = mode === 'week' ? new Date(Math.min(addDays(d, 6).getTime(), end.getTime())) : d
+      const monthEnd = new Date(d.getFullYear(), d.getMonth() + 1, 0)
+      const last = mode === 'day' ? d : new Date(Math.min((mode === 'week' ? addDays(d, 6) : monthEnd).getTime(), end.getTime()))
       out.push({
-        key: k, total: 0, parts: new Map(),
+        key: k, total: 0, parts: new Map(), from: iso(d), to: iso(last),
         label: mode === 'month' ? new Intl.DateTimeFormat('he-IL', { month: 'short' }).format(d) : dayFmt.format(d),
         title: mode === 'day' ? longFmt.format(d) : mode === 'week' ? `${dayFmt.format(d)} עד ${dayFmt.format(last)}` : new Intl.DateTimeFormat('he-IL', { month: 'long', year: 'numeric' }).format(d),
       })
@@ -124,7 +129,7 @@ export default function LeadsOverview() {
       </div>
 
       {/* גרף עמודות מוערמות: כל צבע הוא מקור הגעה. מעבר עם העכבר (או נגיעה) מציג את המספרים לפי מקור */}
-      <div className="relative mt-4" onMouseLeave={() => { setHover(null); setHoverSrc(null) }}>
+      <div className="relative mt-4" onPointerLeave={(e) => { if (e.pointerType === 'mouse') { setHover(null); setHoverSrc(null) } }}>
         <div className="relative h-40">
           {[1, 0.5].map((f) => (
             <div key={f} className="pointer-events-none absolute inset-x-0 border-t border-dashed border-[#e3e7ed]" style={{ bottom: `${f * 88}%` }}>
@@ -135,8 +140,15 @@ export default function LeadsOverview() {
             {buckets.map((b, i) => {
               const parts = [...b.parts.entries()].sort((x, y) => bySource.findIndex(([k]) => k === x[0]) - bySource.findIndex(([k]) => k === y[0]))
               return (
-                <button key={b.key} type="button" aria-label={`${b.title}: ${b.total} לידים`} onMouseEnter={() => setHover(i)} onFocus={() => setHover(i)} onClick={() => setHover(i)}
-                  className="flex h-full min-w-0 max-w-[72px] flex-1 flex-col justify-end outline-none">
+                <button key={b.key} type="button" aria-label={`${b.title}: ${b.total} לידים`} onMouseEnter={() => setHover(i)} onFocus={() => setHover(i)}
+                  onClick={(e) => {
+                    setHover(i)
+                    if (!b.total) return
+                    // במגע אין מעבר עכבר: ההקשה הראשונה מציגה את המספרים, השנייה פותחת את הרשימה
+                    if ((e.nativeEvent as PointerEvent).pointerType === 'touch' && tapped !== i) { setTapped(i); return }
+                    setOpen({ title: b.title, from: b.from, to: b.to })
+                  }}
+                  className={`flex h-full min-w-0 max-w-[72px] flex-1 flex-col justify-end outline-none ${b.total ? 'cursor-pointer' : 'cursor-default'}`}>
                   {buckets.length <= 16 && b.total > 0 && <span className="mb-1 text-center text-[11px] font-semibold text-[#3a454e]">{b.total}</span>}
                   <span className={`flex w-full flex-col-reverse overflow-hidden rounded-t-[5px] transition-opacity ${hover != null && hover !== i ? 'opacity-45' : ''}`} style={{ height: `${b.total ? Math.max(3, (b.total / max) * 88) : 0}%`, minHeight: b.total ? 4 : 0 }}>
                     {parts.map(([id, n]) => (
@@ -160,9 +172,23 @@ export default function LeadsOverview() {
               <div key={id} className={`flex items-center gap-1.5 rounded px-1 ${hoverSrc === id ? 'bg-[#f1f4f8] font-semibold text-ink' : 'text-slate-600'}`}><span className="h-2.5 w-2.5 shrink-0 rounded-[3px]" style={{ background: colorOf(id) }} /><span className="truncate">{mediaName(id)}</span><b className="mr-auto font-semibold text-ink">{n}</b><span className="w-8 text-left text-[10px] text-slate-400">{Math.round((n / Math.max(1, hb.total)) * 100)}%</span></div>
             ))}
             {hb.parts.size > 8 && <div className="px-1 text-slate-500">ועוד {hb.parts.size - 8} מקורות</div>}
+            {hb.total > 0 && <div className="mt-1.5 border-t border-line px-1 pt-1.5 text-[11px] text-[#1787b8]">{tapped === hover ? 'הקשה נוספת מציגה מי הלידים' : 'לחיצה מציגה מי הלידים'}</div>}
           </div>
         )}
       </div>
+      {open && <BucketLeads {...open} picked={picked} sources={picked.map(mediaName)} onClose={() => { setOpen(null); setTapped(null) }} />}
     </section>
   )
+}
+
+/** הלידים שמאחורי עמודה בגרף: שמות, טלפון, מקור, נציג וסטטוס. לחיצה על שורה פותחת את כרטיס המתעניין */
+function BucketLeads({ title, from, to, picked, sources, onClose }: { title: string; from: string; to: string; picked: string[]; sources: string[]; onClose: () => void }) {
+  const q = useQuery({
+    queryKey: ['leads', 'home-bucket', from, to],
+    queryFn: () => api.listLeads({ page: 0, pageSize: 1000, from: new Date(from + 'T00:00:00').toISOString(), to: new Date(to + 'T23:59:59.999').toISOString() }),
+  })
+  if (q.isLoading) return <div className="fixed inset-0 z-40 flex items-center justify-center bg-ink/30"><Spinner /></div>
+  const leads = (q.data?.rows ?? []).filter((l) => picked.length === 0 || picked.includes(l.media_id ?? NONE))
+  const sub = sources.length ? `${leads.length} לידים, ${sources.length <= 2 ? `מקור: ${sources.join(', ')}` : `${sources.length} מקורות שנבחרו`}` : undefined
+  return <LeadsDialog title={`לידים שנכנסו: ${title}`} sub={sub} leads={leads} onClose={onClose} />
 }
