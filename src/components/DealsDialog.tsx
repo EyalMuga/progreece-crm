@@ -8,7 +8,7 @@ import { Btn, ContactLink, Empty } from './ui'
 
 const net = (o: Opportunity) => (o.price ?? 0) - (o.discount ?? 0)
 const stLabel: Record<Opportunity['status'], string> = { open: 'פתוחה', won: 'רכש', lost: 'הפסד', cancelled: 'בוטלה' }
-const stTone: Record<Opportunity['status'], string> = { open: 'bg-[#e6f5fc] text-[#3526d9]', won: 'bg-[#eff8e2] text-[#4f8212]', lost: 'bg-slate-100 text-slate-600', cancelled: 'bg-[#fde6f0] text-alert' }
+const stTone: Record<Opportunity['status'], string> = { open: 'bg-[#e6f5fc] text-[#1787b8]', won: 'bg-[#eff8e2] text-[#4f8212]', lost: 'bg-slate-100 text-slate-600', cancelled: 'bg-[#fde6f0] text-alert' }
 export const productsOf = (o: Opportunity) => {
   const items = (o.custom?.items ?? []).map((i) => i.product).filter(Boolean)
   return items.length ? items.join(', ') : o.custom?.products ?? [o.project_name, o.unit_number].filter(Boolean).join(' · ')

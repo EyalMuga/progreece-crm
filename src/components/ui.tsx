@@ -6,7 +6,7 @@ import { contactHref } from '../lib/util'
 type BtnProps = ButtonHTMLAttributes<HTMLButtonElement> & { variant?: 'primary' | 'confirm' | 'ghost' | 'outline' | 'danger'; size?: 'sm' | 'md' }
 export function Btn({ variant = 'outline', size = 'md', className = '', ...p }: BtnProps) {
   const v = {
-    primary: 'bg-brand text-white hover:bg-ink-2 border-transparent shadow-[0_1px_2px_rgb(68_71_238/0.35)]',
+    primary: 'bg-brand text-white hover:bg-ink-2 border-transparent shadow-[0_1px_2px_rgb(41_171_226/0.35)]',
     confirm: 'bg-ok text-white hover:bg-[#7ab317] border-transparent shadow-[0_1px_2px_rgb(140_198_63/0.4)]',
     outline: 'bg-white text-slate-700 border-[#d7dbe3] hover:bg-slate-50',
     ghost: 'bg-transparent text-slate-600 border-transparent hover:bg-slate-100',

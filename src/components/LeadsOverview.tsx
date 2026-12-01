@@ -89,7 +89,7 @@ export default function LeadsOverview() {
           <h2 className="text-sm font-bold text-ink">לידים שנכנסו</h2>
           <div className="flex items-baseline gap-2">
             <span className="text-[2rem] font-bold leading-none text-ink">{q.isLoading ? '…' : total.toLocaleString('en-US')}</span>
-            <button type="button" className="text-xs text-[#3526d9] hover:underline" onClick={() => nav('/leads')}>לטבלת הלידים</button>
+            <button type="button" className="text-xs text-[#1787b8] hover:underline" onClick={() => nav('/leads')}>לטבלת הלידים</button>
           </div>
         </div>
         <div className="seg mr-auto">

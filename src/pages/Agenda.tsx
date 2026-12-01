@@ -85,7 +85,7 @@ export default function Agenda() {
     </li>
   )
   // פאנל בסגנון Bmby: כותרת, שורת סיכום, וסרגל כלים (רענון, הדפסה, כיווץ) בצד
-  const tool = (label: string, node: ReactNode, fn: () => void) => <button onClick={fn} aria-label={label} title={label} className="rounded p-1 text-[#9aa5ae] hover:bg-slate-100 hover:text-[#1a1d3a]">{node}</button>
+  const tool = (label: string, node: ReactNode, fn: () => void) => <button onClick={fn} aria-label={label} title={label} className="rounded p-1 text-[#9aa5ae] hover:bg-slate-100 hover:text-[#3b4a55]">{node}</button>
   const panel = (id: string, title: string, sub: string, action: ReactNode, body: ReactNode, keys: string[] = ['activities']) => hidden.includes(id) ? null : (
     <section className="card min-w-0 overflow-hidden" data-panel={id}>
       <header className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-line px-3 py-2">
@@ -115,7 +115,7 @@ export default function Agenda() {
     const r = dmap.get(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`)
     dayLabels.push(`${d.getDate()}.${d.getMonth() + 1}`); dayTotal.push(r?.leads ?? 0); dayUnique.push(r ? r.leads - r.returning_leads : 0)
   }
-  const pal = ['#8cc63f', '#4447ee', '#ed1e79', '#f5a623', '#a763c9', '#1b75bc', '#ed1e79', '#5f9a17']
+  const pal = ['#8cc63f', '#29abe2', '#ed1e79', '#f5a623', '#a763c9', '#1b75bc', '#ed1e79', '#5f9a17']
   const mediaRows = byMedia.data ?? []
   const mTot = mediaRows.reduce((t, r) => ({ leads: t.leads + r.leads, ret: t.ret + r.returning_leads }), { leads: 0, ret: 0 })
   const month = sTo.slice(0, 7)
@@ -149,7 +149,7 @@ export default function Agenda() {
             {custom && (
               <div role="menu" onMouseLeave={() => setCustom(false)} className="anim-pop absolute right-0 top-full z-20 mt-1 w-56 rounded-[3px] border border-line bg-white p-2 text-sm shadow-pop">
                 <div className="mb-1 px-1 text-xs text-slate-500">פאנלים בסדר היום</div>
-                {panelIds.map(([id, l]) => <label key={id} className="flex items-center gap-2 rounded px-1 py-1 hover:bg-[#eceefe]"><input type="checkbox" checked={!hidden.includes(id)} onChange={() => toggle(hidden, setHidden, 'agenda.hidden', id)} />{l}</label>)}
+                {panelIds.map(([id, l]) => <label key={id} className="flex items-center gap-2 rounded px-1 py-1 hover:bg-[#e9f6fc]"><input type="checkbox" checked={!hidden.includes(id)} onChange={() => toggle(hidden, setHidden, 'agenda.hidden', id)} />{l}</label>)}
               </div>
             )}
           </div>
@@ -213,7 +213,7 @@ export default function Agenda() {
       </div>
 
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
-        {panel('leadsChart', 'דוח לידים', `${fmtDate(sf)} – ${fmtDate(st)}`, null, <div className="p-4">{byDay.isLoading ? <Spinner /> : <Lines labels={dayLabels} series={[{ name: 'סה"כ לידים', color: '#8cc63f', values: dayTotal }, { name: 'לידים יחודיים', color: '#4447ee', values: dayUnique }]} />}</div>, ['leads'])}
+        {panel('leadsChart', 'דוח לידים', `${fmtDate(sf)} – ${fmtDate(st)}`, null, <div className="p-4">{byDay.isLoading ? <Spinner /> : <Lines labels={dayLabels} series={[{ name: 'סה"כ לידים', color: '#8cc63f', values: dayTotal }, { name: 'לידים יחודיים', color: '#29abe2', values: dayUnique }]} />}</div>, ['leads'])}
         {panel('media', 'דו"ח מדיה', `${fmtDate(sf)} – ${fmtDate(st)}`, null, byMedia.isLoading ? <Spinner /> : mediaRows.length === 0 ? <Empty title="אין לידים בתקופה" /> : (
           <div className="flex flex-col items-center gap-4 p-4 md:flex-row md:items-start">
             <div className="shrink-0 text-center">

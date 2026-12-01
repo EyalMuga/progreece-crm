@@ -86,11 +86,11 @@ export default function Layout({ children }: { children: ReactNode }) {
   const railItems: Item[] = [...groups.flatMap((g) => g.items), ...later, { to: '/settings', label: 'הגדרות', icon: Cog }]
   const short: Record<string, string> = { '/leads': 'פרסום ושיווק', '/pipeline': 'מכירות', '/inventory': 'מלאי', '/team': 'אנשי מכירות' }
   const rail = (
-    <nav aria-label="תפריט ראשי" className="flex h-full flex-col items-stretch overflow-y-auto bg-[linear-gradient(180deg,#1e2250,#14173a)] [scrollbar-width:none]">
-      <div className="flex justify-center border-b border-white/10 py-3" title="Avelon CRM"><span className="flex h-11 w-11 items-center justify-center rounded-xl bg-white"><Mark size={22} /></span></div>
+    <nav aria-label="תפריט ראשי" className="flex h-full flex-col items-stretch overflow-y-auto bg-[linear-gradient(180deg,#44535e,#36434d)] [scrollbar-width:none]">
+      <div className="flex justify-center border-b border-black/10 py-3" title="Avelon CRM"><span className="flex h-11 w-11 items-center justify-center rounded-xl bg-white"><Mark size={22} /></span></div>
       {railItems.map((n) => (
         <NavLink key={n.to} to={n.to} end={n.end} title={n.label}
-          className={({ isActive }) => `relative flex flex-col items-center gap-2 border-b border-black/10 px-1.5 py-[1.05rem] text-center text-[0.84rem] font-normal leading-tight transition-colors ${isActive ? 'bg-[#0d1027] text-[#a3aaff]' : n.to.startsWith('/soon') ? 'text-white/40 hover:text-white/75' : 'text-white hover:bg-[#2b3070]'}`}>
+          className={({ isActive }) => `relative flex flex-col items-center gap-2 border-b border-black/10 px-1.5 py-[1.05rem] text-center text-[0.84rem] font-normal leading-tight transition-colors ${isActive ? 'bg-[#2c3842] text-brand' : n.to.startsWith('/soon') ? 'text-white/40 hover:text-white/75' : 'text-white hover:bg-[#4c5b66]'}`}>
           {({ isActive }) => <>{isActive && <span className="absolute inset-y-0 right-0 w-1 bg-brand" />}<n.icon size={30} strokeWidth={1.7} fill="currentColor" fillOpacity={isActive ? 0.28 : 0.2} />{short[n.to] ?? n.label}</>}
         </NavLink>
       ))}
@@ -213,7 +213,7 @@ function AddMenu() {
   const [open, setOpen] = useState(false)
   const ref = useOutside(() => setOpen(false))
   const item = (label: string, hint: string, kind: Parameters<typeof KindIcon>[0]['kind'], fn: () => void) => (
-    <button key={label} role="menuitem" onClick={() => { setOpen(false); fn() }} className="flex w-full items-center gap-3 px-4 py-2 text-right hover:bg-[#eceefe]">
+    <button key={label} role="menuitem" onClick={() => { setOpen(false); fn() }} className="flex w-full items-center gap-3 px-4 py-2 text-right hover:bg-[#e9f6fc]">
       <KindIcon kind={kind} size={20} />
       <span className="min-w-0"><span className="block text-sm text-[#333c44]">{label}</span><span className="block text-[11px] text-slate-500">{hint}</span></span>
     </button>
@@ -249,7 +249,7 @@ function ProjectSwitch() {
   if (list.length === 0) return null
   const cur = list.find((p) => p.id === project)
   return (
-    <label className={`flex items-center gap-1 rounded-[3px] border px-2 py-1 text-sm ${cur ? 'border-brand bg-brand-soft text-[#3526d9]' : 'border-[#c9d1da] text-[#5b6770]'}`}>
+    <label className={`flex items-center gap-1 rounded-[3px] border px-2 py-1 text-sm ${cur ? 'border-brand bg-brand-soft text-[#1787b8]' : 'border-[#c9d1da] text-[#5b6770]'}`}>
       <span className="sr-only">פרויקט</span>
       <Building2 size={15} className="shrink-0" />
       <select aria-label="פרויקט" value={project} onChange={(e) => setProject(e.target.value)} className="max-w-40 cursor-pointer bg-transparent font-semibold outline-none">

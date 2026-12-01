@@ -3,9 +3,9 @@ import type { ActivityKind } from '../lib/types'
 
 // אייקון צבעוני לכל סוג פעילות, כמו ב-Bmby: דגל כתום למשימה, לוח שנה ירוק לפגישה, בועה תכלת להערה, כתר ללידים
 const map: Record<ActivityKind | 'noanswer' | 'contact' | 'opp' | 'caller', [typeof Flag, string, boolean?]> = {
-  task: [Flag, '#f15a24', true], meeting: [CalendarDays, '#7aa800'], note: [MessageSquareText, '#1fb0c9', true], call: [Phone, '#4447ee'],
-  email: [Mail, '#64748b'], service: [Headset, '#a763c9'], lead: [Crown, '#1a8fe3'], sms: [MessageSquareText, '#4447ee'],
-  whatsapp: [MessageCircle, '#25d366'], noanswer: [PhoneMissed, '#ed1e79'], contact: [UserPlus, '#4447ee'], opp: [HandCoins, '#a763c9'], caller: [StickyNote, '#f5a623'],
+  task: [Flag, '#f15a24', true], meeting: [CalendarDays, '#7aa800'], note: [MessageSquareText, '#1fb0c9', true], call: [Phone, '#29abe2'],
+  email: [Mail, '#64748b'], service: [Headset, '#a763c9'], lead: [Crown, '#1a8fe3'], sms: [MessageSquareText, '#29abe2'],
+  whatsapp: [MessageCircle, '#25d366'], noanswer: [PhoneMissed, '#ed1e79'], contact: [UserPlus, '#29abe2'], opp: [HandCoins, '#a763c9'], caller: [StickyNote, '#f5a623'],
 }
 export function KindIcon({ kind, size = 17, title }: { kind: keyof typeof map; size?: number; title?: string }) {
   const [I, color, fill] = map[kind] ?? map.note
@@ -22,7 +22,7 @@ export function leadType(l: { is_returning?: boolean } | null | undefined, media
 }
 export function LeadTypeIcon({ type, size = 18 }: { type: LeadType; size?: number }) {
   if (type === 'none') return <span className="inline-block" style={{ width: size }} aria-hidden />
-  const color = type === 'whatsapp' ? '#7aa800' : '#4447ee'
+  const color = type === 'whatsapp' ? '#7aa800' : '#29abe2'
   return (
     <span className="relative inline-flex shrink-0" role="img" aria-label={leadTypeLabel[type]} title={leadTypeLabel[type]}>
       <Crown size={size} color={color} fill={color + '33'} strokeWidth={2} />

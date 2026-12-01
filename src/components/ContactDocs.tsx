@@ -8,7 +8,7 @@ import { Btn, Empty, ErrorNote, Field, Spinner } from './ui'
 
 const SIGN_IL = 'https://sign-il.com'
 const stLabel: Record<ContactDoc['status'], string> = { file: 'קובץ', sent: 'ממתין לחתימה', viewed: 'נצפה', signed: 'נחתם', declined: 'סורב', expired: 'פג תוקף' }
-const stColor: Record<ContactDoc['status'], string> = { file: 'bg-slate-100 text-slate-600', sent: 'bg-[#fff4d6] text-[#9a6b00]', viewed: 'bg-[#e6e9fe] text-[#3526d9]', signed: 'bg-[#eff8e2] text-[#5f9a17]', declined: 'bg-[#fde6f0] text-alert', expired: 'bg-slate-100 text-slate-500' }
+const stColor: Record<ContactDoc['status'], string> = { file: 'bg-slate-100 text-slate-600', sent: 'bg-[#fff4d6] text-[#9a6b00]', viewed: 'bg-[#e3f3fb] text-[#1787b8]', signed: 'bg-[#eff8e2] text-[#5f9a17]', declined: 'bg-[#fde6f0] text-alert', expired: 'bg-slate-100 text-slate-500' }
 
 /** מסמכים לחתימה דיגיטלית בתיק הלקוח. שולחים ב-Sign-IL, והסטטוס מתעדכן כאן לבד כשה-Webhook מחובר. */
 export default function ContactDocs({ c }: { c: Contact }) {
@@ -59,8 +59,8 @@ export default function ContactDocs({ c }: { c: Contact }) {
                 <span className={`rounded-full px-2 py-0.5 text-[11px] ${stColor[d.status]}`}>{stLabel[d.status]}</span>
                 <span className="text-xs text-slate-500">{d.signed_at ? `נחתם ${fmtDateTime(d.signed_at)}` : `נשלח ${fmtDateTime(d.sent_at ?? d.created_at)}`}</span>
                 <span className="mr-auto flex flex-wrap items-center gap-2">
-                  {d.signed_url && <a className="text-xs font-semibold text-[#3526d9] underline" href={d.signed_url} target="_blank" rel="noreferrer">המסמך החתום</a>}
-                  {!d.signed_url && d.sign_url && <a className="text-xs font-semibold text-[#3526d9] underline" href={d.sign_url} target="_blank" rel="noreferrer">קישור החתימה</a>}
+                  {d.signed_url && <a className="text-xs font-semibold text-[#1787b8] underline" href={d.signed_url} target="_blank" rel="noreferrer">המסמך החתום</a>}
+                  {!d.signed_url && d.sign_url && <a className="text-xs font-semibold text-[#1787b8] underline" href={d.sign_url} target="_blank" rel="noreferrer">קישור החתימה</a>}
                   {(d.status === 'sent' || d.status === 'viewed') && <Btn size="sm" disabled={set.isPending} onClick={() => set.mutate({ id: d.id, status: 'signed' })}>סימון כנחתם</Btn>}
                   <button type="button" className="text-xs text-slate-500 hover:underline" disabled={del.isPending} onClick={() => del.mutate(d.id)}>הסרה</button>
                 </span>

@@ -74,7 +74,7 @@ export default function ContactDrawer({ id, onClose, page = false }: { id: strin
                       <div role="menu" onMouseLeave={() => setKebab(false)} className="anim-pop absolute left-0 top-full z-30 mt-1 w-48 rounded-[3px] border border-line bg-white py-1 text-sm shadow-pop">
                         {([['עריכת פרטים', () => setTab('details')], ['מסמכי מתעניין', () => setTab('docs')], ['הזדמנות מכירה חדשה', () => openOpportunity({ contactId: c.id, contactName: c.full_name })],
                           [c.not_relevant ? 'סימון כרלוונטי' : 'סימון כלא רלוונטי', () => c.not_relevant ? patch.mutate({ not_relevant: false }) : setAskNr(true)], ['לוג שינויים', () => setTab('log')]] as [string, () => void][]).map(([l, fn]) => (
-                          <button key={l} role="menuitem" onClick={() => { setKebab(false); fn() }} className="block w-full px-3 py-1.5 text-right text-[#333c44] hover:bg-[#eceefe]">{l}</button>))}
+                          <button key={l} role="menuitem" onClick={() => { setKebab(false); fn() }} className="block w-full px-3 py-1.5 text-right text-[#333c44] hover:bg-[#e9f6fc]">{l}</button>))}
                       </div>
                     )}
                   </div>
@@ -115,7 +115,7 @@ export default function ContactDrawer({ id, onClose, page = false }: { id: strin
                           <div key={t.id} className="flex items-center gap-2 border-b border-line/70 px-3 py-2 last:border-0">
                             <span className="min-w-0 flex-1 truncate text-[13px] text-[#33434f]" title={t.body}>{t.name}</span>
                             <a onClick={() => setTpl(false)} href={`${waLink(c.phone_e164)}?text=${text}`} target="_blank" rel="noreferrer" className="rounded bg-[#eff8e2] px-1.5 py-1 text-[11px] font-semibold text-[#5f9a17]">וואטסאפ</a>
-                            <a onClick={() => setTpl(false)} href={`sms:${c.phone_e164 ?? c.phone}?&body=${text}`} className="rounded bg-brand-soft px-1.5 py-1 text-[11px] font-semibold text-[#3526d9]">SMS</a>
+                            <a onClick={() => setTpl(false)} href={`sms:${c.phone_e164 ?? c.phone}?&body=${text}`} className="rounded bg-brand-soft px-1.5 py-1 text-[11px] font-semibold text-[#1787b8]">SMS</a>
                           </div>
                         )
                       })}
@@ -229,7 +229,7 @@ function FileTab({ c, onPatch }: { c: Contact; onPatch: (p: ContactInput) => voi
           {fact('הצעד הבא', next ? `${fmtDate(next.start_at)} · ${next.subject ?? kindLabel[next.kind]}` : 'לא נקבע', next ? (new Date(next.start_at!) < now ? '!text-alert' : '') : '!text-alert')}
           {fact('רכישות', wonOpps.length ? `${wonOpps.length} · ${money(wonOpps.reduce((t, o) => t + (o.price ?? 0) - (o.discount ?? 0), 0), wonOpps[0].currency)}` : 'אין')}
         </div>
-        {c.ai_summary && <div className="mt-3 rounded-lg border border-violet/25 bg-[linear-gradient(90deg,rgb(167_99_201/0.07),rgb(68_71_238/0.05))] px-3 py-2.5 text-[13.5px] leading-relaxed text-slate-700">
+        {c.ai_summary && <div className="mt-3 rounded-lg border border-violet/25 bg-[linear-gradient(90deg,rgb(167_99_201/0.07),rgb(41_171_226/0.05))] px-3 py-2.5 text-[13.5px] leading-relaxed text-slate-700">
           <p>{c.ai_summary}</p>
           {c.ai_next_step && <p className="mt-1.5 text-[#4f8212]"><b>הצעד הבא:</b> {c.ai_next_step}</p>}
           <p className="mt-1 text-[11px] text-slate-400">תקציר AI{c.ai_summary_at ? `, עודכן ${timeAgo(c.ai_summary_at)}` : ''}{api.mode === 'demo' ? ' (בהדגמה מורכב אוטומטית מהנתונים)' : ''}</p>
@@ -295,7 +295,7 @@ function FileTab({ c, onPatch }: { c: Contact; onPatch: (p: ContactInput) => voi
               <div role="menu" className="anim-pop absolute left-0 top-full z-20 mt-1 w-48 overflow-hidden rounded-[3px] border border-line bg-white py-1 shadow-pop" onMouseLeave={() => setMenu(false)}>
                 {([['הוספת משימה', 'task', () => openActivity({ kind: 'task', contactId: c.id, contactName: c.full_name })], ['הוספת פגישה', 'meeting', () => openActivity({ kind: 'meeting', contactId: c.id, contactName: c.full_name })],
                   ['הוספת הערה', 'note', () => openActivity({ kind: 'note', contactId: c.id, contactName: c.full_name })], ['אין מענה', 'noanswer', () => add.mutate({ kind: 'call', subject: 'אין מענה' })]] as [string, Parameters<typeof KindIcon>[0]['kind'], () => void][]).map(([l, k, fn]) => (
-                  <button key={l} role="menuitem" onClick={() => { setMenu(false); fn() }} className="flex w-full items-center gap-2.5 px-4 py-2 text-right text-sm text-[#333c44] hover:bg-[#eceefe]"><KindIcon kind={k} size={18} />{l}</button>
+                  <button key={l} role="menuitem" onClick={() => { setMenu(false); fn() }} className="flex w-full items-center gap-2.5 px-4 py-2 text-right text-sm text-[#333c44] hover:bg-[#e9f6fc]"><KindIcon kind={k} size={18} />{l}</button>
                 ))}
               </div>
             )}
@@ -311,7 +311,7 @@ function FileTab({ c, onPatch }: { c: Contact; onPatch: (p: ContactInput) => voi
         {acts.isLoading ? <Spinner /> : timeline.length === 0 ? <Empty title="אין פעילות עדיין" hint="הערה, משימה או פגישה ראשונה יסמנו את הליד כמטופל." /> : (
           <div className="overflow-x-auto">
             <table className="w-full border-collapse text-[14px]">
-              <thead><tr className="border-b border-[#c9d0d8] bg-[#f7f8fa] text-[13px] text-[#1a1d3a] [&>th]:px-3 [&>th]:py-2.5 [&>th]:text-right [&>th]:font-semibold">
+              <thead><tr className="border-b border-[#c9d0d8] bg-[#f7f8fa] text-[13px] text-[#3b4a55] [&>th]:px-3 [&>th]:py-2.5 [&>th]:text-right [&>th]:font-semibold">
                 <th className="w-9">#</th><th className="w-9" /><th className="w-24">תאריך</th><th className="w-12">סוג</th><th className="w-36">נציג</th><th>תוכן</th><th className="w-32">תאריך יעד</th><th className="w-8" /><th className="w-9" /></tr></thead>
               <tbody className="[&>tr>td]:px-3 [&>tr>td]:py-3 [&>tr>td]:align-top">
                 {timeline.map((it, i) => {

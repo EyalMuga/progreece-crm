@@ -38,7 +38,7 @@ export function CompanyBrand() {
         <div className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-xl border border-line bg-white text-lg font-bold text-ink">
           {f.logo_url ? <img src={f.logo_url} alt="" className="max-h-full max-w-full object-contain" /> : f.name.slice(0, 1)}
         </div>
-        {admin && <label className="cursor-pointer text-sm font-medium text-[#3526d9] underline"><input type="file" accept="image/*" className="sr-only" onChange={async (e) => { const file = e.target.files?.[0]; e.target.value = ''; if (!file) return; try { setErr(null); setF({ ...f, logo_url: await shrink(file) }) } catch (x) { setErr(x) } }} />{f.logo_url ? 'החלפת לוגו' : 'העלאת לוגו'}</label>}
+        {admin && <label className="cursor-pointer text-sm font-medium text-[#1787b8] underline"><input type="file" accept="image/*" className="sr-only" onChange={async (e) => { const file = e.target.files?.[0]; e.target.value = ''; if (!file) return; try { setErr(null); setF({ ...f, logo_url: await shrink(file) }) } catch (x) { setErr(x) } }} />{f.logo_url ? 'החלפת לוגו' : 'העלאת לוגו'}</label>}
         {admin && f.logo_url && <button type="button" className="text-xs text-slate-500 hover:underline" onClick={() => setF({ ...f, logo_url: null })}>הסרה</button>}
       </div>
       <div className="grid gap-3 sm:grid-cols-2">

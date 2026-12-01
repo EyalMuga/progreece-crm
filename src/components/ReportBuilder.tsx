@@ -156,7 +156,7 @@ export function MonthlyReport() {
   const leads = sum(media.data, (r) => r.leads), leadsPrev = sum(prev.data, (r) => r.leads), ret = sum(media.data, (r) => r.returning_leads), nr = sum(media.data, (r) => r.not_relevant)
   const delta = (a: number, b: number) => (b ? `${a >= b ? '+' : ''}${Math.round(((a - b) / b) * 100)}% מול החודש הקודם (${b})` : 'אין נתוני חודש קודם')
   const cards: [string, string, string, string, (() => void)?][] = [
-    ['לידים שנכנסו', leads.toLocaleString(), delta(leads, leadsPrev), '#4447ee', () => setDrill({ by: 'media', key: null, metric: 'leads' })],
+    ['לידים שנכנסו', leads.toLocaleString(), delta(leads, leadsPrev), '#29abe2', () => setDrill({ by: 'media', key: null, metric: 'leads' })],
     ['לידים חדשים / חוזרים', `${leads - ret} / ${ret}`, `${nr} לא רלוונטי (${pct(nr, leads)})`, '#1a8fe3', () => setDrill({ by: 'media', key: null, metric: 'returning' })],
     ['פגישות שנקבעו', String(mNow.length), delta(mNow.length, mPrev.length), '#f5a623', () => setList('meetings')],
     ['פגישות שהתקיימו', String(mNow.filter((a) => a.status === 'done').length), `${pct(mNow.length, leads)} מהלידים הגיעו לפגישה`, '#7aa800', () => setList('meetings')],

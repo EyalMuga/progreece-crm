@@ -145,7 +145,7 @@ function SalesBoard({ from, to, reps }: { from: string; to: string; reps: string
   const target = (uid: string | null) => (goals.data ?? []).filter((g) => g.metric === 'won' && months.has(g.month.slice(0, 7)) && (uid ? g.user_id === uid : !g.user_id)).reduce((t, g) => t + Number(g.target), 0)
   const teamTarget = target(null)
   const board: [string, number, string, string, string, string][] = [
-    ['מתעניינים', L.handled, 'טופלו בתקופה', `${L.leads - L.ret} מתעניינים חדשים (${pct(L.leads - L.ret, L.leads)})`, `${L.nr} לא רלוונטי (${pct(L.nr, L.leads)})`, '#4447ee'],
+    ['מתעניינים', L.handled, 'טופלו בתקופה', `${L.leads - L.ret} מתעניינים חדשים (${pct(L.leads - L.ret, L.leads)})`, `${L.nr} לא רלוונטי (${pct(L.nr, L.leads)})`, '#29abe2'],
     ['פגישות', ms.length, 'נקבעו בתקופה', `${again.length} פגישה 2+ (${pct(again.length, ms.length)})`, `${cancelledM} בוטלו (${pct(cancelledM, ms.length + cancelledM)})`, '#f5a623'],
     ['הזדמנויות מכירה', opened.length, 'נפתחו בתקופה', `${opened.filter((o) => o.status === 'won').length} הפכו לעסקה (${pct(opened.filter((o) => o.status === 'won').length, opened.length)})`, `${lost.length} לא רלוונטי (${pct(lost.length, opened.length)})`, '#a763c9'],
     ['עסקאות', won.length, 'נחתמו', moneyAll(sumByCur(won)), `${lost.length} בוטלו`, '#8cc63f'],
@@ -213,7 +213,7 @@ function SalesBoard({ from, to, reps }: { from: string; to: string; reps: string
           const labels = Array.from({ length: 6 }, (_, i) => { const d = new Date(a + i * step); return `${d.getDate()}.${d.getMonth() + 1}` })
           return <Lines labels={labels} series={[
             { name: 'התקופה הנמדדת (€ אלפים)', color: '#8cc63f', values: labels.map((_, i) => Math.round(sumIn(a + i * step, a + (i + 1) * step + (i === 5 ? 1 : 0)) / 1000)) },
-            { name: 'התקופה הקודמת (€ אלפים)', color: '#4447ee', values: labels.map((_, i) => Math.round(sumIn(a - (b - a) + i * step, a - (b - a) + (i + 1) * step) / 1000)) },
+            { name: 'התקופה הקודמת (€ אלפים)', color: '#29abe2', values: labels.map((_, i) => Math.round(sumIn(a - (b - a) + i * step, a - (b - a) + (i + 1) * step) / 1000)) },
           ]} />
         })()}
       </section>
@@ -222,7 +222,7 @@ function SalesBoard({ from, to, reps }: { from: string; to: string; reps: string
         <table className="tbl mt-3">
           <thead>
             <tr><th rowSpan={2}>שם הנציג</th>
-              {([['מתעניינים שטופלו', 3, '#4447ee'], ['פגישות', 3, '#f5a623'], ['הזדמנויות מכירה', 4, '#a763c9'], ['עסקאות', 4, '#8cc63f']] as [string, number, string][]).map(([t, n, c]) => <th key={t} colSpan={n} className="!text-center !text-slate-700" style={{ borderBottom: `3px solid ${c}` }}>{t}</th>)}</tr>
+              {([['מתעניינים שטופלו', 3, '#29abe2'], ['פגישות', 3, '#f5a623'], ['הזדמנויות מכירה', 4, '#a763c9'], ['עסקאות', 4, '#8cc63f']] as [string, number, string][]).map(([t, n, c]) => <th key={t} colSpan={n} className="!text-center !text-slate-700" style={{ borderBottom: `3px solid ${c}` }}>{t}</th>)}</tr>
             <tr>{head2.map((h) => <th key={h} className="!text-center">{h}</th>)}</tr>
           </thead>
           <tbody>

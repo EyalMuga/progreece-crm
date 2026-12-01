@@ -32,7 +32,7 @@ function Media({ m }: { m: Message }) {
   const icon = m.media_type === 'video' ? <Video size={16} /> : m.media_type === 'audio' ? <Mic size={16} /> : m.media_type === 'location' ? <MapPin size={16} /> : <FileText size={16} />
   const label = m.file_name ?? ({ video: 'סרטון', audio: 'הודעה קולית', document: 'קובץ', location: 'מיקום', contact: 'איש קשר' } as Record<string, string>)[m.media_type] ?? 'קובץ'
   return m.media_url
-    ? <a href={m.media_url} target="_blank" rel="noreferrer" className="mb-1 flex items-center gap-2 rounded-md bg-black/5 px-2 py-1.5 text-[13px] text-[#3526d9] hover:underline">{icon}{label}</a>
+    ? <a href={m.media_url} target="_blank" rel="noreferrer" className="mb-1 flex items-center gap-2 rounded-md bg-black/5 px-2 py-1.5 text-[13px] text-[#1787b8] hover:underline">{icon}{label}</a>
     : <div className="mb-1 flex items-center gap-2 text-[13px] text-slate-500">{icon}{label}</div>
 }
 
@@ -108,7 +108,7 @@ export default function WhatsAppChat({ contactId, chatId, contactName, height = 
         {tpl && (
           <div role="menu" onMouseLeave={() => setTpl(false)} className="anim-pop absolute bottom-full right-2 z-10 mb-1 max-h-64 w-72 overflow-y-auto rounded-[4px] border border-line bg-white py-1 shadow-pop">
             {lookups.templates.filter((t) => t.is_active).map((t) => (
-              <button key={t.id} role="menuitem" onClick={() => { setText(fill(t.body)); setTpl(false) }} className="block w-full px-3 py-2 text-right hover:bg-[#eceefe]">
+              <button key={t.id} role="menuitem" onClick={() => { setText(fill(t.body)); setTpl(false) }} className="block w-full px-3 py-2 text-right hover:bg-[#e9f6fc]">
                 <span className="block text-sm font-semibold text-[#333c44]">{t.name}</span><span className="line-clamp-2 block text-xs text-slate-500">{fill(t.body)}</span>
               </button>
             ))}
