@@ -246,7 +246,7 @@ create index contacts_email on contacts(account_id, lower(email));
 create index contacts_name_trgm on contacts using gin (full_name gin_trgm_ops);
 create index contacts_phone_trgm on contacts using gin (phone_e164 gin_trgm_ops);
 create index contacts_email_trgm on contacts using gin (email gin_trgm_ops);
-create index contacts_legacy on contacts(account_id, legacy_id);
+create unique index contacts_legacy on contacts(account_id, legacy_id) where legacy_id is not null;
 
 create table contact_persons (
   id uuid primary key default gen_random_uuid(),
