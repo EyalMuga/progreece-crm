@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { Fragment, useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { CalendarClock, Printer, Search } from 'lucide-react'
 import { api } from '../lib/api'
@@ -12,7 +12,38 @@ const dayNames = ['א׳', 'ב׳', 'ג׳', 'ד׳', 'ה׳', 'ו׳', 'ש׳']
 const daysWord = (n: number) => (n === 1 ? 'יום אחד' : n === 2 ? 'יומיים' : n === 7 ? 'שבוע' : `${n} ימים`)
 
 /** יומן משימות במבנה של Bmby: רשימה לפי ימים, סימון "בוצע" בלחיצה, ודחייה מהירה בכמה ימים */
-export default function TaskLog({ events, days, loading }: { events: Activity[]; days: Date[]; loading: boolean }) {
+/** לוח חודש קטן: לחיצה על שורה בוחרת את השבוע שלה, כמו ביומן של Bmby */
+function WeekPicker({ cursor, onPick }: { cursor: Date; onPick: (d: Date) => void }) {
+  const [m, setM] = useState(() => new Date(cursor.getFullYear(), cursor.getMonth(), 1))
+  const first = addDays(m, -m.getDay()); const today = new Date()
+  const wk = (d: Date) => addDays(d, -d.getDay()).toDateString()
+  const title = new Intl.DateTimeFormat('he-IL', { month: 'long', year: 'numeric' }).format(m)
+  const nav = (n: number) => setM(new Date(m.getFullYear(), m.getMonth() + n, 1))
+  return (
+    <div className="w-full shrink-0 border-line bg-[#f7f8fc] p-3 lg:w-[218px] lg:border-l">
+      <div className="mb-2 flex items-center justify-between text-[12.5px] font-semibold text-ink">
+        <button aria-label="חודש קודם" className="rounded px-1.5 hover:bg-white" onClick={() => nav(-1)}>›</button>{title}
+        <button aria-label="חודש הבא" className="rounded px-1.5 hover:bg-white" onClick={() => nav(1)}>‹</button>
+      </div>
+      <div className="grid grid-cols-7 text-center text-[11px] text-slate-500">{dayNames.map((n) => <span key={n}>{n}</span>)}</div>
+      {Array.from({ length: 6 }, (_, w) => {
+        const start = addDays(first, w * 7); const on = wk(start) === wk(cursor)
+        return (
+          <button key={w} onClick={() => onPick(start)} title="בחירת השבוע" className={`mt-0.5 grid w-full grid-cols-7 rounded text-center text-[12px] leading-6 [font-variant-numeric:tabular-nums] ${on ? 'bg-brand font-semibold text-white' : 'hover:bg-white'}`}>
+            {Array.from({ length: 7 }, (_, i) => { const d = addDays(start, i); return <span key={i} className={`${!on && d.getMonth() !== m.getMonth() ? 'text-slate-300' : ''} ${!on && sameDay(d, today) ? 'font-bold text-brand' : ''}`}>{d.getDate()}</span> })}
+          </button>
+        )
+      })}
+      <div className="mt-2 flex gap-1 text-[11.5px]">
+        <button className="flex-1 rounded border border-line bg-white py-1 hover:border-brand" onClick={() => { const t = addDays(cursor, -7); onPick(t); setM(new Date(t.getFullYear(), t.getMonth(), 1)) }}>שבוע קודם</button>
+        <button className="flex-1 rounded border border-line bg-white py-1 hover:border-brand" onClick={() => { onPick(today); setM(new Date(today.getFullYear(), today.getMonth(), 1)) }}>השבוע</button>
+        <button className="flex-1 rounded border border-line bg-white py-1 hover:border-brand" onClick={() => { const t = addDays(cursor, 7); onPick(t); setM(new Date(t.getFullYear(), t.getMonth(), 1)) }}>שבוע הבא</button>
+      </div>
+    </div>
+  )
+}
+
+export default function TaskLog({ events, days, loading, cursor, onWeek }: { events: Activity[]; days: Date[]; loading: boolean; cursor: Date; onWeek: (d: Date) => void }) {
   const { userName, lookups, user, openActivity, openContact } = useApp()
   const qc = useQueryClient()
   const [q, setQ] = useState(''); const [kind, setKind] = useState<'' | 'task' | 'meeting'>('')
@@ -51,32 +82,36 @@ export default function TaskLog({ events, days, loading }: { events: Activity[];
         <label className="relative"><Search size={14} className="absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400" /><input className="field !w-52 !py-1.5 !pr-8 text-xs" placeholder="חיפוש בשבוע המסומן" value={q} onChange={(e) => setQ(e.target.value)} /></label>
       </div>
       {(done.error ?? postpone.error) != null && <div className="px-4 pt-2"><ErrorNote error={done.error ?? postpone.error} /></div>}
-      <div id="print-area" className="min-h-0 flex-1 overflow-auto">
-        {!loading && list.length === 0 && <Empty title="אין משימות או פגישות בתקופה הזאת" />}
+      <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
+      <WeekPicker cursor={cursor} onPick={onWeek} />
+      <div id="print-area" className="min-h-0 min-w-0 flex-1 overflow-auto">
+        {!loading && list.length === 0 && <Empty title="אין משימות או פגישות בשבוע הזה" hint="בוחרים שבוע אחר בלוח שמימין." />}
+        <table className="tasklog w-full table-fixed border-collapse text-[12px] leading-[1.35]">
+          <colgroup><col className="w-8" /><col className="w-[92px]" /><col className="w-7" /><col className="w-[112px]" /><col className="w-[150px]" /><col className="w-[128px]" /><col /><col className="w-[66px]" /></colgroup>
+          <thead className="sticky top-0 z-[2]"><tr className="bg-white text-[11px] text-slate-500 shadow-[0_1px_0_#dfe3ea]">{['', 'שעה', '', 'נציג', 'שם המתעניין', 'סטטוס', 'תוכן', ''].map((h, k) => <th key={k} className="px-2 py-1.5 text-right font-semibold">{h}</th>)}</tr></thead>
+          <tbody>
         {days.map((d) => {
           const rows = list.filter((a) => a.start_at && sameDay(new Date(a.start_at), d))
           if (!rows.length) return null
           return (
-            <section key={d.toISOString()}>
-              <h3 className={`sticky top-0 z-[1] border-y border-line bg-[#eef1f7] px-4 py-1.5 text-[13px] font-semibold ${sameDay(d, now) ? 'text-brand' : 'text-ink'}`}><span className="num">{fmtDate(d.toISOString())}</span> {dayNames[d.getDay()]} <span className="font-normal text-slate-500">· {rows.length}</span></h3>
-              <table className="tbl w-full text-[13px]">
-                <tbody>
+            <Fragment key={d.toISOString()}>
+              <tr><td colSpan={8} className={`border-y border-line bg-[#eef1f7] px-3 py-1 text-[12px] font-semibold ${sameDay(d, now) ? 'text-brand' : 'text-ink'}`}>יום {dayNames[d.getDay()]} <span className="num">{fmtDate(d.toISOString())}</span> <span className="font-normal text-slate-500">· {rows.length} · {rows.filter((a) => a.status === 'open').length} פתוחות</span></td></tr>
                   {rows.map((a) => {
                     const late = a.status === 'open' && new Date(a.start_at!) < now
                     const st = lookups.statuses.find((x) => x.id === a.contact_status_id)
                     const tone = a.status === 'done' ? 'text-slate-400' : late ? '!text-alert' : ''
                     return (
-                      <tr key={a.id} className={a.status === 'done' ? 'opacity-70' : ''}>
-                        <td className="w-9 !text-center"><input type="checkbox" aria-label="בוצע" title={a.status === 'done' ? 'בוצע (לחיצה מחזירה לפתוח)' : 'סימון כבוצע'} checked={a.status === 'done'} disabled={done.isPending} onChange={() => done.mutate(a)} /></td>
-                        <td className={`num w-28 whitespace-nowrap ${tone}`}>{fmtTime(a.start_at)} - {fmtTime(a.end_at)}</td>
-                        <td className="w-8 !text-center"><KindIcon kind={a.kind} title={kindLabel[a.kind]} /></td>
-                        <td className={`w-36 whitespace-nowrap ${tone}`}>{userName(a.owner_id)}</td>
-                        <td className="w-44">{a.contact_id ? <ContactLink id={a.contact_id} onOpen={openContact} className={`font-semibold ${tone || 'text-ink'}`}>{a.contact_name || 'ללא שם'}</ContactLink> : <span className="text-slate-400">ללא מתעניין</span>}</td>
-                        <td className={`w-40 ${tone}`}>{st?.name}</td>
-                        <td className={`!whitespace-normal ${tone}`}><button className={`text-right hover:underline ${a.status === 'done' ? 'line-through' : ''}`} onClick={() => openActivity({ activity: a })}>
+                      <tr key={a.id} className={`border-b border-[#eceff4] align-top hover:bg-[#f4f9fd] [&>td]:px-2 [&>td]:py-[5px] ${a.status === 'done' ? 'opacity-60' : ''}`}>
+                        <td className="text-center"><input type="checkbox" aria-label="בוצע" title={a.status === 'done' ? 'בוצע (לחיצה מחזירה לפתוח)' : 'סימון כבוצע'} checked={a.status === 'done'} disabled={done.isPending} onChange={() => done.mutate(a)} /></td>
+                        <td className={`num whitespace-nowrap ${tone}`}>{fmtTime(a.start_at)} - {fmtTime(a.end_at)}</td>
+                        <td className="text-center"><KindIcon kind={a.kind} size={14} title={kindLabel[a.kind]} /></td>
+                        <td className={`truncate ${tone}`} title={userName(a.owner_id)}>{userName(a.owner_id)}</td>
+                        <td className="truncate">{a.contact_id ? <ContactLink id={a.contact_id} onOpen={openContact} className={`font-semibold ${tone || 'text-ink'}`}>{a.contact_name || 'ללא שם'}</ContactLink> : <span className="text-slate-400">ללא מתעניין</span>}</td>
+                        <td className={`truncate ${tone || 'text-slate-600'}`} title={st?.name}>{st?.name}</td>
+                        <td className={tone}><button title={[a.subject, a.body].filter(Boolean).join(' · ')} className={`line-clamp-2 text-right hover:underline ${a.status === 'done' ? 'line-through' : ''}`} onClick={() => openActivity({ activity: a })}>
                           {a.contact_phone && <><bdi dir="ltr" className="num">{a.contact_phone}</bdi>{', '}</>}{[a.subject, a.body].filter(Boolean).join(' · ') || kindLabel[a.kind]}</button></td>
-                        <td className="relative w-24 whitespace-nowrap !text-left">
-                          {a.status === 'open' && <button onClick={() => setMenu(menu === a.id ? null : a.id)} aria-haspopup="menu" title="דחיית המשימה בכמה ימים" className="inline-flex items-center gap-1 rounded border border-line bg-white px-2 py-0.5 text-xs text-slate-600 hover:border-brand hover:text-brand"><CalendarClock size={13} />דחייה</button>}
+                        <td className="relative whitespace-nowrap text-left">
+                          {a.status === 'open' && <button onClick={() => setMenu(menu === a.id ? null : a.id)} aria-haspopup="menu" title="דחיית המשימה בכמה ימים" className="inline-flex items-center gap-1 rounded border border-line bg-white px-1.5 py-px text-[11px] text-slate-600 hover:border-brand hover:text-brand"><CalendarClock size={12} />דחייה</button>}
                           {menu === a.id && (
                             <div role="menu" className="anim-pop absolute left-2 top-full z-20 mt-1 w-44 rounded border border-line bg-white p-1.5 text-right text-[13px] shadow-pop">
                               {[1, 2, 3, 7, 14].map((n) => <button key={n} disabled={postpone.isPending} onClick={() => postpone.mutate({ a, n })} className="block w-full rounded px-2 py-1 text-right hover:bg-[#e9f6fc]">{n === 1 ? 'למחר' : `ב-${daysWord(n)}`}</button>)}
@@ -90,11 +125,12 @@ export default function TaskLog({ events, days, loading }: { events: Activity[];
                       </tr>
                     )
                   })}
-                </tbody>
-              </table>
-            </section>
+            </Fragment>
           )
         })}
+          </tbody>
+        </table>
+      </div>
       </div>
     </div>
   )

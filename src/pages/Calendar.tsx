@@ -82,7 +82,7 @@ export default function Calendar() {
       </div>
       {(q.error ?? move.error) != null && <ErrorNote error={q.error ?? move.error} />}
 
-      {view === 'log' && <TaskLog events={events} days={days} loading={q.isLoading} />}
+      {view === 'log' && <TaskLog events={events} days={days} loading={q.isLoading} cursor={cursor} onWeek={(d) => setCursor(startOfDay(d))} />}
 
       {(view === 'week' || view === 'day') && (
         <div className="card min-h-0 flex-1 overflow-auto">
