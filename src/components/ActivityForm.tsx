@@ -3,7 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from '../lib/api'
 import { useApp, type ActivityInit } from '../lib/store'
 import type { ActivityInput, ActivityKind } from '../lib/types'
-import { kindLabel, toLocalInput } from '../lib/util'
+import { contactHref, kindLabel, toLocalInput } from '../lib/util'
 import { UserRound } from 'lucide-react'
 import { Btn, ErrorNote, Modal } from './ui'
 
@@ -187,8 +187,8 @@ function ContactPicker({ id, name, onPick }: { id: string | null; name: string; 
   useEffect(() => { const t = setTimeout(() => setDeb(q), 150); return () => clearTimeout(t) }, [q])
   const res = useQuery({ queryKey: ['contacts', 'search', deb], queryFn: () => api.searchContacts(deb), enabled: deb.trim().length >= 2 })
   if (id) return (
-    <div className="field flex items-center justify-between"><span className="text-[#333c44]">{name || 'מתעניין'}</span>
-      <span className="flex items-center gap-2"><button type="button" className="text-xs text-slate-500 hover:underline" onClick={() => onPick(null, '')}>החלפה</button><UserRound size={18} className="text-[#9aa5ae]" /></span></div>
+    <div className="field flex items-center justify-between"><a href={contactHref(id)} target="_blank" rel="noreferrer" title="פתיחת כרטיס המתעניין" className="text-[#333c44] hover:text-brand hover:underline">{name || 'מתעניין'}</a>
+      <span className="flex items-center gap-2"><button type="button" className="text-xs text-slate-500 hover:underline" onClick={() => onPick(null, '')}>החלפה</button><a href={contactHref(id)} target="_blank" rel="noreferrer" aria-label="פתיחת כרטיס המתעניין" title="פתיחת כרטיס המתעניין" className="text-[#9aa5ae] hover:text-brand"><UserRound size={18} /></a></span></div>
   )
   return (
     <div className="relative">

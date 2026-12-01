@@ -6,7 +6,7 @@ import { api } from '../lib/api'
 import { useApp } from '../lib/store'
 import type { Activity } from '../lib/types'
 import { addDays, endOfDay, fmtDate, fmtDay, fmtTime, kindLabel, leadStatusLabel, startOfDay, toDateInput } from '../lib/util'
-import { Badge, Btn, Empty, Spinner } from '../components/ui'
+import { Badge, Btn, ContactLink, Empty, Spinner } from '../components/ui'
 import { Donut, Lines, eur } from '../components/charts'
 import type { Goal } from '../lib/types'
 
@@ -20,7 +20,7 @@ export default function Agenda() {
   const [callTab, setCallTab] = useState<'none' | 'in' | 'out' | 'callme'>('none')
   const [sFrom, setSFrom] = useState(toDateInput(addDays(now, -30))); const [sTo, setSTo] = useState(toDateInput(now))
   // סינון נציגים לפאנלים של פגישות ומשימות (כמו ב-Bmby: הכל / ברירת מחדל / בחירה)
-  const [reps, setReps] = useState<string[]>([user.id]); const [draft, setDraft] = useState<string[]>([user.id]); const [repOpen, setRepOpen] = useState(false)
+  const [reps, setReps] = useState<string[]>([user.id]); const [draft, setDraft] = useState<string[]>([user.id]); const [repOpen, setRepOpen] = useState<string | null>(null); const [allLate, setAllLate] = useState(false)
   const [goalMode, setGoalMode] = useState<'money' | 'items'>('money')
   // התאמה אישית: אילו פאנלים מוצגים ואילו מכווצים (נשמר בדפדפן)
   const panelIds: [string, string][] = [['meetings', 'פגישות'], ['tasks', 'משימות'], ['stats', 'סטטיסטיקה מהירה'], ['calls', 'שיחות'], ['incoming', 'לידים נכנסים'], ['leadsChart', 'דוח לידים'], ['media', 'דו"ח מדיה'], ['goals', 'מכירות לפי יעדים']]
@@ -64,12 +64,15 @@ export default function Agenda() {
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-baseline gap-x-3">
           <button className={`text-right text-sm font-semibold text-ink hover:text-brand ${a.status === 'done' ? 'line-through' : ''}`} onClick={() => openActivity({ activity: a })}>{a.subject || kindLabel[a.kind]}</button>
-          {a.contact_id && <button className="text-sm text-slate-500 hover:text-brand hover:underline" onClick={() => openContact(a.contact_id!)}>{a.contact_name}</button>}
+          {a.contact_id && <ContactLink id={a.contact_id} onOpen={openContact} className="text-sm text-slate-500">{a.contact_name}</ContactLink>}
+          {reps.length !== 1 && <span className="rounded bg-[#eef1f7] px-1.5 text-[11px] text-slate-600">{userName(a.owner_id)}</span>}
         </div>
         {(a.body || a.location) && <p className="mt-0.5 truncate text-sm text-slate-600">{[a.body, a.location].filter(Boolean).join(' · ')}</p>}
         {a.contact_phone && <a href={`tel:${a.contact_phone}`} className="num mt-1 inline-flex items-center gap-1.5 text-[0.9rem] text-[#5b6770] hover:text-brand"><Phone size={12} />{a.contact_phone}</a>}
       </div>
-      <span title={userName(a.owner_id)} aria-label={`נציג: ${userName(a.owner_id)}`} className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#dfe4e8] text-[#7b8a97]"><UserRound size={16} /></span>
+      {a.contact_id
+        ? <ContactLink id={a.contact_id} onOpen={openContact} className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#dfe4e8] !text-[#7b8a97] hover:bg-brand hover:!text-white"><UserRound size={16} aria-label={`פתיחת הכרטיס של ${a.contact_name ?? 'המתעניין'}`} /></ContactLink>
+        : <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#eef0f3] text-[#c3cad1]"><UserRound size={16} /></span>}
     </li>
   )
   // פאנל בסגנון Bmby: כותרת, שורת סיכום, וסרגל כלים (רענון, הדפסה, כיווץ) בצד
@@ -110,15 +113,15 @@ export default function Agenda() {
   const gMoney = (goals.data ?? []).find((g) => g.month.slice(0, 7) === month && !g.user_id && g.metric === 'won_value')
   const gItems = (goals.data ?? []).find((g) => g.month.slice(0, 7) === month && !g.user_id && g.metric === 'won')
   const goal = goalMode === 'money' ? gMoney : gItems; const actual = goalMode === 'money' ? s?.won_value ?? 0 : s?.won ?? 0
-  const repFilter = isManager ? (
+  const repFilter = (where: string) => isManager ? (
     <div className="relative">
-      <button onClick={() => { setDraft(reps); setRepOpen(!repOpen) }} className="rounded-lg border border-[#d7dbe3] bg-white px-2.5 py-1 text-xs text-slate-600 hover:border-brand">{reps.length === 0 ? 'כל הנציגים' : reps.length === 1 ? userName(reps[0]) : `${reps.length} נציגים`} ▾</button>
-      {repOpen && (
+      <button title="בחירת נציגי מכירות" onClick={() => { setDraft(reps); setRepOpen(repOpen === where ? null : where) }} className="rounded-lg border border-[#d7dbe3] bg-white px-2.5 py-1 text-xs text-slate-600 hover:border-brand">{reps.length === 0 ? 'כל הנציגים' : reps.length === 1 ? userName(reps[0]) : `${reps.length} נציגים`} ▾</button>
+      {repOpen === where && (
         <div className="anim-pop absolute left-0 top-full z-20 mt-1 w-64 rounded border border-line bg-white p-2 text-[13px] shadow-pop">
           <div className="mb-2 flex items-center gap-3 border-b border-line pb-2">
             <label className="flex items-center gap-1.5"><input type="checkbox" checked={draft.length === 0} onChange={() => setDraft([])} />הכל</label>
             <label className="flex items-center gap-1.5"><input type="checkbox" checked={draft.length === 1 && draft[0] === user.id} onChange={() => setDraft([user.id])} />ברירת מחדל</label>
-            <button className="mr-auto rounded-md bg-brand px-3 py-1 text-xs font-medium text-white" onClick={() => { setReps(draft); setRepOpen(false) }}>אישור</button>
+            <button className="mr-auto rounded-md bg-brand px-3 py-1 text-xs font-medium text-white" onClick={() => { setReps(draft); setRepOpen(null) }}>אישור</button>
           </div>
           <div className="grid grid-cols-2 gap-1">
             {lookups.users.filter((u) => u.is_active).map((u) => <label key={u.id} className="flex items-center gap-1.5 truncate"><input type="checkbox" checked={draft.includes(u.id)} onChange={() => setDraft(draft.includes(u.id) ? draft.filter((x) => x !== u.id) : [...draft, u.id])} />{u.full_name}</label>)}
@@ -147,10 +150,10 @@ export default function Agenda() {
 
       <div className="grid grid-cols-1 items-start gap-4 xl:grid-cols-2">
         <div className="min-w-0 space-y-4">
-          {panel('meetings', 'פגישות', counts(meetings, lateMeetings.length), repFilter, today.isLoading ? <Spinner /> : <>
+          {panel('meetings', 'פגישות', counts(meetings, lateMeetings.length), repFilter('meetings'), today.isLoading ? <Spinner /> : <>
             {group('פגישות להיום')}
             {meetings.length ? <ul className="divide-y divide-line">{meetings.map((a) => item(a))}</ul> : <Empty title="אין פגישות להיום" action={<Btn size="sm" onClick={() => openActivity({ kind: 'meeting' })}>הוספת פגישה</Btn>} />}
-            {lateMeetings.length > 0 && <>{group('פגישות שלא עודכנו', 'text-alert')}<ul className="divide-y divide-line">{lateMeetings.slice(0, 6).map((a) => item(a, true))}</ul></>}
+            {lateMeetings.length > 0 && <>{group('פגישות שלא עודכנו', 'text-alert')}<ul className="divide-y divide-line">{lateMeetings.slice(0, 30).map((a) => item(a, true))}</ul></>}
           </>)}
 
           {panel('stats', 'סטטיסטיקה מהירה', '', <span className="flex flex-wrap items-center gap-1 text-xs"><input type="date" aria-label="מתאריך" className="field !w-auto !px-2 !py-1 text-xs" value={sFrom} max={sTo} onChange={(e) => setSFrom(e.target.value)} /><input type="date" aria-label="עד תאריך" className="field !w-auto !px-2 !py-1 text-xs" value={sTo} min={sFrom} onChange={(e) => setSTo(e.target.value)} /></span>, <>
@@ -189,10 +192,11 @@ export default function Agenda() {
             ) : <Empty title="לא נכנסו לידים ב-7 הימים האחרונים" />, ['leads'])}
         </div>
 
-        {panel('tasks', 'משימות', counts(tasks, lateTasks.length), <span className="text-xs text-slate-500">{reps.length === 0 ? 'כל הנציגים' : reps.map((r) => userName(r)).join(', ')}</span>, today.isLoading || overdue.isLoading ? <Spinner /> : <>
+        {panel('tasks', 'משימות', counts(tasks, lateTasks.length), repFilter('tasks') ?? <span className="text-xs text-slate-500">{userName(user.id)}</span>, today.isLoading || overdue.isLoading ? <Spinner /> : <>
           {group('משימות להיום')}
           {tasks.length ? <ul className="divide-y divide-line">{tasks.map((a) => item(a))}</ul> : <Empty title="אין משימות להיום" action={<Btn size="sm" onClick={() => openActivity({ kind: 'task' })}>הוספת משימה</Btn>} />}
-          {lateTasks.length > 0 && <>{group(`משימות שלא עודכנו (${lateTasks.length})`, 'text-alert')}<ul className="divide-y divide-line">{lateTasks.slice(0, 30).map((a) => item(a, true))}</ul></>}
+          {lateTasks.length > 0 && <>{group(`משימות שלא עודכנו (${lateTasks.length})`, 'text-alert')}<ul className="divide-y divide-line">{lateTasks.slice(0, allLate ? 500 : 30).map((a) => item(a, true))}</ul>
+            {lateTasks.length > 30 && <button className="w-full border-t border-line py-2 text-xs text-brand hover:bg-[#f4f6fb]" onClick={() => setAllLate(!allLate)}>{allLate ? 'הצגת 30 הראשונות' : `הצגת כל ${lateTasks.length} המשימות`}</button>}</>}
         </>)}
       </div>
 
