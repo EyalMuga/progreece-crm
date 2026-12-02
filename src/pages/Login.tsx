@@ -1,11 +1,10 @@
 import { tx, lang, langName, setLang, type Lang } from '../lib/i18n'
 import { useState, type FormEvent } from 'react'
-import { CalendarCheck, Eye, EyeOff, KeyRound, Megaphone } from 'lucide-react'
-import { Mark } from '../components/Brand'
+import { ArrowLeft, Eye, EyeOff } from 'lucide-react'
 import { useQueryClient } from '@tanstack/react-query'
 import { api } from '../lib/api'
+import { ErrorNote } from '../components/ui'
 import type { Session } from '../lib/types'
-import { Btn, ErrorNote } from '../components/ui'
 
 /** הודעות השגיאה של שרת ההזדהות מגיעות באנגלית; מתרגמים את הנפוצות */
 function authError(err: unknown): unknown {
@@ -35,48 +34,33 @@ export default function Login({ session }: { session: Exclude<Session, { state: 
       await qc.invalidateQueries({ queryKey: ['session'] })
     } catch (err) { setError(authError(err)) } finally { setBusy(false) }
   }
-  // סיפור של ליד אחד, מהכניסה ועד החוזה: זה מה שהמערכת עושה, בלי רשימת יתרונות
-  const story: { Icon: typeof Megaphone; tone: string; title: string; detail: string; when: string }[] = [
-    { Icon: Megaphone, tone: 'bg-brand', title: tx('ליד חדש נכנס'), detail: tx('דנה לוי · פייסבוק · דירה בסלוניקי'), when: tx('לפני 3 שבועות') },
-    { Icon: CalendarCheck, tone: 'bg-violet', title: tx('נקבעה פגישה במשרד'), detail: tx('יום ראשון 10:00 · עם איש המכירות'), when: tx('לפני שבועיים') },
-    { Icon: KeyRound, tone: 'bg-ok', title: tx('נחתם חוזה'), detail: tx('דירה B12 · €154,000'), when: tx('היום') },
-  ]
-  const label = 'mb-1.5 block text-[13px] font-semibold text-ink'
-  const input = 'field !h-12 !rounded-md !px-3.5 !text-[15px]'
+  const label = 'mb-2 block text-[13px] font-medium text-[#3f4a52]'
+  const input = 'h-11 w-full rounded-lg border border-[#dde1e6] bg-white px-3.5 text-[15px] text-[#0b0d10] placeholder:text-[#a3acb5] !outline-none transition hover:border-[#c5ccd3] focus:border-brand focus:ring-4 focus:ring-brand/15'
 
   return (
-    <div className="flex min-h-full flex-col lg:flex-row">
-      {/* צד המותג: אותו משטח כהה של תפריט המערכת, כך שהכניסה מרגישה כמו הדלת של אותו מקום */}
-      <aside className="relative flex shrink-0 flex-col justify-between overflow-hidden bg-rail px-6 py-5 text-white lg:w-[46%] lg:max-w-[680px] lg:px-14 lg:py-11">
-        <img src="/avelon-mark-white.png" alt="" aria-hidden="true" className="pointer-events-none absolute -bottom-24 -end-24 hidden w-[460px] max-w-none opacity-[0.05] lg:block" />
-        <div dir="ltr" className="relative flex items-center gap-3">
-          <Mark size={30} />
-          <span className="text-[20px] font-bold tracking-[0.02em]" style={{ fontFamily: 'var(--font-brand)' }}>Avelon <span className="font-medium text-white/60">CRM</span></span>
-        </div>
-        <div className="relative hidden text-center lg:block">
-          <h2 className="text-[42px] font-semibold leading-[1.1]">{tx('מהליד הראשון עד החוזה')}</h2>
-          <p className="mx-auto mt-3 max-w-[40ch] text-[17px] leading-[1.55] text-white/70">{tx('מערכת ניהול לידים ומכירות לחברות נדל"ן.')}</p>
-          <ol className="relative mx-auto mt-10 max-w-[440px] space-y-4 text-start" aria-label={tx('הדרך של ליד במערכת')}>
-            <span aria-hidden className="absolute bottom-8 start-[31px] top-8 w-0.5 rounded bg-white/25" />
-            {story.map(({ Icon, tone, title, detail, when }, i) => (
-              <li key={title} className="login-rise relative flex items-center gap-3.5 rounded-xl bg-white px-3.5 py-3 text-ink shadow-[0_12px_30px_-14px_rgb(0_0_0/0.45)]" style={{ animationDelay: `${150 + i * 260}ms` }}>
-                <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-white ${tone}`}><Icon size={17} strokeWidth={2} /></span>
-                <span className="min-w-0 flex-1"><span className="block text-[14.5px] font-bold leading-tight">{title}</span><span className="mt-0.5 block truncate text-[13px] text-muted">{detail}</span></span>
-                <span className="shrink-0 self-start text-[11.5px] text-slate-400">{when}</span>
-              </li>
-            ))}
-          </ol>
-        </div>
-        <p className="relative hidden text-[12px] text-white/40 lg:block">© {new Date().getFullYear()} Avelon CRM</p>
-      </aside>
+    // מסך כניסה בהיר ושקט: רשת נקודות עדינה, הילה חלשה בצבע המותג, כותרת אחת וטופס אחד
+    <div className="relative flex min-h-screen flex-col overflow-hidden bg-[#f6f7f9] text-[#0b0d10]">
+      <div aria-hidden className="pointer-events-none absolute inset-0 [background-image:radial-gradient(rgb(11_13_16/0.11)_1px,transparent_1px)] [background-size:22px_22px] [mask-image:radial-gradient(ellipse_65%_55%_at_50%_40%,black,transparent)]" />
+      <div aria-hidden className="pointer-events-none absolute left-1/2 top-[-320px] h-[640px] w-[min(1000px,140vw)] -translate-x-1/2 rounded-full bg-[radial-gradient(closest-side,rgb(41_171_226/0.16),transparent)]" />
 
-      <main className="relative flex flex-1 flex-col items-center justify-center px-4 py-10">
-        <div className="seg absolute end-4 top-4 lg:end-8 lg:top-7" role="group" aria-label={tx('שפת הממשק')}>{(['he', 'en'] as Lang[]).map((l) => <button key={l} type="button" data-on={lang === l} onClick={() => setLang(l, true)}>{langName[l]}</button>)}</div>
-        <form onSubmit={submit} className="w-full max-w-[420px] space-y-5 rounded-2xl border border-line/70 bg-white p-7 shadow-[0_24px_60px_-28px_rgb(67_81_84/0.45)] sm:p-9">
-          <div className="pb-1">
-            <h1 className="text-[30px] font-semibold leading-tight text-ink">{needsAccount ? tx('הקמת חשבון חברה') : mode === 'in' ? tx('ברוכים השבים') : tx('פתיחת חשבון לחברה חדשה')}</h1>
-            <p className="mt-2 text-[15px] leading-6 text-muted">{needsAccount ? tx('מחובר כ-{0}. נשאר להגדיר את החברה.', session.email) : mode === 'in' ? tx('נכנסים עם המייל והסיסמה שקיבלתם ממנהל המערכת.') : tx('ניהול לידים ומכירות לחברות נדל"ן')}</p>
-          </div>
+      <header className="relative flex items-center justify-between px-6 py-5 sm:px-10">
+        <div dir="ltr" className="flex items-center gap-2.5">
+          <img src="/avelon-mark.png" alt="" style={{ height: 22, width: 'auto' }} />
+          <span className="text-[16px] font-bold tracking-[0.01em]" style={{ fontFamily: 'var(--font-brand)' }}>Avelon <span className="font-medium text-[#8a949e]">CRM</span></span>
+        </div>
+        <div role="group" aria-label={tx('שפת הממשק')} className="flex gap-1 text-[12.5px]">
+          {(['he', 'en'] as Lang[]).map((l) => <button key={l} type="button" onClick={() => setLang(l, true)} className={`rounded-md px-2.5 py-1 transition ${lang === l ? 'bg-white font-semibold text-[#0b0d10] shadow-[0_0_0_1px_#e3e6ea]' : 'text-[#6b7680] hover:text-[#0b0d10]'}`}>{langName[l]}</button>)}
+        </div>
+      </header>
+
+      <main className="relative flex flex-1 flex-col items-center justify-center px-5 pb-16 pt-4">
+        <div className="login-rise mb-9 text-center" style={{ animationDelay: '60ms' }}>
+          <h1 className="text-[38px] font-semibold leading-[1.1] tracking-[-0.015em] sm:text-[54px]">{needsAccount ? tx('הקמת חשבון חברה') : mode === 'in' ? tx('מהליד הראשון עד החוזה') : tx('פתיחת חשבון לחברה חדשה')}</h1>
+          <p className="mx-auto mt-4 max-w-[46ch] text-[16px] leading-[1.6] text-[#5d6873] sm:text-[17px]">{needsAccount ? tx('מחובר כ-{0}. נשאר להגדיר את החברה.', session.email) : tx('מערכת ניהול לידים ומכירות לחברות נדל"ן.')}</p>
+        </div>
+
+        <form onSubmit={submit} className="login-rise relative w-full max-w-[400px] space-y-5 rounded-2xl border border-[#e4e7eb] bg-white/90 p-7 shadow-[0_1px_2px_rgb(11_13_16/0.04),0_24px_60px_-24px_rgb(11_13_16/0.18)] backdrop-blur sm:p-8" style={{ animationDelay: '200ms' }}>
+          <span aria-hidden className="absolute inset-x-12 -top-px h-px bg-gradient-to-r from-transparent via-brand/70 to-transparent" />
           {needsAccount ? (
             <>
               <label className="block"><span className={label}>{tx('שם החברה')}</span><input className={input} required value={company} onChange={(e) => setCompany(e.target.value)} /></label>
@@ -87,21 +71,26 @@ export default function Login({ session }: { session: Exclude<Session, { state: 
               <label className="block"><span className={label}>{tx('מייל')}</span><input className={input} type="email" dir="ltr" required autoFocus autoComplete="email" placeholder="name@company.com" value={email} onChange={(e) => setEmail(e.target.value)} /></label>
               <label className="block"><span className={label}>{tx('סיסמה')}</span>
                 <span className="relative block">
-                  <input className={`${input} !pe-12`} type={showPw ? 'text' : 'password'} dir="ltr" required minLength={8} autoComplete={mode === 'in' ? 'current-password' : 'new-password'} value={password} onChange={(e) => setPassword(e.target.value)} />
-                  <button type="button" onClick={() => setShowPw(!showPw)} aria-label={showPw ? tx('הסתרת הסיסמה') : tx('הצגת הסיסמה')} title={showPw ? tx('הסתרת הסיסמה') : tx('הצגת הסיסמה')} className="absolute end-1.5 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-md text-muted hover:bg-sand">{showPw ? <EyeOff size={18} /> : <Eye size={18} />}</button>
+                  <input className={`${input} ${lang === 'he' ? 'pl-11' : 'pr-11'}`} type={showPw ? 'text' : 'password'} dir="ltr" required minLength={8} autoComplete={mode === 'in' ? 'current-password' : 'new-password'} value={password} onChange={(e) => setPassword(e.target.value)} />
+                  <button type="button" onClick={() => setShowPw(!showPw)} aria-label={showPw ? tx('הסתרת הסיסמה') : tx('הצגת הסיסמה')} title={showPw ? tx('הסתרת הסיסמה') : tx('הצגת הסיסמה')} className="absolute end-1 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-md text-[#8a949e] transition hover:bg-[#f1f3f5] hover:text-[#0b0d10]">{showPw ? <EyeOff size={17} /> : <Eye size={17} />}</button>
                 </span>
               </label>
             </>
           )}
           {error != null && <ErrorNote error={error} />}
           {info && <p className="rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-700">{info}</p>}
-          <Btn type="submit" variant="primary" className="!h-12 w-full !rounded-md !text-[16px] !font-semibold" disabled={busy}>{busy ? tx('רגע…') : needsAccount ? tx('הקמת החשבון') : mode === 'in' ? tx('כניסה') : tx('הרשמה')}</Btn>
+          <button type="submit" disabled={busy} className="group flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-[#0b0d10] text-[15px] font-semibold text-white transition hover:bg-[#1d2227] focus-visible:ring-4 focus-visible:ring-brand/25 disabled:opacity-60">
+            {busy ? tx('רגע…') : needsAccount ? tx('הקמת החשבון') : mode === 'in' ? tx('כניסה') : tx('הרשמה')}
+            {!busy && <ArrowLeft size={16} className={`transition ${lang === 'he' ? 'group-hover:-translate-x-0.5' : 'rotate-180 group-hover:translate-x-0.5'}`} />}
+          </button>
           {needsAccount
-            ? <button type="button" className="w-full text-center text-sm text-muted hover:underline" onClick={() => api.signOut()}>{tx('יציאה')}</button>
-            : mode === 'up' ? <a href="./" className="block text-center text-sm text-muted hover:underline">{tx('כבר יש לי משתמש: כניסה')}</a>
-            : <p className="text-center text-[13px] leading-5 text-muted">{tx('שכחתם סיסמה או שאין לכם משתמש? מנהל המערכת מגדיר אותם בהגדרות, תחת משתמשים.')}</p>}
+            ? <button type="button" className="w-full text-center text-[13px] text-[#6b7680] hover:text-[#0b0d10]" onClick={() => api.signOut()}>{tx('יציאה')}</button>
+            : mode === 'up' ? <a href="./" className="block text-center text-[13px] text-[#6b7680] hover:text-[#0b0d10]">{tx('כבר יש לי משתמש: כניסה')}</a>
+            : <p className="text-center text-[12.5px] leading-5 text-[#7b8690]">{tx('שכחתם סיסמה או שאין לכם משתמש? מנהל המערכת מגדיר אותם בהגדרות, תחת משתמשים.')}</p>}
         </form>
       </main>
+
+      <footer className="relative pb-6 text-center text-[12px] text-[#9aa3ac]">© {new Date().getFullYear()} Avelon CRM</footer>
     </div>
   )
 }
