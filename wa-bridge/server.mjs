@@ -14,6 +14,7 @@ import http from 'node:http'
 import fs from 'node:fs'
 import path from 'node:path'
 import crypto from 'node:crypto'
+import { spawn } from 'node:child_process'
 import makeWASocket, { Browsers, DisconnectReason, downloadMediaMessage, fetchLatestBaileysVersion, isJidGroup, jidNormalizedUser, useMultiFileAuthState } from '@whiskeysockets/baileys'
 import QRCode from 'qrcode'
 import pino from 'pino'
@@ -349,9 +350,44 @@ http.createServer(async (req, res) => {
   console.log(`\n  סיסמת השרת לחיבור ב-CRM (BRIDGE_TOKEN):  ${TOKEN}\n`)
 })
 
+// ── כתובת חיצונית (tunnel) ──
+// בלי PUBLIC_URL קבוע, השרת פותח בעצמו כתובת https זמנית (cloudflared) ומודיע ל-CRM על כל כתובת חדשה.
+// אם הכתובת נופלת (שינה של המחשב, ניתוק אינטרנט), השרת פותח חדשה ומעדכן את ה-CRM לבד.
+const TUNNEL = !FIXED_URL && process.env.TUNNEL !== 'off'
+let tunnelProc = null, tunnelFails = 0
+function cloudflaredPath() {
+  const pf = [process.env['ProgramFiles(x86)'], process.env.ProgramFiles, process.env.LOCALAPPDATA && path.join(process.env.LOCALAPPDATA, 'Microsoft', 'WinGet', 'Links')].filter(Boolean)
+  for (const d of pf) for (const f of [path.join(d, 'cloudflared', 'cloudflared.exe'), path.join(d, 'cloudflared.exe')]) if (fs.existsSync(f)) return f
+  return 'cloudflared'
+}
+function announceUrl() {
+  // כל מספר שמחובר ל-CRM מקבל את הכתובת; ה-CRM מעדכן את כל המספרים שעל השרת הזה
+  for (const i of instances.values()) if (i.cfg.webhookUrl) { i.emit({ typeWebhook: 'bridgeUrl', url: PUBLIC_URL, timestamp: Math.floor(Date.now() / 1000) }); break }
+}
+function startTunnel() {
+  if (!TUNNEL || stopping) return
+  const p = spawn(cloudflaredPath(), ['tunnel', '--no-autoupdate', '--url', `http://localhost:${PORT}`], { windowsHide: true })
+  tunnelProc = p
+  const onData = (d) => {
+    const m = String(d).match(/https:\/\/[a-z0-9-]+\.trycloudflare\.com/i)
+    if (m && !/^https:\/\/api\./i.test(m[0]) && m[0] !== PUBLIC_URL) { PUBLIC_URL = m[0]; tunnelFails = 0; console.log(`\n  הכתובת החיצונית של השרת: ${PUBLIC_URL} (מתעדכנת ב-CRM לבד)\n`); setTimeout(announceUrl, 4000) }
+  }
+  p.stdout.on('data', onData); p.stderr.on('data', onData)
+  p.on('error', (e) => { log.warn(`cloudflared לא נמצא (${e.message}). אפשר להריץ את tunnel.bat ידנית.`); if (tunnelProc === p) tunnelProc = null })
+  p.on('exit', () => { if (tunnelProc === p) { tunnelProc = null; if (!stopping) setTimeout(startTunnel, 5000) } })
+}
+// בדיקה כל 2 דקות שהכתובת החיצונית עונה; אחרי 2 כישלונות פותחים כתובת חדשה
+setInterval(async () => {
+  if (!TUNNEL || !tunnelProc || !/^https:/.test(PUBLIC_URL)) return
+  const ok = await fetch(`${PUBLIC_URL}/health`, { signal: AbortSignal.timeout(15000) }).then((r) => r.ok).catch(() => false)
+  tunnelFails = ok ? 0 : tunnelFails + 1
+  if (tunnelFails >= 2) { log.warn('הכתובת החיצונית לא עונה, פותחים חדשה'); tunnelFails = 0; tunnelProc.kill() }
+}, 120000).unref()
+
 // בהפעלה: המספר של החברה וכל מספר שכבר חובר בעבר
 instanceOf('1')
 const instDir = path.join(DATA, 'instances')
 if (fs.existsSync(instDir)) for (const d of fs.readdirSync(instDir)) if (/^\w{1,24}$/.test(d)) instanceOf(d)
 void flush()
-for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, () => { stopping = true; for (const i of instances.values()) i.sock?.end(undefined); saveOutbox(); process.exit(0) })
+startTunnel()
+for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, () => { stopping = true; tunnelProc?.kill(); for (const i of instances.values()) i.sock?.end(undefined); saveOutbox(); process.exit(0) })

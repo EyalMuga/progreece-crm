@@ -22,6 +22,9 @@ async function green(c: Conn, method: string, body?: unknown) {
   const text = await r.text()
   let data: unknown = null
   try { data = text ? JSON.parse(text) : null } catch { data = text }
+  // הכתובת של השרת לא עונה (המחשב כבוי או ישן, או שהכתובת התחלפה ועוד לא עודכנה)
+  if (!r.ok && ([502, 503, 504, 521, 522, 523, 530].includes(r.status) || /^\s*<!doctype html|^\s*<html/i.test(text)))
+    throw new Error('שרת הוואטסאפ לא זמין כרגע. בודקים שהמחשב במשרד דלוק ושחלון "שרת הוואטסאפ של אבלון" פתוח, ומנסים שוב בעוד דקה.')
   if (!r.ok) throw new Error(`WhatsApp ${method}: ${r.status} ${typeof data === 'string' ? data.slice(0, 200) : JSON.stringify(data).slice(0, 200)}`)
   return data as Record<string, unknown> | null
 }
@@ -86,6 +89,13 @@ async function webhook(req: Request, url: URL) {
   const b = await req.json().catch(() => ({})) as Record<string, any>
   const type = b.typeWebhook as string
 
+  // השרת פתח כתובת חיצונית חדשה (tunnel): מעדכנים את כל המספרים שרצים עליו
+  if (type === 'bridgeUrl') {
+    const u = String(b.url ?? '').replace(/\/+$/, '')
+    if (!/^https:\/\/[a-z0-9.-]+$/i.test(u)) return json({ error: 'bad url' }, 400)
+    await admin.from('wa_connections').update({ api_url: u, updated_at: new Date().toISOString() }).eq('account_id', account).eq('api_token', conn.api_token)
+    return json({ ok: true })
+  }
   if (type === 'stateInstanceChanged') {
     await admin.from('wa_connections').update({ state: b.stateInstance, updated_at: new Date().toISOString() }).eq('id', conn.id)
     return json({ ok: true })
