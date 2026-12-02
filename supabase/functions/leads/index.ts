@@ -110,9 +110,22 @@ export function normalize(input: Record<string, unknown>): Record<string, unknow
   return out
 }
 
+// הודעת וואטסאפ אוטומטית לליד חדש (אם הופעלה באוטומציות). רץ ברקע, לא מעכב את התשובה
+function autoWhatsApp(data: unknown) {
+  const d = data as { lead_id?: string; duplicate?: boolean } | null
+  if (!d?.lead_id || d.duplicate) return
+  const p = fetch(`${Deno.env.get('SUPABASE_URL')}/functions/v1/whatsapp?auto=1`, {
+    method: 'POST', headers: { 'content-type': 'application/json', 'x-internal': Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')! }, body: JSON.stringify({ lead_id: d.lead_id }),
+  }).then((r) => r.text()).catch(() => undefined)
+  // deno-lint-ignore no-explicit-any
+  const rt = (globalThis as any).EdgeRuntime
+  if (rt?.waitUntil) rt.waitUntil(p)
+}
+
 async function ingest(key: string, payload: Record<string, unknown>) {
   const { data, error } = await supabase.rpc('ingest_lead_by_key', { p_key: key, payload })
   if (error) return json({ error: error.message }, error.code === '28000' ? 401 : 400)
+  autoWhatsApp(data)
   return json(data)
 }
 
@@ -234,6 +247,7 @@ Deno.serve(async (req) => {
         const { data, error } = byPage
           ? await supabase.rpc('ingest_lead_for_page', { p_page: pageId, payload })
           : await supabase.rpc('ingest_lead_by_key', { p_key: key, payload })
+        if (!error) autoWhatsApp(data)
         results.push(error ? { leadgen_id: v.leadgen_id, error: error.message } : data)
       }
     }

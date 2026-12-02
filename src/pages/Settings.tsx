@@ -2,7 +2,7 @@ import { tx, langName, type Lang } from '../lib/i18n'
 import FacebookConnect from '../components/FacebookConnect'
 import ImportContacts from '../components/ImportContacts'
 import { CompanyBrand } from '../components/CompanyBrand'
-import { useState } from 'react'
+import { useState, useRef } from 'react'
 import { useLocation } from 'react-router-dom'
 import WhatsAppConnect from '../components/WhatsAppConnect'
 import ConnectGuide from '../components/ConnectGuide'
@@ -395,7 +395,7 @@ function Company() {
   const qc = useQueryClient()
   const auto = useMutation({ mutationFn: (v: boolean) => api.updateAccount({ auto_assign: v }), onSuccess: () => qc.invalidateQueries({ queryKey: ['session'] }) })
   return (
-    <div className="card max-w-md space-y-3 p-4">
+    <div className="card max-w-3xl space-y-3 p-4">
       <CompanyBrand />
       <Field label={tx('אזור זמן')}><input className="field" disabled dir="ltr" value={account.timezone} /></Field>
       <label className="flex items-start gap-2 text-sm text-slate-700"><input type="checkbox" className="mt-1" disabled={user.role !== 'admin'} checked={account.auto_assign !== false} onChange={(e) => auto.mutate(e.target.checked)} />
@@ -440,7 +440,61 @@ function Automations() {
         <span className="min-w-0 flex-1"><b className="font-medium text-ink">{tx('לספור מפגשי חתימה בסטטיסטיקות הפגישות')}</b><br /><span className="text-xs text-slate-500">{tx('מפגש חתימה הוא סיום המכירה ולא פגישת מכירה. כשהאפשרות כבויה (ברירת המחדל), הוא לא נספר בפגישות בדף הלידים, בדוחות ובזמני ההמרה, והוא עדיין מופיע ביומן ובכרטיס.')}</span></span>
       </div>
       <p className="text-[11px] text-slate-400">{tx('משימת המשך לא נפתחת אם למתעניין כבר יש משימה או פגישה פתוחה בעתיד, ולא נקבעת לשישי או שבת.')}</p>
+      <AutoWhatsApp admin={admin} st={st} save={(v) => set.mutate({ auto_whatsapp: v })} busy={set.isPending} />
       {set.error != null && <ErrorNote error={set.error} />}
+    </div>
+  )
+}
+
+/** הודעת וואטסאפ אוטומטית לכל ליד שנכנס, מהמספר של החברה */
+function AutoWhatsApp({ admin, st, save, busy }: { admin: boolean; st: AccountSettings; save: (v: NonNullable<AccountSettings['auto_whatsapp']>) => void; busy: boolean }) {
+  const { lookups, account } = useApp()
+  const v = st.auto_whatsapp ?? {}
+  const [text, setText] = useState(v.text ?? tx('היי {שם פרטי}, תודה שפנית ל{חברה}! קיבלנו את הפרטים שלך ונחזור אליך בהקדם 🙂'))
+  const ref = useRef<HTMLTextAreaElement>(null)
+  const wsList: [string, string][] = [['main', tx('ראשי')], ...lookups.projects.filter((p) => p.is_workspace && p.status !== 'archived').map((p) => [p.id, p.name] as [string, string])]
+  const ws = v.workspaces?.length ? v.workspaces : ['main']
+  const fields = ['שם פרטי', 'שם מלא', 'פרויקט', 'נציג', 'חברה']   // השרת מזהה את השמות בעברית
+  const insert = (f: string) => {
+    const el = ref.current, tok = `{${f}}`
+    const at = el?.selectionStart ?? text.length
+    const next = text.slice(0, at) + tok + text.slice(el?.selectionEnd ?? at)
+    setText(next); save({ ...v, text: next })
+    requestAnimationFrame(() => { el?.focus(); el?.setSelectionRange(at + tok.length, at + tok.length) })
+  }
+  const sample: Record<string, string> = { 'שם פרטי': 'דנה', 'שם': 'דנה', 'שם מלא': 'דנה לוי', 'פרויקט': 'Kristalli 4', 'נציג': 'גל', 'חברה': account.name }
+  const preview = text.replace(/\{([^}]+)\}/g, (m, k: string) => sample[k] ?? m)
+  return (
+    <div className="space-y-3 border-t border-line pt-3 text-sm text-slate-700">
+      <div className="flex items-start gap-2">
+        <input type="checkbox" className="mt-1" aria-label={tx('הודעת וואטסאפ אוטומטית לליד חדש')} disabled={!admin || busy} checked={v.on === true} onChange={(e) => save({ ...v, text, on: e.target.checked })} />
+        <span className="min-w-0 flex-1"><b className="font-medium text-ink">{tx('הודעת וואטסאפ אוטומטית לליד חדש')}</b><br />
+          <span className="text-xs text-slate-500">{tx('כל ליד שנכנס מפייסבוק, מהאתר או מכל חיבור אחר מקבל מיד את ההודעה הזו מהוואטסאפ של החברה. ההודעה נרשמת ביומן של המתעניין, והליד נשאר "לא טופל" עד שאיש המכירות מטפל בו.')}</span></span>
+      </div>
+      {(v.on || admin) && (
+        <div className="ms-6 grid gap-3 lg:grid-cols-[1fr_300px]">
+          <div className="space-y-2">
+            <textarea ref={ref} rows={4} className="field" dir="auto" disabled={!admin} value={text} onChange={(e) => setText(e.target.value)} onBlur={() => { if (text !== (v.text ?? '')) save({ ...v, text }) }} />
+            <div className="flex flex-wrap items-center gap-1.5 text-xs">
+              <span className="text-slate-500">{tx('הוספת שדה:')}</span>
+              {fields.map((f) => <button key={f} type="button" disabled={!admin} onClick={() => insert(f)} className="rounded-full border border-line bg-white px-2.5 py-0.5 text-ink hover:border-brand hover:text-brand">{`{${f}}`}</button>)}
+            </div>
+            <div className="flex flex-wrap gap-x-5 gap-y-2 text-xs">
+              <span className="flex items-center gap-1.5"><span className="text-slate-500">{tx('לידים של:')}</span>
+                {wsList.map(([id, name]) => <label key={id} className="flex items-center gap-1"><input type="checkbox" disabled={!admin} checked={ws.includes(id)} onChange={(e) => { const next = e.target.checked ? [...ws, id] : ws.filter((x) => x !== id); if (next.length) save({ ...v, text, workspaces: next }) }} />{name}</label>)}
+              </span>
+              <label className="flex items-center gap-1"><input type="checkbox" disabled={!admin} checked={v.returning === true} onChange={(e) => save({ ...v, text, returning: e.target.checked })} />{tx('לשלוח גם ללידים חוזרים')}</label>
+            </div>
+            <p className="text-[11px] text-slate-400">{tx('לא נשלחת הודעה: לליד שהגיע מוואטסאפ, למספר שקיבל מאיתנו הודעה ב-24 השעות האחרונות, למתעניין חסום או לא רלוונטי, וכשהוואטסאפ של החברה לא מחובר.')}</p>
+          </div>
+          <div>
+            <div className="mb-1 text-xs text-slate-500">{tx('כך זה ייראה אצל הליד:')}</div>
+            <div className="rounded-lg bg-[#efeae2] p-3">
+              <div dir="auto" className="ms-auto w-fit max-w-full whitespace-pre-wrap rounded-lg rounded-se-none bg-[#d9fdd3] px-3 py-2 text-[13.5px] leading-snug text-[#111b21] shadow-sm">{preview || '…'}</div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   )
 }

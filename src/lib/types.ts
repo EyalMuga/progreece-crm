@@ -8,6 +8,7 @@ export interface AccountSettings {
   followup_meeting?: { on?: boolean; days?: number }    // משימת פולואפ אחרי פגישה שהתקיימה
   lead_alert?: { on?: boolean; minutes?: number }       // התראה על ליד שלא טופל (כבוי כברירת מחדל)
   require_next_step?: { on?: boolean }                   // כל ליד מסתיים במשימה או בלא רלוונטי עם סיבה
+  auto_whatsapp?: { on?: boolean; text?: string; returning?: boolean; workspaces?: string[] }   // הודעת וואטסאפ אוטומטית לכל ליד חדש
   signing_in_stats?: { on?: boolean }                   // לספור מפגשי חתימה בסטטיסטיקות הפגישות (כבוי כברירת מחדל)
   onboarded?: boolean                                   // אשף ההקמה הושלם
 }

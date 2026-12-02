@@ -136,12 +136,58 @@ async function webhook(req: Request, url: URL) {
   return json({ ok: true })
 }
 
+// ── הודעה אוטומטית לליד חדש ──
+// נקרא מפונקציית הלידים מיד אחרי שליד נקלט (?auto=1, עם מפתח השירות). ההגדרות בחשבון: settings.auto_whatsapp
+type AutoWa = { on?: boolean; text?: string; returning?: boolean; workspaces?: string[] }
+const fill = (t: string, v: Record<string, string>) => t.replace(/\{(שם פרטי|שם מלא|שם|פרויקט|נציג|חברה)\}/g, (_m, k: string) => v[k] ?? '').replace(/[ \t]{2,}/g, ' ').replace(/ ([,.!?])/g, '$1')
+async function autoMessage(req: Request) {
+  if (req.headers.get('x-internal') !== Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')) return json({ error: 'unauthorized' }, 401)
+  const { lead_id } = await req.json().catch(() => ({})) as { lead_id?: string }
+  const { data: lead } = await admin.from('leads').select('id, account_id, contact_id, project_id, rep_id, media_id, is_returning').eq('id', lead_id ?? '').maybeSingle()
+  if (!lead?.contact_id) return json({ skipped: 'no lead' })
+  const { data: acc } = await admin.from('accounts').select('name, settings').eq('id', lead.account_id).single()
+  const cfg = ((acc?.settings ?? {}) as { auto_whatsapp?: AutoWa }).auto_whatsapp ?? {}
+  if (!cfg.on || !cfg.text?.trim()) return json({ skipped: 'off' })
+  if (lead.is_returning && !cfg.returning) return json({ skipped: 'returning' })
+  const { data: c } = await admin.from('contacts').select('id, first_name, full_name, phone_e164, workspace_id, owner_id, is_blocked, consent_whatsapp, not_relevant').eq('id', lead.contact_id).single()
+  if (!c?.phone_e164 || c.is_blocked || c.consent_whatsapp === false || c.not_relevant) return json({ skipped: 'contact' })
+  const ws = cfg.workspaces?.length ? cfg.workspaces : ['main']
+  if (!ws.includes(c.workspace_id ?? 'main')) return json({ skipped: 'workspace' })
+  // ליד שהגיע מוואטסאפ כבר כתב לנו: לא שולחים לו הודעה אוטומטית
+  if (lead.media_id) {
+    const { data: m } = await admin.from('media_sources').select('name, name_en').eq('id', lead.media_id).maybeSingle()
+    if (/whatsapp|וואטסאפ/i.test(`${m?.name ?? ''} ${m?.name_en ?? ''}`)) return json({ skipped: 'whatsapp lead' })
+  }
+  const { data: conn } = await admin.from('wa_connections').select('*').eq('account_id', lead.account_id).is('user_id', null).maybeSingle() as { data: Conn | null }
+  if (!conn || conn.state !== 'authorized') return json({ skipped: 'not connected' })
+  // לא שולחים פעמיים: כבר נשלחה הודעה למספר הזה ב-24 השעות האחרונות
+  const since = new Date(Date.now() - 24 * 36e5).toISOString()
+  const { count } = await admin.from('messages').select('id', { count: 'exact', head: true }).eq('account_id', lead.account_id).eq('phone_e164', c.phone_e164).eq('direction', 'out').gte('created_at', since)
+  if (count) return json({ skipped: 'recently messaged' })
+  const [{ data: pr }, { data: rep }] = await Promise.all([
+    lead.project_id ? admin.from('projects').select('name').eq('id', lead.project_id).maybeSingle() : Promise.resolve({ data: null }),
+    admin.from('users').select('full_name').eq('id', lead.rep_id ?? c.owner_id ?? '00000000-0000-0000-0000-000000000000').maybeSingle(),
+  ])
+  const first = (c.first_name || c.full_name || '').trim().split(/\s+/)[0] ?? ''
+  const text = fill(cfg.text, { 'שם פרטי': first, 'שם': first, 'שם מלא': c.full_name ?? '', 'פרויקט': pr?.name ?? '', 'נציג': (rep?.full_name ?? '').split(/\s+/)[0] ?? '', 'חברה': acc?.name ?? '' }).trim()
+  const chatId = chatOf(c.phone_e164)
+  const r = await green(conn, 'sendMessage', { chatId, message: text })
+  await admin.from('messages').insert({
+    account_id: lead.account_id, contact_id: c.id, channel: 'whatsapp', direction: 'out', body: text, sender_kind: 'system', sender_name: 'הודעה אוטומטית',
+    chat_id: chatId, phone_e164: c.phone_e164, external_id: (r?.idMessage as string) ?? null, delivery_status: 'sent', wa_connection_id: conn.id,
+  })
+  // ביומן של המתעניין, בלי לסמן את הליד כמטופל
+  await admin.from('activities').insert({ account_id: lead.account_id, contact_id: c.id, kind: 'whatsapp', subject: 'הודעת וואטסאפ אוטומטית', body: text.slice(0, 500), status: 'done', owner_id: lead.rep_id ?? c.owner_id, custom: { auto: 'true', auto_wa_lead: lead.id } })
+  return json({ sent: true })
+}
+
 // ── פעולות מהאפליקציה ──
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response(null, { headers: cors })
   if (req.method !== 'POST') return json({ error: 'use POST' }, 405)
   const url = new URL(req.url)
   if (url.searchParams.get('hook')) return webhook(req, url)
+  if (url.searchParams.get('auto')) return autoMessage(req).catch((e) => json({ error: e instanceof Error ? e.message.split('/waInstance')[0] : 'error' }, 502))
 
   const authz = req.headers.get('Authorization') ?? ''
   const userSb = createClient(URL_, Deno.env.get('SUPABASE_ANON_KEY')!, { global: { headers: { Authorization: authz } } })
