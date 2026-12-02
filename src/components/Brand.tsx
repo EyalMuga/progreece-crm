@@ -1,7 +1,7 @@
-/** הסימן של Avelon בלבן, על אריח בצבע המותג. מתאים לרקע בהיר */
+/** הסימן של Avelon בלבן, על אריח באפור הכהה של תפריט המערכת. מתאים לרקע בהיר, ותואם לפאביקון */
 export function MarkTile({ size = 36, className = '' }: { size?: number; className?: string }) {
   return (
-    <span className={`inline-flex shrink-0 items-center justify-center bg-[linear-gradient(180deg,#29abe2,#1787b8)] shadow-[0_1px_2px_rgb(41_171_226/0.4)] ${className}`} style={{ height: size, width: size, borderRadius: size * 0.24 }}>
+    <span className={`inline-flex shrink-0 items-center justify-center bg-rail ${className}`} style={{ height: size, width: size, borderRadius: size * 0.24 }}>
       <img src="/avelon-mark-white.png" alt="" style={{ height: size * 0.5, width: 'auto' }} />
     </span>
   )
