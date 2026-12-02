@@ -640,6 +640,8 @@ const en: Record<string, string> = {
   "במשרד, סיום המכירה": "At the office, closing the sale",
   "לספור מפגשי חתימה בסטטיסטיקות הפגישות": "Count signing meetings in meeting statistics",
   "מפגש חתימה הוא סיום המכירה ולא פגישת מכירה. כשהאפשרות כבויה (ברירת המחדל), הוא לא נספר בפגישות בדף הלידים, בדוחות ובזמני ההמרה, והוא עדיין מופיע ביומן ובכרטיס.": "A signing meeting closes the sale; it is not a sales meeting. When this is off (the default), it is not counted as a meeting on the leads page, in reports or in conversion times, and it still appears in the calendar and the contact card.",
+  "צוות בפרויקטים": "Project teams",
+  "איש מכירות בצוות של פרויקט מקבל ממנו לידים בסבב, ורואה פרויקט נפרד. אפשר לערוך את הצוות גם בהגדרות ← פרויקטים.": "A salesperson on a project team gets its leads in rotation and sees a separate project. You can also edit the team in Settings → Projects.",
   "רושמים כאן את שם המסמך, כדי שיופיע בתיק הלקוח כ\"ממתין לחתימה\".": "Enter the document name here so it appears in the client's card as \"Awaiting signature\".",
   "כשהלקוח חותם, הסטטוס מתעדכן לבד (אם ה-Webhook של Sign-IL מחובר במרכז הממשקים). אחרת מסמנים \"נחתם\" ידנית.": "When the client signs, the status updates automatically (if the Sign-IL webhook is connected in the integrations center). Otherwise, mark it \"Signed\" manually.",
   "פתיחת Sign-IL": "Open Sign-IL",

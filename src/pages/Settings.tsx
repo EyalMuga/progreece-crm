@@ -183,6 +183,9 @@ function Users() {
   const { lookups, user } = useApp()
   const qc = useQueryClient()
   const [edit, setEdit] = useState<User | null>(null)
+  // הפרויקטים שהמשתמש בצוות שלהם (נשמר בצוות של כל פרויקט)
+  const [teams, setTeams] = useState<string[]>([])
+  const openEdit = (u: User) => { setEdit(u); setTeams(lookups.projects.filter((p) => (p.team_ids ?? []).includes(u.id)).map((p) => p.id)) }
   const [pw, setPw] = useState('')
   const [adding, setAdding] = useState(false)
   const [nf, setNf] = useState({ full_name: '', email: '', phone: '', role: 'rep' as Role, password: '' })
@@ -195,6 +198,10 @@ function Users() {
       const before = lookups.users.find((u) => u.id === edit!.id)
       if (isAdmin && before && before.is_active !== edit!.is_active) await api.adminUsers('set_active', { user_id: edit!.id, active: edit!.is_active })
       if (pw) await api.adminUsers('set_password', { user_id: edit!.id, password: pw })
+      if (isAdmin) for (const p of lookups.projects) {
+        const was = (p.team_ids ?? []).includes(edit!.id), now = teams.includes(p.id)
+        if (was !== now) await api.saveSetting('projects', { id: p.id, team_ids: now ? [...(p.team_ids ?? []), edit!.id] : (p.team_ids ?? []).filter((x) => x !== edit!.id) })
+      }
     },
     onSuccess: () => { setDone(pw ? tx('הסיסמה של {0} הוחלפה.', edit!.full_name) : tx('נשמר.')); setEdit(null); setPw(''); refresh() },
   })
@@ -211,8 +218,9 @@ function Users() {
           <div key={u.id} className={`flex items-center gap-3 px-4 py-2.5 text-sm ${u.is_active ? '' : 'opacity-50'}`}>
             <span className="flex h-7 w-7 items-center justify-center rounded-full text-xs font-semibold text-white" style={{ background: u.color }}>{u.full_name.slice(0, 1)}</span>
             <div className="min-w-0 flex-1"><div className="font-medium text-ink">{u.full_name}</div><div className="truncate text-xs text-slate-500" dir="ltr">{u.email}</div></div>
+            {(() => { const ps = lookups.projects.filter((p) => (p.team_ids ?? []).includes(u.id)).map((p) => p.name); return ps.length ? <span className="hidden max-w-[40%] truncate text-xs text-[#1787b8] sm:inline" title={ps.join(', ')}>{tx('צוות: {0}', ps.join(', '))}</span> : null })()}
             <span className="text-xs text-slate-600">{roleLabel[u.role]}{u.is_active ? '' : tx(' · חסום')}</span>
-            {(isAdmin || u.id === user.id) && <button aria-label={tx('עריכת {0}', u.full_name)} onClick={() => { setEdit({ ...u }); setPw(''); setDone('') }} className="rounded p-1.5 text-slate-400 hover:bg-slate-100 hover:text-brand"><Pencil size={15} /></button>}
+            {(isAdmin || u.id === user.id) && <button aria-label={tx('עריכת {0}', u.full_name)} onClick={() => { openEdit({ ...u }); setPw(''); setDone('') }} className="rounded p-1.5 text-slate-400 hover:bg-slate-100 hover:text-brand"><Pencil size={15} /></button>}
           </div>
         ))}
       </div>
@@ -252,6 +260,18 @@ function Users() {
             <Field label={edit.id === user.id ? tx('סיסמה חדשה (לא חובה)') : tx('סיסמה חדשה למשתמש (לא חובה)')} className="col-span-2">
               <div className="flex gap-2"><input className="field" dir="ltr" autoComplete="new-password" placeholder={tx('השאירו ריק כדי לא לשנות')} value={pw} onChange={(e) => setPw(e.target.value)} />{isAdmin && edit.id !== user.id && <Btn onClick={() => setPw(gen())}>{tx('סיסמה אקראית')}</Btn>}</div>
             </Field>
+            {isAdmin && lookups.projects.some((p) => p.status !== 'archived') && (
+              <fieldset className="col-span-2">
+                <legend className="label">{tx('צוות בפרויקטים')}</legend>
+                <div className="flex flex-wrap gap-1.5">
+                  {lookups.projects.filter((p) => p.status !== 'archived').sort((a, b) => Number(!!b.is_workspace) - Number(!!a.is_workspace)).map((p) => {
+                    const on = teams.includes(p.id)
+                    return <button key={p.id} type="button" aria-pressed={on} onClick={() => setTeams(on ? teams.filter((x) => x !== p.id) : [...teams, p.id])} className={`rounded-full border px-2.5 py-1 text-xs ${on ? 'border-brand bg-brand text-white' : 'border-line bg-white text-slate-600 hover:border-brand'}`}>{p.name}</button>
+                  })}
+                </div>
+                <p className="mt-1 text-xs text-slate-500">{tx('איש מכירות בצוות של פרויקט מקבל ממנו לידים בסבב, ורואה פרויקט נפרד. אפשר לערוך את הצוות גם בהגדרות ← פרויקטים.')}</p>
+              </fieldset>
+            )}
             {isAdmin && edit.id !== user.id && edit.role !== 'admin' && edit.role !== 'manager' && lookups.projects.some((p) => p.is_workspace) && (
               <fieldset className="col-span-2">
                 <legend className="label">{tx('מוגבל לפרויקטים (בלי סימון: רואה לפי ההרשאות הרגילות)')}</legend>
