@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Mark } from './Brand'
 import { NavLink } from 'react-router-dom'
 import NotificationCenter from './NotificationCenter'
+import WaPanel, { readPinned } from './WaPanel'
 import { useQuery } from '@tanstack/react-query'
 import {
   BarChart3, Building2, HelpCircle, CalendarDays, ClipboardList, Gauge as GaugeIcon, HandCoins, LogOut, Mail, Megaphone, Menu, MessageCircle,
@@ -43,6 +44,8 @@ const bottom: Item[] = [groups[0].items[0], groups[1].items[0], groups[2].items[
 export default function Layout({ children }: { children: ReactNode }) {
   const { user, account } = useApp()
   const [menu, setMenu] = useState(false)
+  const [waPinned, setWaPinned] = useState(readPinned)
+  const [waOpen, setWaOpen] = useState(waPinned)
 
   const link = (n: Item, muted = false) => (
     <NavLink key={n.to} to={n.to} end={n.end} onClick={() => setMenu(false)}
@@ -127,11 +130,14 @@ export default function Layout({ children }: { children: ReactNode }) {
             <NavLink to="/soon/help" aria-label={tx('עזרה')} title={tx('עזרה')} className="hidden h-[40px] w-[40px] items-center justify-center rounded-full text-black hover:bg-sand sm:flex"><HelpCircle size={21} strokeWidth={1.5} /></NavLink>
             <AddMenu />
             <NotificationCenter />
-            <WaButton />
+            <WaButton open={waOpen} onToggle={() => setWaOpen((v) => !v)} />
             {account.logo_url ? <img src={account.logo_url} alt={account.name} className="ms-3 hidden h-10 max-w-[120px] shrink-0 object-contain sm:block" /> : <span className="ms-3 hidden h-[40px] w-[40px] shrink-0 items-center justify-center rounded-[6px] bg-badge text-base font-bold text-white sm:flex" title={account.name}>{account.name.slice(0, 1)}</span>}
           </div>
         </header>
-        <main className="min-h-0 flex-1 overflow-y-auto pb-16 lg:pb-0">{children}</main>
+        <div className="relative flex min-h-0 flex-1">
+          <main className="min-h-0 min-w-0 flex-1 overflow-y-auto pb-16 lg:pb-0">{children}</main>
+          {waOpen && <WaPanel pinned={waPinned} onPin={setWaPinned} onClose={() => setWaOpen(false)} />}
+        </div>
         <nav className="fixed inset-x-0 bottom-0 z-30 flex border-t border-line bg-white pb-[env(safe-area-inset-bottom)] lg:hidden">
           {bottom.map((n) => (
             <NavLink key={n.to} to={n.to} end={n.end} className={({ isActive }) => `flex flex-1 flex-col items-center gap-0.5 py-2 text-[11px] ${isActive ? 'font-semibold text-brand' : 'text-slate-500'}`}>
@@ -305,13 +311,13 @@ function ProjectSwitch() {
 }
 
 /** כפתור וואטסאפ בסרגל העליון, עם מספר ההודעות שלא נקראו */
-function WaButton() {
+function WaButton({ open, onToggle }: { open: boolean; onToggle: () => void }) {
   const chats = useQuery({ queryKey: ['messages', 'chats'], queryFn: () => api.listChats(), refetchInterval: 60_000, retry: false })
   const n = (chats.data ?? []).reduce((t, c) => t + c.unread, 0)
   return (
-    <NavLink to="/whatsapp" aria-label={tx('וואטסאפ{0}', n ? tx(': {0} הודעות שלא נקראו', n) : '')} title={tx('וואטסאפ')} className="relative hidden h-8 w-8 items-center justify-center rounded-full bg-[#25d366] text-white shadow-sm hover:bg-[#1ebe5b] sm:flex">
+    <button type="button" onClick={onToggle} aria-pressed={open} aria-label={tx('וואטסאפ{0}', n ? tx(': {0} הודעות שלא נקראו', n) : '')} title={tx('וואטסאפ')} className={`relative hidden h-8 w-8 items-center justify-center rounded-full bg-[#25d366] text-white shadow-sm hover:bg-[#1ebe5b] sm:flex ${open ? 'ring-2 ring-[#25d366]/40 ring-offset-2' : ''}`}>
       <MessageCircle size={18} strokeWidth={2.2} />
       {n > 0 && <span className="num absolute -end-1.5 -top-1.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-alert px-1 text-[10px] font-bold text-white ring-2 ring-white">{n > 99 ? '99+' : n}</span>}
-    </NavLink>
+    </button>
   )
 }
