@@ -78,7 +78,7 @@ export default function Layout({ children }: { children: ReactNode }) {
           <Avatar name={user.full_name} color="#ffffff" size={30} />
           <div className="min-w-0 flex-1 text-xs"><div className="truncate text-white">{user.full_name}</div><div className="text-white/45">{roleLabel[user.role]}</div></div>
           <button onClick={() => switchLang(user.id, lang === 'he' ? 'en' : 'he')} title={tx('שפת הממשק')} className="rounded-lg px-1.5 py-1 text-[11px] font-semibold text-white/70 hover:bg-white/10 hover:text-white">{lang === 'he' ? 'EN' : 'עב'}</button>
-          <button onClick={() => api.signOut()} aria-label={tx('יציאה')} title={tx('יציאה')} className="rounded-lg p-1.5 text-white/55 hover:bg-white/10 hover:text-white"><LogOut size={16} /></button>
+          <button onClick={() => api.signOut()} className="flex items-center gap-1.5 rounded-lg border border-white/25 px-2.5 py-1.5 text-xs text-white hover:bg-white/10"><LogOut size={15} className="rtl:-scale-x-100" />{tx('יציאה')}</button>
         </div>
       </div>
     </div>
@@ -122,6 +122,7 @@ export default function Layout({ children }: { children: ReactNode }) {
           <div className="flex min-w-0 flex-1 justify-center"><GlobalSearch /></div>
           <div className="flex shrink-0 items-center justify-end gap-1 sm:gap-2.5 lg:min-w-64 [&_svg]:lg:h-[24px] [&_svg]:lg:w-[24px]">
             {/* סדר כמו ב-Bmby: הגדרות, עזרה, חדש, התראות, וואטסאפ, לוגו */}
+            <button type="button" onClick={() => api.signOut()} aria-label={tx('יציאה מהמערכת')} title={tx('יציאה מהמערכת')} className="hidden h-[40px] w-[40px] items-center justify-center rounded-full text-black hover:bg-[#fde6f0] hover:text-alert sm:flex"><LogOut size={21} strokeWidth={1.5} className="rtl:-scale-x-100" /></button>
             <NavLink to="/settings" aria-label={tx('הגדרות')} title={tx('הגדרות')} className="hidden h-[40px] w-[40px] items-center justify-center rounded-full text-black hover:bg-sand sm:flex"><Cog size={21} strokeWidth={1.5} /></NavLink>
             <NavLink to="/soon/help" aria-label={tx('עזרה')} title={tx('עזרה')} className="hidden h-[40px] w-[40px] items-center justify-center rounded-full text-black hover:bg-sand sm:flex"><HelpCircle size={21} strokeWidth={1.5} /></NavLink>
             <AddMenu />
