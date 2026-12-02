@@ -7,7 +7,7 @@ import { createClient } from 'npm:@supabase/supabase-js@2'
 
 const URL_ = Deno.env.get('SUPABASE_URL')!
 const admin = createClient(URL_, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, { auth: { persistSession: false } })
-const APP = 'https://progreece-crm.vercel.app'
+const APP = 'https://avelon-crm.vercel.app'
 const APP_ID = Deno.env.get('FB_APP_ID') || '1620493182690730'
 const SECRET = Deno.env.get('FB_APP_SECRET') ?? ''
 const REDIRECT = `${URL_}/functions/v1/facebook`
