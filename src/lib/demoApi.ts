@@ -640,7 +640,8 @@ export const demoApi: Api = {
     const c = findC(contactId)
     await new Promise((r) => setTimeout(r, 900))
     const q = question
-    const answer = /התנגד/.test(q) ? (c.objections ? `ההתנגדות שנרשמה: ${c.objections}.` : 'לא נרשמו התנגדויות בכרטיס. כדאי לשאול בשיחה הבאה מה מעכב אותו.')
+    const answer = /מתכון|עוגה|בדיחה|שיר|מזג אוויר/.test(q) ? 'אני עוזר רק לגבי המתעניין הזה ועבודת המכירה מולו.'
+      : /התנגד/.test(q) ? (c.objections ? `ההתנגדות שנרשמה: ${c.objections}.` : 'לא נרשמו התנגדויות בכרטיס. כדאי לשאול בשיחה הבאה מה מעכב אותו.')
       : /מחפש|רוצה|צורך/.test(q) ? `${c.full_name} ${c.property_need ? `מחפש ${c.property_need}` : 'עוד לא פירט מה הוא מחפש'}. ${c.notes ?? ''}`.trim()
       : /הודעה|נסח|וואטסאפ/.test(q) ? `היי ${c.first_name ?? c.full_name}, כאן מצוות ${'Pro Greece'}. רציתי לבדוק אם יש לך זמן השבוע לשיחה קצרה על האפשרויות שמתאימות לך. מתי נוח לך?`
       : (c.ai_summary ?? `${c.full_name}: במצב הדגמה העוזר עונה מתוך נתוני הדוגמה. במערכת האמיתית הוא קורא את כל הכרטיס, הלידים, הפגישות והוואטסאפ.`)
