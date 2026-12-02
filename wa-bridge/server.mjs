@@ -21,7 +21,9 @@ loadEnv(path.resolve('.env'))
 const PORT = Number(process.env.PORT || 3100)
 const TOKEN = process.env.BRIDGE_TOKEN || ''
 const DATA = path.resolve(process.env.DATA_DIR || './data')
-const PUBLIC_URL = (process.env.PUBLIC_URL || `http://localhost:${PORT}`).replace(/\/+$/, '')
+// בלי PUBLIC_URL (למשל tunnel.bat, שהכתובת שלו מתחלפת): לוקחים את הכתובת שדרכה ה-CRM פנה אלינו בפעם האחרונה
+const FIXED_URL = /^https:\/\//.test(process.env.PUBLIC_URL || '') && !/example\.com/.test(process.env.PUBLIC_URL) ? process.env.PUBLIC_URL.replace(/\/+$/, '') : ''
+let PUBLIC_URL = FIXED_URL || `http://localhost:${PORT}`
 const HISTORY_DAYS = Number(process.env.HISTORY_DAYS || 90)
 const MAX_PER_CHAT = 500
 if (TOKEN.length < 16) { console.error('חסר BRIDGE_TOKEN (לפחות 16 תווים) בקובץ .env'); process.exit(1) }
@@ -294,6 +296,8 @@ http.createServer(async (req, res) => {
     const m = u.pathname.match(/^\/waInstance(\w+)\/(\w+)\/([^/]+)$/)
     if (!m) return json(res, 404, { error: 'not found' })
     if (!safeEq(m[3], TOKEN)) return json(res, 401, { error: 'unauthorized' })
+    const host = String(req.headers['x-forwarded-host'] || req.headers.host || '')
+    if (!FIXED_URL && /^[a-z0-9.-]+\.[a-z]{2,}$/i.test(host) && !/^localhost|^127\./.test(host)) PUBLIC_URL = `https://${host}`
     const fn = methods[m[2]]
     if (!fn) return json(res, 404, { error: `unknown method ${m[2]}` })
     const body = req.method === 'POST' ? await readBody(req) : {}
@@ -301,7 +305,11 @@ http.createServer(async (req, res) => {
   } catch (e) {
     return json(res, e.code && e.code < 600 ? e.code : 500, { error: e.message ?? String(e) })
   }
-}).listen(PORT, () => log.info(`WhatsApp bridge on :${PORT}`))
+}).listen(PORT, () => {
+  log.info(`WhatsApp bridge on :${PORT}`)
+  // רק בחלון המקומי: הסיסמה שמדביקים ב-CRM בהגדרות ← וואטסאפ
+  console.log(`\n  סיסמת השרת לחיבור ב-CRM (BRIDGE_TOKEN):  ${TOKEN}\n`)
+})
 
 void connect()
 for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, () => { stopping = true; sock?.end(undefined); saveOutbox(); process.exit(0) })
