@@ -7,7 +7,7 @@ import { useLocation } from 'react-router-dom'
 import WhatsAppConnect from '../components/WhatsAppConnect'
 import ConnectGuide from '../components/ConnectGuide'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Pencil, Trash2 } from 'lucide-react'
+import { Pencil, Sparkles, Trash2 } from 'lucide-react'
 import { api } from '../lib/api'
 import { useApp } from '../lib/store'
 import type { Interface, Role, SettingsTable, User, AccountSettings } from '../lib/types'
@@ -401,6 +401,7 @@ function Company() {
       <label className="flex items-start gap-2 text-sm text-slate-700"><input type="checkbox" className="mt-1" disabled={user.role !== 'admin'} checked={account.auto_assign !== false} onChange={(e) => auto.mutate(e.target.checked)} />
         <span><b className="font-medium text-ink">{tx('סבב נציגים')}</b><br /><span className="text-xs text-slate-500">{tx('ליד שנכנס בלי איש מכירות משויך אוטומטית לנציג הפעיל שקיבל ליד לפני הכי הרבה זמן.')}</span></span></label>
       {auto.error != null && <ErrorNote error={auto.error} />}
+      <AiKey />
       <Automations />
     </div>
   )
@@ -442,6 +443,36 @@ function Automations() {
       <p className="text-[11px] text-slate-400">{tx('משימת המשך לא נפתחת אם למתעניין כבר יש משימה או פגישה פתוחה בעתיד, ולא נקבעת לשישי או שבת.')}</p>
       <AutoWhatsApp admin={admin} st={st} save={(v) => set.mutate({ auto_whatsapp: v })} busy={set.isPending} />
       {set.error != null && <ErrorNote error={set.error} />}
+    </div>
+  )
+}
+
+/** מפתח Anthropic לעוזר ה-AI. נשמר בשרת בלבד ולא מוצג שוב; רואים רק ארבעה תווים אחרונים */
+function AiKey() {
+  const { user } = useApp()
+  const qc = useQueryClient()
+  const admin = user.role === 'admin'
+  const st = useQuery({ queryKey: ['ai-key'], queryFn: () => api.aiKeyStatus() })
+  const [k, setK] = useState('')
+  const save = useMutation({ mutationFn: (v: string | null) => api.setAiKey(v), onSuccess: () => { setK(''); void qc.invalidateQueries({ queryKey: ['ai-key'] }) } })
+  const on = st.data?.configured
+  return (
+    <div className="space-y-2 border-t border-line pt-3 text-sm text-slate-700">
+      <div className="flex items-center gap-2">
+        <Sparkles size={16} className="text-violet" />
+        <b className="font-medium text-ink">{tx('עוזר AI')}</b>
+        <span className={`rounded-full px-2 py-0.5 text-xs ${on ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-500'}`}>{on ? tx('פעיל · מפתח שמסתיים ב-{0}', st.data?.last4 ?? '') : tx('לא מחובר')}</span>
+      </div>
+      <p className="text-xs text-slate-500">{tx('בכרטיס של כל מתעניין אפשר לשאול את העוזר: תקציר, מה הוא מחפש, ההתנגדויות, מה היה בפגישה, הצעד הבא, ולנסח הודעה. העוזר קורא רק את מה שהמשתמש מורשה לראות.')}</p>
+      {admin && (
+        <div className="flex flex-wrap items-center gap-2">
+          <input className="field !w-80 max-w-full" dir="ltr" type="password" autoComplete="off" placeholder={on ? tx('מפתח חדש להחלפה') : 'sk-ant-…'} value={k} onChange={(e) => setK(e.target.value.trim())} />
+          <Btn variant="primary" disabled={k.length < 20 || save.isPending} onClick={() => save.mutate(k)}>{save.isPending ? tx('שומר…') : tx('שמירה')}</Btn>
+          {on && <Btn variant="danger" disabled={save.isPending} onClick={() => { if (window.confirm(tx('להסיר את מפתח ה-AI? העוזר יפסיק לעבוד עד שיוכנס מפתח חדש.'))) save.mutate(null) }}>{tx('הסרה')}</Btn>}
+        </div>
+      )}
+      {admin && <p className="text-[11px] text-slate-400">{tx('יוצרים מפתח ב-console.anthropic.com תחת API Keys. המפתח נשמר בשרת בלבד, לא מוצג שוב ולא נגיש לאף משתמש.')}</p>}
+      {save.error != null && <ErrorNote error={save.error} />}
     </div>
   )
 }

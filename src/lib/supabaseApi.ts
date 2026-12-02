@@ -322,6 +322,16 @@ export function createSupabaseApi(url: string, anonKey: string): Api {
     },
     async listChats() { return check(await sb.from('wa_chats').select('*').order('last_at', { ascending: false }).limit(300)) as WaChat[] },
     async linkChat(chatId, contactId) { check(await sb.from('messages').update({ contact_id: contactId }).eq('chat_id', chatId).is('contact_id', null)) },
+    async aiAsk(contactId, question, history) {
+      const { data, error } = await sb.functions.invoke('ai-summary', { body: { contact_id: contactId, question, history } })
+      if (error) {
+        const body = await (error as { context?: Response }).context?.json?.().catch(() => null)
+        throw new Error(body?.error ?? error.message)
+      }
+      return data as { answer: string }
+    },
+    async aiKeyStatus() { return check(await sb.rpc('ai_key_status')) as { configured: boolean; last4?: string | null; updated_at?: string } },
+    async setAiKey(key) { return check(await sb.rpc('set_ai_key', { p_key: key ?? '' })) as { configured: boolean; last4?: string | null } },
     async aiSummary(contactId) {
       const { data, error } = await sb.functions.invoke('ai-summary', { body: { contact_id: contactId } })
       if (error) {

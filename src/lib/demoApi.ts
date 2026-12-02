@@ -635,6 +635,19 @@ export const demoApi: Api = {
       cost: dim === 'media' ? ((c) => (c == null ? null : Math.round(c * months)))(media.find((m) => m.name === r.key)?.monthly_cost) : null,
     })).sort((a, b) => b.leads - a.leads))
   },
+  async aiAsk(contactId, question) {
+    // בהדגמה אין מודל: תשובה לדוגמה מתוך הנתונים
+    const c = findC(contactId)
+    await new Promise((r) => setTimeout(r, 900))
+    const q = question
+    const answer = /התנגד/.test(q) ? (c.objections ? `ההתנגדות שנרשמה: ${c.objections}.` : 'לא נרשמו התנגדויות בכרטיס. כדאי לשאול בשיחה הבאה מה מעכב אותו.')
+      : /מחפש|רוצה|צורך/.test(q) ? `${c.full_name} ${c.property_need ? `מחפש ${c.property_need}` : 'עוד לא פירט מה הוא מחפש'}. ${c.notes ?? ''}`.trim()
+      : /הודעה|נסח|וואטסאפ/.test(q) ? `היי ${c.first_name ?? c.full_name}, כאן מצוות ${'Pro Greece'}. רציתי לבדוק אם יש לך זמן השבוע לשיחה קצרה על האפשרויות שמתאימות לך. מתי נוח לך?`
+      : (c.ai_summary ?? `${c.full_name}: במצב הדגמה העוזר עונה מתוך נתוני הדוגמה. במערכת האמיתית הוא קורא את כל הכרטיס, הלידים, הפגישות והוואטסאפ.`)
+    return { answer }
+  },
+  async aiKeyStatus() { return { configured: true, last4: 'demo' } },
+  async setAiKey(key) { return { configured: !!key, last4: key ? key.slice(-4) : null } },
   async aiSummary(contactId) {
     // בהדגמה אין מודל: סיכום שמורכב מהנתונים עצמם, כדי להראות איך זה נראה
     const c = findC(contactId); const ls = leads.filter((l) => l.contact_id === contactId)

@@ -1,7 +1,7 @@
 import { tx, txData, SUBJ_NO_ANSWER } from '../lib/i18n'
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Ban, CalendarPlus, FileText, KeyRound, ExternalLink, Check, HandCoins, ListPlus, Mail, Maximize2, MessageCircle, MessageSquare, Minimize2, MoreVertical, Pencil, Phone, Pin, Printer, Sparkles, StickyNote, Table2, Trash2, X } from 'lucide-react'
+import { Ban, CalendarPlus, FileText, KeyRound, ExternalLink, Check, HandCoins, ListPlus, Mail, Maximize2, MessageCircle, MessageSquare, Minimize2, MoreVertical, Pencil, Phone, Pin, Printer, Loader2, Send, Sparkles, StickyNote, Table2, Trash2, X } from 'lucide-react'
 import { KindIcon } from './icons'
 import WhatsAppChat from './WhatsAppChat'
 import { LeadOrigin, LeadOriginButton } from './LeadOrigin'
@@ -282,6 +282,7 @@ function FileTab({ c, onPatch }: { c: Contact; onPatch: (p: ContactInput) => voi
           <p className="mt-1 text-[11px] text-slate-400">{tx('תקציר AI')}{c.ai_summary_at ? tx(', עודכן {0}', timeAgo(c.ai_summary_at)) : ''}{api.mode === 'demo' ? tx(' (בהדגמה מורכב אוטומטית מהנתונים)') : ''}</p>
         </div>}
         {ai.error != null && <div className="mt-2"><ErrorNote error={ai.error} /></div>}
+        <AiAssistant contactId={c.id} contactName={c.full_name} />
       </section>
 
       {/* פרטי המתעניין, במבנה של Bmby */}
@@ -504,6 +505,60 @@ function CallsTab({ contactId }: { contactId: string }) {
 const suggestAt = (days: number) => { const d = new Date(); if (days <= 0) { d.setMinutes(0, 0, 0); d.setHours(d.getHours() + 1); return d } d.setDate(d.getDate() + days); d.setHours(10, 0, 0, 0); return d }
 const mergeReason = (cur: string | null | undefined, r: string) => (!r ? cur ?? null : !cur ? r : cur.includes(r) ? cur : `${cur} · ${r}`)
 const oppStatus: Record<Opportunity['status'], string> = { open: tx('פתוחה'), won: tx('נסגרה'), lost: tx('הפסד'), cancelled: tx('בוטלה') }
+/** עוזר AI בכרטיס: שואלים על המתעניין והוא עונה מתוך כל מה שיש במערכת (לידים, פגישות, הערות, וואטסאפ) */
+function AiAssistant({ contactId, contactName }: { contactId: string; contactName: string }) {
+  const { openActivity, user } = useApp()
+  const qc = useQueryClient()
+  const [q, setQ] = useState('')
+  const [chat, setChat] = useState<{ role: 'user' | 'assistant'; content: string }[]>([])
+  const [saved, setSaved] = useState<number | null>(null)
+  const endRef = useRef<HTMLDivElement>(null)
+  useEffect(() => { setChat([]); setQ('') }, [contactId])
+  const askM = useMutation({
+    mutationFn: (question: string) => api.aiAsk(contactId, question, chat),
+    onMutate: (question) => { setChat((h) => [...h, { role: 'user', content: question }]); setQ('') },
+    onSuccess: (r) => setChat((h) => [...h, { role: 'assistant', content: r.answer }]),
+    onError: () => setChat((h) => h.slice(0, -1)),
+  })
+  useEffect(() => { endRef.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }) }, [chat.length, askM.isPending])
+  const saveNote = useMutation({
+    mutationFn: (i: number) => api.createActivity({ kind: 'note', contact_id: contactId, subject: tx('מהעוזר AI'), body: chat[i].content.slice(0, 4000), status: 'done', owner_id: user.id }),
+    onSuccess: (_d, i) => { setSaved(i); void qc.invalidateQueries({ queryKey: ['activities'] }) },
+  })
+  const chips = [tx('תקציר קצר: מי הוא ומה הוא מחפש'), tx('מה היו ההתנגדויות?'), tx('מה קרה בפגישה האחרונה?'), tx('מה הצעד הבא?'), tx('נסח לי הודעת וואטסאפ להמשך')]
+  const send = (text: string) => { const t = text.trim(); if (t && !askM.isPending) askM.mutate(t) }
+  return (
+    <div className="mt-3 rounded-lg border border-violet/20 bg-white">
+      <div className="flex items-center gap-2 border-b border-violet/10 px-3 py-2 text-[13px] font-semibold text-[#7a3fa0]"><Sparkles size={14} />{tx('העוזר')}
+        <span className="font-normal text-slate-400">{tx('שואלים על המתעניין, והוא עונה מתוך כל מה שיש בכרטיס')}</span>
+        {chat.length > 0 && <button className="ms-auto text-xs font-normal text-slate-400 hover:text-ink" onClick={() => setChat([])}>{tx('שיחה חדשה')}</button>}
+      </div>
+      {chat.length > 0 && (
+        <div className="max-h-[420px] space-y-2.5 overflow-y-auto px-3 py-3">
+          {chat.map((m, i) => m.role === 'user'
+            ? <div key={i} className="ms-auto w-fit max-w-[85%] rounded-2xl rounded-se-sm bg-brand-soft px-3 py-1.5 text-[13.5px] text-ink">{m.content}</div>
+            : <div key={i} className="max-w-[92%]">
+                <div className="whitespace-pre-wrap rounded-2xl rounded-ss-sm bg-[#f6f1fa] px-3 py-2 text-[13.5px] leading-relaxed text-ink">{m.content}</div>
+                <div className="mt-1 flex gap-3 ps-1 text-[11.5px] text-slate-400">
+                  <button className="hover:text-brand" onClick={() => void navigator.clipboard?.writeText(m.content)}>{tx('העתקה')}</button>
+                  <button className="hover:text-brand disabled:opacity-50" disabled={saveNote.isPending || saved === i} onClick={() => saveNote.mutate(i)}>{saved === i ? tx('נשמר כהערה ✓') : tx('שמירה כהערה')}</button>
+                  <button className="hover:text-brand" onClick={() => openActivity({ kind: 'task', contactId, contactName, subject: m.content.split('\n')[0].replace(/^[-–•\s]+/, '').slice(0, 120) })}>{tx('פתיחת משימה')}</button>
+                </div>
+              </div>)}
+          {askM.isPending && <div className="flex w-fit items-center gap-2 rounded-2xl bg-[#f6f1fa] px-3 py-2 text-[13px] text-slate-500"><Loader2 size={14} className="animate-spin" />{tx('קורא את הכרטיס…')}</div>}
+          <div ref={endRef} />
+        </div>
+      )}
+      {askM.error != null && <div className="px-3 pb-2"><ErrorNote error={askM.error} /></div>}
+      {chat.length === 0 && <div className="flex flex-wrap gap-1.5 px-3 pt-2.5">{chips.map((t) => <button key={t} disabled={askM.isPending} onClick={() => send(t)} className="rounded-full border border-violet/25 bg-white px-2.5 py-1 text-[12.5px] text-[#6b3590] hover:bg-[#f6f1fa] disabled:opacity-50">{t}</button>)}</div>}
+      <form className="flex items-center gap-2 px-3 py-2.5" onSubmit={(e) => { e.preventDefault(); send(q) }}>
+        <input className="field !py-1.5" placeholder={tx('שאלה לעוזר, למשל: כמה תקציב הוא אמר שיש לו?')} value={q} onChange={(e) => setQ(e.target.value)} />
+        <Btn size="sm" variant="primary" type="submit" disabled={!q.trim() || askM.isPending}><Send size={14} />{tx('שליחה')}</Btn>
+      </form>
+    </div>
+  )
+}
+
 /** עוד n ימי עבודה (ראשון עד חמישי). שבוע = 7 ימים קלנדריים, ואם יוצא שישי או שבת עוברים לראשון */
 function workdayIn(n: number) {
   const d = new Date()

@@ -285,6 +285,11 @@ export interface Api {
   listRows<T>(table: 'units' | 'interfaces' | 'goals' | 'saved_views' | 'lead_routing_rules', eq?: Record<string, string>): Promise<T[]>
   /** תקציר AI למתעניין + הצעד הבא; נשמר על הכרטיס */
   aiSummary(contactId: string): Promise<{ summary: string; next_step: string; at: string }>
+  /** שאלה חופשית לעוזר ה-AI על מתעניין אחד */
+  aiAsk(contactId: string, question: string, history: { role: 'user' | 'assistant'; content: string }[]): Promise<{ answer: string }>
+  aiKeyStatus(): Promise<{ configured: boolean; last4?: string | null; updated_at?: string }>
+  /** אדמין: שמירה או מחיקה (null) של מפתח Anthropic. המפתח נשמר בשרת בלבד */
+  setAiKey(key: string | null): Promise<{ configured: boolean; last4?: string | null }>
   /** יוצר מפתח חדש לממשק ומחזיר את קישור הקליטה המלא. המפתח מוצג פעם אחת בלבד. */
   createInterfaceKey(interfaceId: string): Promise<{ key: string; url: string }>
   auditLog(from: string, to: string): Promise<(AuditEntry & { contact_id: string | null })[]>
