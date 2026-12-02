@@ -53,10 +53,10 @@ export default function Login({ session }: { session: Exclude<Session, { state: 
           <Mark size={30} />
           <span className="text-[20px] font-bold tracking-[0.02em]" style={{ fontFamily: 'var(--font-brand)' }}>Avelon <span className="font-medium text-white/60">CRM</span></span>
         </div>
-        <div className="relative hidden lg:block">
+        <div className="relative hidden text-center lg:block">
           <h2 className="text-[42px] font-semibold leading-[1.1]">{tx('מהליד הראשון עד החוזה')}</h2>
-          <p className="mt-3 max-w-[40ch] text-[17px] leading-[1.55] text-white/70">{tx('מערכת ניהול לידים ומכירות לחברות נדל"ן.')}</p>
-          <ol className="relative mt-10 max-w-[440px] space-y-4" aria-label={tx('הדרך של ליד במערכת')}>
+          <p className="mx-auto mt-3 max-w-[40ch] text-[17px] leading-[1.55] text-white/70">{tx('מערכת ניהול לידים ומכירות לחברות נדל"ן.')}</p>
+          <ol className="relative mx-auto mt-10 max-w-[440px] space-y-4 text-start" aria-label={tx('הדרך של ליד במערכת')}>
             <span aria-hidden className="absolute bottom-8 start-[31px] top-8 w-0.5 rounded bg-white/25" />
             {story.map(({ Icon, tone, title, detail, when }, i) => (
               <li key={title} className="login-rise relative flex items-center gap-3.5 rounded-xl bg-white px-3.5 py-3 text-ink shadow-[0_12px_30px_-14px_rgb(0_0_0/0.45)]" style={{ animationDelay: `${150 + i * 260}ms` }}>
@@ -101,7 +101,6 @@ export default function Login({ session }: { session: Exclude<Session, { state: 
             : mode === 'up' ? <a href="./" className="block text-center text-sm text-muted hover:underline">{tx('כבר יש לי משתמש: כניסה')}</a>
             : <p className="text-center text-[13px] leading-5 text-muted">{tx('שכחתם סיסמה או שאין לכם משתמש? מנהל המערכת מגדיר אותם בהגדרות, תחת משתמשים.')}</p>}
         </form>
-        <a href="?demo=1" className="mt-6 text-sm text-ink-2 hover:underline">{tx('לצפייה בהדגמה עם נתוני דוגמה')}</a>
       </main>
     </div>
   )
