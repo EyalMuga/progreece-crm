@@ -654,6 +654,7 @@ const en: Record<string, string> = {
   "הצעה": "Offer",
   "נרכש": "Bought",
   "עדכון": "Updated",
+  "פתיחת כרטיס הלקוח": "Open the contact card",
   "רושמים כאן את שם המסמך, כדי שיופיע בתיק הלקוח כ\"ממתין לחתימה\".": "Enter the document name here so it appears in the client's card as \"Awaiting signature\".",
   "כשהלקוח חותם, הסטטוס מתעדכן לבד (אם ה-Webhook של Sign-IL מחובר במרכז הממשקים). אחרת מסמנים \"נחתם\" ידנית.": "When the client signs, the status updates automatically (if the Sign-IL webhook is connected in the integrations center). Otherwise, mark it \"Signed\" manually.",
   "פתיחת Sign-IL": "Open Sign-IL",

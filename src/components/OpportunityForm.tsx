@@ -1,7 +1,7 @@
 import { tx } from '../lib/i18n'
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Printer } from 'lucide-react'
+import { Printer, ExternalLink } from 'lucide-react'
 import { api } from '../lib/api'
 import { useApp, type OppInit } from '../lib/store'
 import type { Opportunity, Unit } from '../lib/types'
@@ -13,7 +13,7 @@ const statusLabel: Record<Opportunity['status'], string> = { open: tx('פתוח�
 
 /** הזדמנות מכירה: פרויקט, יחידה, מחיר, הנחה, צפי. כולל הצעת מחיר להדפסה. */
 export default function OpportunityForm({ init, onClose }: { init: OppInit; onClose: () => void }) {
-  const { lookups, user, account } = useApp()
+  const { lookups, user, account, openContact } = useApp()
   const qc = useQueryClient()
   const o = init.opp
   const [contactId, setContactId] = useState(o?.contact_id ?? init.contactId ?? '')
@@ -80,7 +80,7 @@ export default function OpportunityForm({ init, onClose }: { init: OppInit; onCl
       footer={<>{o && <DeleteBtn className="me-auto" busy={del.isPending} onDelete={() => del.mutate()} />}{contactId && f.price && <Btn className={o ? '' : 'me-auto'} onClick={() => setQuote(true)}>{tx('הצעת מחיר')}</Btn>}<Btn onClick={onClose}>{tx('ביטול')}</Btn><Btn variant="confirm" disabled={!contactId || save.isPending} onClick={() => save.mutate()}>{tx('אישור')}</Btn></>}>
       <div className="grid grid-cols-2 gap-3">
         {contactId ? (
-          <Field label={tx('מתעניין')} className="col-span-2"><div className="field flex justify-between !bg-sand"><span className="font-medium text-ink">{contactName}</span>
+          <Field label={tx('מתעניין')} className="col-span-2"><div className="field flex justify-between !bg-sand"><button type="button" onClick={() => { onClose(); openContact(contactId) }} title={tx('פתיחת כרטיס הלקוח')} className="inline-flex items-center gap-1.5 font-semibold text-brand hover:underline">{contactName}<ExternalLink size={13} /></button>
             {!o && !init.contactId && <button className="text-xs text-slate-500 hover:underline" onClick={() => setContactId('')}>{tx('החלפה')}</button>}</div></Field>
         ) : (
           <Field label={tx('מתעניין')} className="relative col-span-2">
