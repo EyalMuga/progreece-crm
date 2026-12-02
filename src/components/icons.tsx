@@ -9,6 +9,7 @@ const map: Record<ActivityKind | 'noanswer' | 'contact' | 'opp' | 'caller', [typ
   whatsapp: [MessageCircle, '#25d366'], noanswer: [PhoneMissed, '#ed1e79'], contact: [UserPlus, '#29abe2'], opp: [HandCoins, '#a763c9'], caller: [StickyNote, '#f5a623'],
 }
 export function KindIcon({ kind, size = 17, title }: { kind: keyof typeof map; size?: number; title?: string }) {
+  if (kind === 'whatsapp') return <span role={title ? 'img' : undefined} aria-label={title} className="inline-flex"><WaLogo size={size + 1} /></span>
   const [I, color, fill] = map[kind] ?? map.note
   return <I size={size} color={color} fill={fill ? color + '33' : 'none'} strokeWidth={2} aria-label={title} role={title ? 'img' : undefined} className="inline-block shrink-0" />
 }
