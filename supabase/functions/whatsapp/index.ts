@@ -15,16 +15,19 @@ const json = (body: unknown, status = 200) => new Response(JSON.stringify(body),
 
 type Conn = { id: string; account_id: string; user_id: string | null; label: string | null; api_url: string; id_instance: string; api_token: string; hook_token: string; phone: string | null; state: string | null; new_chat_as_lead: boolean }
 
+const UNAVAILABLE = 'שרת הוואטסאפ לא זמין כרגע. בודקים שהמחשב במשרד דלוק ושחלון "שרת הוואטסאפ של אבלון" פתוח, ומנסים שוב בעוד דקה.'
 async function green(c: Conn, method: string, body?: unknown) {
   const base = c.api_url.replace(/\/+$/, '')
+  // שגיאת רשת: הודעה בלי הכתובת המלאה, כי היא כוללת את סיסמת השרת
   const r = await fetch(`${base}/waInstance${c.id_instance}/${method}/${c.api_token}`, body === undefined
     ? { method: 'GET' } : { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
+    .catch(() => { throw new Error(UNAVAILABLE) })
   const text = await r.text()
   let data: unknown = null
   try { data = text ? JSON.parse(text) : null } catch { data = text }
   // הכתובת של השרת לא עונה (המחשב כבוי או ישן, או שהכתובת התחלפה ועוד לא עודכנה)
   if (!r.ok && ([502, 503, 504, 521, 522, 523, 530].includes(r.status) || /^\s*<!doctype html|^\s*<html/i.test(text)))
-    throw new Error('שרת הוואטסאפ לא זמין כרגע. בודקים שהמחשב במשרד דלוק ושחלון "שרת הוואטסאפ של אבלון" פתוח, ומנסים שוב בעוד דקה.')
+    throw new Error(UNAVAILABLE)
   if (!r.ok) throw new Error(`WhatsApp ${method}: ${r.status} ${typeof data === 'string' ? data.slice(0, 200) : JSON.stringify(data).slice(0, 200)}`)
   return data as Record<string, unknown> | null
 }
@@ -328,6 +331,8 @@ Deno.serve(async (req) => {
       default: return json({ error: 'unknown action' }, 400)
     }
   } catch (e) {
-    return json({ error: e instanceof Error ? e.message : String(e) }, 502)
+    // לעולם לא מחזירים את סיסמת השרת בהודעת שגיאה
+    const msg = (e instanceof Error ? e.message : String(e)).split(conn?.api_token || '\u0000').join('***').split(String(body.api_token || '\u0000')).join('***')
+    return json({ error: msg }, 502)
   }
 })

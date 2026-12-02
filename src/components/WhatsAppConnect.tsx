@@ -1,5 +1,5 @@
 import { tx } from '../lib/i18n'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
 import { CheckCircle2, Loader2, QrCode, Smartphone, UserRound } from 'lucide-react'
@@ -40,7 +40,7 @@ function MyWhatsApp() {
   const act = useMutation({ mutationFn: (a: { action: 'logout' | 'disconnect' | 'qr' | 'settings'; body?: Record<string, unknown> }) => api.wa(a.action, { connection_id: id, ...a.body }), onSuccess: refresh })
   const phone = live.data?.phone ?? mine?.phone
 
-  if (all.isLoading) return null
+  if (all.isLoading && !all.isFetchedAfterMount) return null
   return (
     <div className="card space-y-3 p-4">
       <div className="flex flex-wrap items-center gap-3">
@@ -116,7 +116,11 @@ export default function WhatsAppConnect() {
   const { user } = useApp()
   const isAdmin = user.role === 'admin'
   const qc = useQueryClient()
-  const status = useQuery({ queryKey: ['wa', 'status', 'live'], queryFn: () => api.wa<WaStatus>('status'), refetchInterval: (q) => (q.state.data?.state === 'authorized' ? false : 5000) })
+  const status = useQuery({ queryKey: ['wa', 'status', 'live'], queryFn: () => api.wa<WaStatus>('status'), retry: 1, refetchInterval: (q) => (q.state.data?.state === 'authorized' ? false : 5000) })
+  // בדיקה חוזרת אחרי שגיאה מאפסת את השגיאה עד שהתשובה חוזרת; שומרים את האחרונה כדי שהמסך לא יקפוץ
+  const lastErr = useRef<unknown>(null)
+  if (status.error) lastErr.current = status.error
+  else if (status.data) lastErr.current = null
   const st = status.data
   const [f, setF] = useState({ api_url: '', id_instance: '1', api_token: '' })
   const [edit, setEdit] = useState(false)
@@ -129,7 +133,7 @@ export default function WhatsAppConnect() {
   const connect = useMutation({ mutationFn: () => api.wa('connect', f), onSuccess: () => { setEdit(false); setF({ ...f, api_token: '' }); refresh() } })
   const act = useMutation({ mutationFn: (a: { action: 'logout' | 'disconnect' | 'settings' | 'qr'; body?: Record<string, unknown> }) => api.wa(a.action, a.body), onSuccess: refresh })
 
-  if (status.isLoading) return <Spinner />
+  if (status.isLoading && !status.isFetchedAfterMount) return <Spinner />
   const showForm = isAdmin && (!st?.configured || edit)
   return (
     <div className="max-w-3xl space-y-4">
@@ -144,7 +148,7 @@ export default function WhatsAppConnect() {
           <div className="text-xs text-slate-500">{st?.phone ? <>{tx('מספר:')} <span dir="ltr" className="num">+{String(st.phone).replace(/^\+/, '')}</span></> : st?.configured ? tx('השרת מחובר, ממתין לסריקה') : tx('מריצים את שרת הוואטסאפ, מזינים את הכתובת שלו וסורקים את הקוד מהטלפון.')}</div>
         </div>
         {st?.state === 'authorized' && <Link to="/whatsapp" className="ms-auto rounded-[3px] bg-[#00a884] px-3 py-1.5 text-sm font-semibold text-white hover:bg-[#008f72]">{tx('לתיבת הוואטסאפ')}</Link>}
-        {status.error != null && <div className="w-full"><ErrorNote error={status.error} /></div>}
+        {lastErr.current != null && <div className="w-full"><ErrorNote error={lastErr.current} /></div>}
       </div>
 
       {/* QR */}
