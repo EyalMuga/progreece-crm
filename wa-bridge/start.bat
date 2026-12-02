@@ -11,6 +11,11 @@ if exist node_modules goto run
 echo מתקין רכיבים, פעם אחת בלבד...
 call npm install --no-audit --no-fund
 :run
+rem אם שרת ישן עוד רץ ברקע ותופס את הפורט, סוגרים אותו (רק אם זה node)
+for /f "tokens=5" %%p in ('netstat -ano ^| findstr /r /c:":3100 .*LISTENING"') do (
+  tasklist /fi "PID eq %%p" | find /i "node.exe" >nul && taskkill /F /PID %%p >nul && echo נסגר שרת ישן שרץ ברקע.
+)
+timeout /t 2 /nobreak >nul
 echo שרת הוואטסאפ של אבלון רץ. לא לסגור את החלון הזה.
 node server.mjs
 pause
