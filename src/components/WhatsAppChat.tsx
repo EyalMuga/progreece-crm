@@ -7,6 +7,7 @@ import { api } from '../lib/api'
 import { useApp } from '../lib/store'
 import type { Message } from '../lib/types'
 import { ErrorNote, Spinner } from './ui'
+import { useWaNumbers } from './WaInbox'
 
 // היסטוריה נטענת מהטלפון פעם אחת לכל שיחה בכל כניסה למערכת
 const historyLoaded = new Set<string>()
@@ -42,12 +43,14 @@ export default function WhatsAppChat({ contactId, chatId, contactName, height = 
   const { lookups, userName, isManager, user } = useApp()
   const qc = useQueryClient()
   const key = contactId ?? chatId ?? ''
-  const status = useQuery({ queryKey: ['wa', 'status'], queryFn: () => api.waStatus(), staleTime: 60_000 })
+  const { status, numbers, live, byId, label, mine, company } = useWaNumbers()
   const msgs = useQuery({ queryKey: ['messages', 'chat', key], queryFn: () => api.listMessages({ contactId, chatId }), enabled: !!key })
   const [text, setText] = useState('')
   const [tpl, setTpl] = useState(false)
   const box = useRef<HTMLDivElement>(null)
-  const connected = status.data?.configured && status.data.state === 'authorized'
+  // מחובר = לפחות מספר אחד של החברה או של הצוות סרוק ופעיל
+  const connected = live.length > 0
+  const [pick, setPick] = useState<string | null>(null)
 
   // בפתיחה: טעינת ההיסטוריה מהטלפון (פעם אחת) וסימון ההודעות כנקראו
   useEffect(() => {
@@ -63,8 +66,12 @@ export default function WhatsAppChat({ contactId, chatId, contactName, height = 
   }, [key, unread, contactId, chatId, qc])
   useLayoutEffect(() => { box.current?.scrollTo({ top: box.current.scrollHeight }) }, [msgs.data?.length, key])
 
+  // מאיזה מספר שולחים: מה שנבחר, אחרת המספר של ההודעה האחרונה בשיחה, אחרת המספר שלי, אחרת של החברה
+  const lastConn = [...(msgs.data ?? [])].reverse().find((m) => m.wa_connection_id)?.wa_connection_id
+  const isLive = (id?: string | null) => !!id && live.some((n) => n.id === id)
+  const from = [pick, lastConn, mine?.id, company?.id].find(isLive) ?? live[0]?.id ?? null
   const send = useMutation({
-    mutationFn: (t: string) => api.wa('send', { contact_id: contactId, chat_id: contactId ? undefined : chatId, text: t }),
+    mutationFn: (t: string) => api.wa('send', { contact_id: contactId, chat_id: contactId ? undefined : chatId, text: t, connection_id: from ?? undefined }),
     onSuccess: () => { setText(''); for (const k of ['messages', 'activities', 'leads']) void qc.invalidateQueries({ queryKey: [k] }) },
   })
   const submit = () => { const t = text.trim(); if (t && !send.isPending) send.mutate(t) }
@@ -82,7 +89,7 @@ export default function WhatsAppChat({ contactId, chatId, contactName, height = 
       )}
       <div ref={box} className="min-h-0 flex-1 space-y-1 overflow-y-auto px-3 py-3" role="log" aria-label={tx('הודעות וואטסאפ')} aria-live="polite">
         {msgs.isLoading ? <Spinner /> : list.length === 0 ? (
-          <p className="mx-auto mt-10 max-w-xs rounded-md bg-white/80 px-3 py-2 text-center text-xs text-slate-600">{tx('אין עדיין הודעות בשיחה הזו')}{connected ? tx('. ההודעה הראשונה שתישלח מכאן תגיע ללקוח מהמספר של החברה.') : '.'}</p>
+          <p className="mx-auto mt-10 max-w-xs rounded-md bg-white/80 px-3 py-2 text-center text-xs text-slate-600">{tx('אין עדיין הודעות בשיחה הזו')}{connected ? tx('. ההודעה הראשונה שתישלח מכאן תגיע ללקוח מהמספר: {0}.', label(byId(from))) : '.'}</p>
         ) : list.map((m, i) => {
           const out = m.direction === 'out'
           const newDay = i === 0 || new Date(list[i - 1].created_at).toDateString() !== new Date(m.created_at).toDateString()
@@ -96,7 +103,10 @@ export default function WhatsAppChat({ contactId, chatId, contactName, height = 
                   {who && <div className="mb-0.5 text-[11px] font-semibold text-[#1f8a70]">{who}</div>}
                   <Media m={m} />
                   {m.body && <p className="whitespace-pre-wrap break-words text-[#111b21]" dir="auto">{m.body}</p>}
-                  <div className="mt-0.5 flex items-center justify-end gap-1 text-[10.5px] text-slate-500"><span dir="ltr">{time(m.created_at)}</span>{out && <Ticks s={m.delivery_status} />}</div>
+                  <div className="mt-0.5 flex items-center justify-end gap-1 text-[10.5px] text-slate-500">
+                    {numbers.length > 1 && byId(m.wa_connection_id) && <span className="me-1 text-[#1f8a70]" title={tx('מספר הוואטסאפ של ההודעה')}>{label(byId(m.wa_connection_id))}</span>}
+                    <span dir="ltr">{time(m.created_at)}</span>{out && <Ticks s={m.delivery_status} />}
+                  </div>
                 </div>
               </div>
             </div>
@@ -104,7 +114,15 @@ export default function WhatsAppChat({ contactId, chatId, contactName, height = 
         })}
       </div>
       {send.error != null && <div className="px-2"><ErrorNote error={send.error} /></div>}
-      <div className="relative flex items-end gap-2 border-t border-[#d1d7db] bg-[#f0f2f5] px-2 py-2">
+      {live.length > 1 && (
+        <div className="flex items-center gap-2 border-t border-[#d1d7db] bg-[#f0f2f5] px-3 pt-1.5 text-xs text-[#54656f]">
+          <label htmlFor={`wa-from-${key}`}>{tx('שליחה מ:')}</label>
+          <select id={`wa-from-${key}`} value={from ?? ''} onChange={(e) => setPick(e.target.value)} className="rounded border border-[#d1d7db] bg-white px-1.5 py-0.5 text-xs text-ink">
+            {live.map((n) => <option key={n.id} value={n.id}>{label(n)}{n.phone ? ` (+${String(n.phone).replace(/^\+/, '')})` : ''}</option>)}
+          </select>
+        </div>
+      )}
+      <div className={`relative flex items-end gap-2 bg-[#f0f2f5] px-2 py-2 ${live.length > 1 ? '' : 'border-t border-[#d1d7db]'}`}>
         <button type="button" onClick={() => setTpl(!tpl)} aria-label={tx('הודעה מוכנה')} title={tx('הודעה מוכנה')} className="rounded-full p-2 text-[#54656f] hover:bg-black/5"><Paperclip size={19} /></button>
         {tpl && (
           <div role="menu" onMouseLeave={() => setTpl(false)} className="anim-pop absolute bottom-full start-2 z-10 mb-1 max-h-64 w-72 overflow-y-auto rounded-[4px] border border-line bg-white py-1 shadow-pop">

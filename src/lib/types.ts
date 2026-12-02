@@ -64,12 +64,15 @@ export interface LeadCustom { not_relevant_reason?: string; answers?: { q: strin
 export interface Message {
   id: string; contact_id: string | null; channel: 'whatsapp' | 'sms' | 'email'; direction: 'in' | 'out'
   body: string | null; media_url?: string | null; media_type?: string | null; file_name?: string | null
+  wa_connection_id?: string | null
   delivery_status?: string | null; sender_kind: 'user' | 'bot' | 'system' | 'contact'; sender_id?: string | null; sender_name?: string | null
   chat_id: string | null; phone_e164?: string | null; read_at?: string | null; created_at: string
 }
-export interface WaChat { chat_id: string; contact_id: string | null; phone_e164: string | null; name: string; owner_id: string | null; last_body: string | null; last_media: string | null; last_direction: 'in' | 'out'; last_at: string; unread: number }
-export interface WaStatus { configured: boolean; state?: string | null; phone?: string | null; id_instance?: string; new_chat_as_lead?: boolean }
-export type WaAction = 'status' | 'connect' | 'qr' | 'logout' | 'disconnect' | 'settings' | 'send' | 'history' | 'sync_all' | 'read'
+export interface WaChat { chat_id: string; contact_id: string | null; phone_e164: string | null; name: string; owner_id: string | null; last_body: string | null; last_media: string | null; last_direction: 'in' | 'out'; last_at: string; unread: number; last_connection_id?: string | null }
+/** מספר וואטסאפ שמחובר לחברה: של החברה (user_id ריק) או אישי של איש מכירות */
+export interface WaNumber { id: string; user_id: string | null; label: string | null; phone: string | null; state: string | null; new_chat_as_lead?: boolean }
+export interface WaStatus { configured: boolean; state?: string | null; phone?: string | null; id_instance?: string; new_chat_as_lead?: boolean; connection_id?: string; user_id?: string | null; numbers?: WaNumber[] }
+export type WaAction = 'status' | 'connect' | 'qr' | 'logout' | 'disconnect' | 'settings' | 'send' | 'history' | 'sync_all' | 'read' | 'connect_mine'
 export interface Lead {
   id: string; contact_id: string; project_id: string | null; media_id: string | null
   campaign?: string | null; ad_group?: string | null; ad?: string | null

@@ -65,7 +65,7 @@ sections.push(
       { key: 'media_id', label: tx('מקור הגעה'), type: 'select', from: 'media', none: tx('כל המקורות'), def: null },
       { key: 'rep_id', label: tx('איש מכירות'), type: 'select', from: 'users', none: tx('בחירה'), def: null, required: true }, order, active] },
   { id: 'import', title: tx('ייבוא מתעניינים'), hint: tx('העלאת רשימת מתעניינים קיימת מקובץ אקסל או CSV, למשל ייצוא ממערכת קודמת.') },
-  { id: 'whatsapp', title: tx('וואטסאפ'), hint: tx('חיבור המספר של החברה בסריקת QR, כמו WhatsApp Web. אחרי החיבור כל השיחות נכנסות למערכת, ואפשר לכתוב ללקוחות מכרטיס המתעניין ומתיבת הוואטסאפ.') },
+  { id: 'whatsapp', title: tx('וואטסאפ'), hint: tx('המספר של החברה, והוואטסאפ האישי של כל איש מכירות, בסריקת QR כמו WhatsApp Web. כל השיחות נכנסות למערכת, ואפשר לכתוב ללקוחות מכרטיס המתעניין ומתיבת הוואטסאפ.') },
   { id: 'interfaces', title: tx('מרכז ממשקים'), hint: tx('מקורות קליטת לידים: פייסבוק, דפי נחיתה, טפסים ו-API. לכל ממשק קישור משלו, מקור ברירת מחדל ואיש מכירות.'), table: 'interfaces', rows: 'interfaces',
     fields: [name, { key: 'kind', label: tx('סוג'), type: 'select', options: [['form', tx('טופס')], ['api', 'API'], ['webhook', 'Webhook']], def: 'api' },
       { key: 'default_media_id', label: tx('מקור ברירת מחדל'), type: 'select', from: 'media', none: tx('ללא'), def: null },

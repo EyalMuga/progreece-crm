@@ -227,6 +227,12 @@ const emit = (t: 'leads' | 'activities' | 'contacts' | 'messages', e: 'INSERT' |
 /* ── וואטסאפ בהדגמה: שיחות לדוגמה, חיבור מדומה, ומענה אוטומטי של "הלקוח" ── */
 const waMsgs: Message[] = []
 const wa = { configured: false, state: 'notAuthorized' as string, phone: null as string | null, new_chat_as_lead: true }
+// מספר אישי של המשתמש בהדגמה
+let waMine: { state: string; phone: string | null } | null = null
+const waNumbers = () => [
+  ...(wa.configured ? [{ id: 'demo-co', user_id: null, label: null, phone: wa.phone, state: wa.state, new_chat_as_lead: wa.new_chat_as_lead }] : []),
+  ...(waMine ? [{ id: 'demo-me', user_id: me().id, label: me().full_name, phone: waMine.phone, state: waMine.state, new_chat_as_lead: true }] : []),
+]
 const chatOf = (e164: string) => e164.replace(/\D/g, '') + '@c.us'
 const addMsg = (m: Partial<Message> & Pick<Message, 'direction' | 'body' | 'chat_id'>, at = new Date()) => {
   const x: Message = { id: uid(), contact_id: null, channel: 'whatsapp', sender_kind: m.direction === 'in' ? 'contact' : 'user', created_at: iso(at), read_at: m.direction === 'in' ? null : iso(at), delivery_status: m.direction === 'out' ? 'read' : null, ...m }
@@ -669,13 +675,26 @@ export const demoApi: Api = {
   async wa(action, body = {}) {
     const out = (v: unknown) => wait(v) as never
     switch (action) {
-      case 'status': return out({ ...wa })
+      case 'status':
+        if (body.connection_id === 'demo-me') return out(waMine ? { configured: true, ...waMine, connection_id: 'demo-me', user_id: me().id } : { configured: false })
+        return out({ ...wa, connection_id: 'demo-co' })
       case 'connect': Object.assign(wa, { configured: true, state: 'notAuthorized' }); return out({ configured: true, state: wa.state })
+      case 'connect_mine':
+        if (!wa.configured) throw new Error('קודם אדמין מחבר את הוואטסאפ של החברה (הגדרות ← וואטסאפ)')
+        waMine ??= { state: 'notAuthorized', phone: null }; return out({ configured: true, state: waMine.state, connection_id: 'demo-me' })
       case 'qr':
+        if (body.connection_id === 'demo-me' && waMine) {
+          if (body.scanned) { waMine = { state: 'authorized', phone: '972501234567' }; return out({ type: 'alreadyLogged' }) }
+          return out(waMine.state === 'authorized' ? { type: 'alreadyLogged' } : { type: 'demo', message: '' })
+        }
         if (body.scanned) { Object.assign(wa, { state: 'authorized', phone: '972586021864' }); return out({ type: 'alreadyLogged' }) }
         return out(wa.state === 'authorized' ? { type: 'alreadyLogged' } : { type: 'demo', message: '' })
-      case 'logout': Object.assign(wa, { state: 'notAuthorized', phone: null }); return out({ ok: true })
-      case 'disconnect': Object.assign(wa, { configured: false, state: 'notAuthorized', phone: null }); return out({ ok: true })
+      case 'logout':
+        if (body.connection_id === 'demo-me') { if (waMine) waMine = { state: 'notAuthorized', phone: null }; return out({ ok: true }) }
+        Object.assign(wa, { state: 'notAuthorized', phone: null }); return out({ ok: true })
+      case 'disconnect':
+        if (body.connection_id === 'demo-me') { waMine = null; return out({ ok: true }) }
+        Object.assign(wa, { configured: false, state: 'notAuthorized', phone: null }); return out({ ok: true })
       case 'settings': wa.new_chat_as_lead = !!body.new_chat_as_lead; return out({ ok: true })
       case 'history': return out({ imported: 0 })
       case 'sync_all': return out({ imported: 0, next: 0, total: 0, done: true })
@@ -709,7 +728,7 @@ export const demoApi: Api = {
     if (action === 'set_active') { const u = users.find((x) => x.id === body.user_id); if (u) u.is_active = !!body.active }
     return wait({ ok: true })
   },
-  async waStatus() { return wait({ configured: wa.configured, state: wa.state, phone: wa.phone, new_chat_as_lead: wa.new_chat_as_lead }) },
+  async waStatus() { return wait({ configured: wa.configured, state: wa.state, phone: wa.phone, new_chat_as_lead: wa.new_chat_as_lead, connection_id: wa.configured ? 'demo-co' : undefined, numbers: waNumbers() }) },
   async listMessages(q) { return wait(waMsgs.filter((m) => (q.contactId ? m.contact_id === q.contactId : m.chat_id === q.chatId)).sort((a, b) => (a.created_at < b.created_at ? -1 : 1))) },
   async listChats() {
     const by = new Map<string, Message[]>()

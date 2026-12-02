@@ -1,13 +1,11 @@
 import { tx } from '../lib/i18n'
 import { useEffect, useState } from 'react'
-import { useQuery } from '@tanstack/react-query'
 import { Link, useNavigate } from 'react-router-dom'
 import { Maximize2, Pin, PinOff, X } from 'lucide-react'
 import { WaLogo } from './icons'
-import { api } from '../lib/api'
 import { useApp } from '../lib/store'
 import WhatsAppChat from './WhatsAppChat'
-import { WaChatHeader, WaChatList, useWaChats } from './WaInbox'
+import { WaChatHeader, WaChatList, useWaChats, useWaNumbers } from './WaInbox'
 
 const PIN_KEY = 'avelon.waPanelPinned'
 export const readPinned = () => { try { return localStorage.getItem(PIN_KEY) === '1' } catch { return false } }
@@ -17,10 +15,10 @@ export default function WaPanel({ pinned, onPin, onClose }: { pinned: boolean; o
   const nav = useNavigate()
   const { isManager } = useApp()
   const chats = useWaChats()
-  const status = useQuery({ queryKey: ['wa', 'status'], queryFn: () => api.waStatus(), staleTime: 60_000 })
+  const { status, live, mine, company } = useWaNumbers()
   const [sel, setSel] = useState<string | null>(null)
   const cur = (chats.data ?? []).find((c) => c.chat_id === sel) ?? null
-  const connected = status.data?.configured && status.data.state === 'authorized'
+  const connected = live.length > 0
 
   // Esc: חזרה מהשיחה לרשימה, ואז סגירה (כשהחלון לא נעוץ)
   useEffect(() => {
@@ -66,6 +64,11 @@ export default function WaPanel({ pinned, onPin, onClose }: { pinned: boolean; o
       ) : (
         <div className="flex min-h-0 flex-1 flex-col">
           <WaChatList chats={chats.data ?? []} loading={chats.isLoading} sel={sel} onSelect={setSel} filters={['all', 'unread']} />
+          {company && !mine && (
+            <Link to="/settings" state={{ section: 'whatsapp' }} onClick={onClose} className="flex items-center gap-2 border-t border-line px-3 py-2.5 text-sm text-brand hover:bg-[#f5f6f8]">
+              <WaLogo size={18} />{tx('חיבור הוואטסאפ האישי שלי לאבלון')}
+            </Link>
+          )}
         </div>
       )}
     </aside>
