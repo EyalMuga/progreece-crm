@@ -50,7 +50,7 @@ export default function WhatsApp() {
       <div className="mb-3 flex flex-wrap items-center gap-3">
         <h1 className="page-title flex items-center gap-2"><MessageCircle className="text-[#25d366]" />{tx('וואטסאפ')}</h1>
         {unreadTotal > 0 && <span className="rounded-full bg-[#25d366] px-2 py-0.5 text-xs font-bold text-white">{unreadTotal} {tx('לא נקראו')}</span>}
-        <span className="text-sm text-[#5b6770]">
+        <span className="text-sm text-muted">
           {status.data?.configured && status.data.state === 'authorized' ? <>{tx('מחובר')}{status.data.phone ? <> {tx('למספר')} <span dir="ltr" className="num">+{String(status.data.phone).replace(/^\+/, '')}</span></> : ''}</> : tx('לא מחובר')}
         </span>
         {isManager && <Link to="/settings" state={{ section: 'whatsapp' }} className="ms-auto text-sm text-brand hover:underline">{tx('הגדרות החיבור')}</Link>}

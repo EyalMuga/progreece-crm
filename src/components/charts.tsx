@@ -126,9 +126,9 @@ export function Columns({ rows, height = 180, palette = ['#a763c9', '#29abe2', '
     <div className="flex items-end justify-center gap-3 overflow-x-auto px-2" style={{ height: height + 44 }}>
       {rows.map((r, i) => (
         <div key={r.label} className="flex w-16 shrink-0 flex-col items-center justify-end" style={{ height: height + 44 }} title={`${r.label}: ${r.value}`}>
-          <span className="mb-1 text-sm font-bold text-[#3a454e]">{r.value}</span>
+          <span className="mb-1 text-sm font-bold text-[#222]">{r.value}</span>
           <div className="w-11" style={{ height: Math.max(r.value ? 4 : 1, (r.value / max) * height), background: r.value ? palette[i % palette.length] : '#dfe3e8' }} />
-          <span className="mt-1.5 line-clamp-2 h-8 w-full text-center text-[11px] leading-tight text-[#5b6770]">{r.label}</span>
+          <span className="mt-1.5 line-clamp-2 h-8 w-full text-center text-[11px] leading-tight text-muted">{r.label}</span>
         </div>
       ))}
     </div>

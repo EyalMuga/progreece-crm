@@ -65,9 +65,9 @@ export default function ConversionTimes({ from, to, reps }: { from: string; to: 
   const tile = (label: string, items: Item[], get: (i: Item) => number, sub: string) => {
     const v = items.map(get)
     return (
-      <button type="button" onClick={() => setOpen({ title: label, items })} title={tx('לחיצה מציגה את הרשימה')} className="card p-4 text-start hover:ring-1 hover:ring-brand">
-        <div className="text-xs text-slate-500">{label}</div>
-        <div className="mt-1.5 text-[1.7rem] font-bold leading-none text-ink">{fmtDays(median(v))}</div>
+      <button type="button" onClick={() => setOpen({ title: label, items })} title={tx('לחיצה מציגה את הרשימה')} className="card px-[10px] py-2 text-start hover:border-brand">
+        <div className="text-[16px] leading-6 text-ink">{label}</div>
+        <div className="mt-1 text-[26px] font-normal leading-7 text-ink">{fmtDays(median(v))}</div>
         <div className="mt-1.5 text-xs text-slate-500">{tx('חציון')} · {tx('ממוצע {0}', fmtDays(avg(v)))}</div>
         <div className="mt-0.5 text-xs text-slate-400">{sub}</div>
       </button>
@@ -94,7 +94,7 @@ export default function ConversionTimes({ from, to, reps }: { from: string; to: 
 
       <section className="card overflow-hidden">
         <div className="flex flex-wrap items-center gap-3 border-b border-line px-4 py-3">
-          <h2 className="text-[1.05rem] font-semibold text-[#2f3a43]">{tx('זמנים לפי')}</h2>
+          <h2 className="text-[1.05rem] font-semibold text-ink">{tx('זמנים לפי')}</h2>
           <div className="seg"><button data-on={by === 'media'} onClick={() => setBy('media')}>{tx('מקור הגעה')}</button><button data-on={by === 'rep'} onClick={() => setBy('rep')}>{tx('איש מכירות')}</button></div>
         </div>
         <div className="overflow-x-auto">
@@ -130,7 +130,7 @@ function Dist({ title, note, groups, color, cumulative, onOpen }: { title: strin
   let run = 0
   return (
     <section className="card p-4">
-      <h2 className="text-[1.05rem] font-semibold text-[#2f3a43]">{title}</h2>
+      <h2 className="text-[1.05rem] font-semibold text-ink">{title}</h2>
       <p className="mb-3 text-xs text-slate-500">{note} {tx('סה"כ {0}.', total)}</p>
       {total === 0 ? <p className="py-6 text-center text-sm text-slate-400">{tx('אין נתונים בתקופה שנבחרה')}</p> : (
         <ul className="space-y-1">

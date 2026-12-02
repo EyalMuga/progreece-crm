@@ -150,7 +150,7 @@ export default function LeadsOverview() {
                     setOpen({ title: b.title, from: b.from, to: b.to })
                   }}
                   className={`flex h-full min-w-0 max-w-[72px] flex-1 flex-col justify-end outline-none ${b.total ? 'cursor-pointer' : 'cursor-default'}`}>
-                  {buckets.length <= 16 && b.total > 0 && <span className="mb-1 text-center text-[11px] font-semibold text-[#3a454e]">{b.total}</span>}
+                  {buckets.length <= 16 && b.total > 0 && <span className="mb-1 text-center text-[11px] font-semibold text-[#222]">{b.total}</span>}
                   <span className={`flex w-full flex-col-reverse overflow-hidden rounded-t-[5px] transition-opacity ${hover != null && hover !== i ? 'opacity-45' : ''}`} style={{ height: `${b.total ? Math.max(3, (b.total / max) * 88) : 0}%`, minHeight: b.total ? 4 : 0 }}>
                     {parts.map(([id, n]) => (
                       <span key={id} onMouseEnter={() => setHoverSrc(id)} onMouseLeave={() => setHoverSrc(null)} className="block w-full border-t border-white/70 first:border-t-0" style={{ flexGrow: n, flexBasis: 0, background: colorOf(id), filter: hover === i && hoverSrc === id ? 'brightness(0.86)' : undefined }} />

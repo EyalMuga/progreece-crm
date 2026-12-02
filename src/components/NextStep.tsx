@@ -71,7 +71,7 @@ export function NextStepDialog({ contactId, onClose }: { contactId: string; onCl
         <p className="text-xs text-slate-500">{tx('למתעניין לא נשארה משימה פתוחה. כל ליד מסתיים במשימה, או בלא רלוונטי עם סיבה.')}</p>
         {tip && (
           <div className="flex flex-wrap items-center gap-2 rounded-lg bg-brand-soft px-3 py-2">
-            <span className="font-semibold text-[#1787b8]">{tx('מומלץ')}</span><span className="text-[#2f3a43]">{tip.action_text}</span>
+            <span className="font-semibold text-[#1787b8]">{tx('מומלץ')}</span><span className="text-ink">{tip.action_text}</span>
             <Btn size="sm" className="ms-auto" onClick={() => { setKind('task'); setSubject(tip.suggest_subject!); setWhen(toLocalInput(tip.suggest_days ? at10(addDays(new Date(), tip.suggest_days)) : new Date(Date.now() + 36e5))) }}>{tx('שימוש בהצעה')}</Btn>
           </div>
         )}

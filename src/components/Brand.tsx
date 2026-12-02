@@ -12,8 +12,8 @@ export function Wordmark({ size = 28, className = '' }: { size?: number; classNa
   return (
     <span dir="ltr" className={`inline-flex items-center gap-2.5 ${className}`} aria-label="Avelon CRM">
       <MarkTile size={size * 1.15} />
-      <span style={{ fontFamily: 'var(--font-brand)', fontSize: size * 0.8, lineHeight: 1 }} className="font-bold tracking-[-0.01em] text-[#2f3a43]">
-        Avelon <span className="font-medium text-[#7b8a97]" style={{ fontSize: '0.72em' }}>CRM</span>
+      <span style={{ fontFamily: 'var(--font-brand)', fontSize: size * 0.8, lineHeight: 1 }} className="font-bold tracking-[-0.01em] text-ink">
+        Avelon <span className="font-medium text-muted" style={{ fontSize: '0.72em' }}>CRM</span>
       </span>
     </span>
   )

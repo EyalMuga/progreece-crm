@@ -78,19 +78,19 @@ export default function Agenda() {
           {(multi || a.participants.length > 0) && <span className="rounded bg-[#eef1f7] px-1.5 text-[11px] text-slate-600" title={tx('נציג ומשתתפים')}>{[a.owner_id, ...a.participants].map((u) => userName(u)).filter(Boolean).join(', ')}</span>}
         </div>
         {(a.body || a.location) && <p className="mt-0.5 truncate text-sm text-slate-600">{[a.body, a.location].filter(Boolean).join(' · ')}</p>}
-        {a.contact_phone && <a href={`tel:${a.contact_phone}`} className="num mt-1 inline-flex items-center gap-1.5 text-[0.9rem] text-[#5b6770] hover:text-brand"><Phone size={12} />{a.contact_phone}</a>}
+        {a.contact_phone && <a href={`tel:${a.contact_phone}`} className="num mt-1 inline-flex items-center gap-1.5 text-[0.9rem] text-muted hover:text-brand"><Phone size={12} />{a.contact_phone}</a>}
       </div>
       {a.contact_id
-        ? <ContactLink id={a.contact_id} onOpen={openContact} className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#dfe4e8] !text-[#7b8a97] hover:bg-brand hover:!text-white"><UserRound size={16} aria-label={tx('פתיחת הכרטיס של {0}', a.contact_name ?? tx('המתעניין'))} /></ContactLink>
+        ? <ContactLink id={a.contact_id} onOpen={openContact} className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#dfe4e8] !text-muted hover:bg-brand hover:!text-white"><UserRound size={16} aria-label={tx('פתיחת הכרטיס של {0}', a.contact_name ?? tx('המתעניין'))} /></ContactLink>
         : <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#eef0f3] text-[#c3cad1]"><UserRound size={16} /></span>}
     </li>
   )
   // פאנל בסגנון Bmby: כותרת, שורת סיכום, וסרגל כלים (רענון, הדפסה, כיווץ) בצד
-  const tool = (label: string, node: ReactNode, fn: () => void) => <button onClick={fn} aria-label={label} title={label} className="rounded p-1 text-[#9aa5ae] hover:bg-slate-100 hover:text-[#3b4a55]">{node}</button>
+  const tool = (label: string, node: ReactNode, fn: () => void) => <button onClick={fn} aria-label={label} title={label} className="rounded p-1 text-[#9aa5ae] hover:bg-slate-100 hover:text-ink">{node}</button>
   const panel = (id: string, title: string, sub: string, action: ReactNode, body: ReactNode, keys: string[] = ['activities']) => hidden.includes(id) ? null : (
     <section className="card min-w-0 overflow-hidden" data-panel={id}>
       <header className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-line px-3 py-2">
-        <h2 className="text-[1.12rem] font-normal text-[#2f3a43]">{title}</h2><span className="text-[0.9rem] text-[#5b6770]">{sub}</span>
+        <h2 className="text-[1.12rem] font-normal text-ink">{title}</h2><span className="text-[0.9rem] text-muted">{sub}</span>
         <div className="ms-auto flex min-w-0 max-w-full items-center gap-2">{action}
           <span className="flex items-center print:hidden">
             {tool(tx('רענון'), <RefreshCw size={14} />, () => { for (const k of keys) void qc.invalidateQueries({ queryKey: [k] }) })}
@@ -102,7 +102,7 @@ export default function Agenda() {
       {!folded.includes(id) && body}
     </section>
   )
-  const group = (label: string, tone = '') => <div className={`border-b border-line bg-[#f5f6f8] px-3 py-1 text-[0.9rem] font-semibold ${tone || 'text-[#5b6770]'}`}>{label}</div>
+  const group = (label: string, tone = '') => <div className={`border-b border-line bg-[#f5f6f8] px-3 py-1 text-[0.9rem] font-semibold ${tone || 'text-muted'}`}>{label}</div>
   const radios = <T extends string>(name: string, value: T, set: (v: T) => void, opts: [T, string][]) => (
     <span role="radiogroup" aria-label={name} className="flex items-center gap-3 text-[0.9rem]">{opts.map(([k, l]) => <label key={k} className="flex cursor-pointer items-center gap-1"><input type="radio" name={name} checked={value === k} onChange={() => set(k)} />{l}</label>)}</span>
   )
@@ -125,7 +125,7 @@ export default function Agenda() {
   const goal = goalMode === 'money' ? gMoney : gItems; const actual = goalMode === 'money' ? s?.won_value ?? 0 : s?.won ?? 0
   const repFilter = (where: 'meetings' | 'tasks') => isManager ? (
     <div className="relative">
-      <button title={tx('בחירת נציגי מכירות')} onClick={() => { setDraft(repsBy[where]); setRepOpen(repOpen === where ? null : where) }} className="max-w-56 truncate rounded-lg border border-[#d7dbe3] bg-white px-2.5 py-1 text-xs text-slate-600 hover:border-brand">{repsBy[where].length === 0 ? tx('כל הנציגים') : repsBy[where].map((r) => userName(r)).join(', ')} ▾</button>
+      <button title={tx('בחירת נציגי מכירות')} onClick={() => { setDraft(repsBy[where]); setRepOpen(repOpen === where ? null : where) }} className="max-w-56 truncate rounded-lg border border-line bg-white px-2.5 py-1 text-xs text-slate-600 hover:border-brand">{repsBy[where].length === 0 ? tx('כל הנציגים') : repsBy[where].map((r) => userName(r)).join(', ')} ▾</button>
       {repOpen === where && (
         <div className="anim-pop absolute end-0 top-full z-20 mt-1 w-64 rounded border border-line bg-white p-2 text-[13px] shadow-pop">
           <div className="mb-2 flex items-center gap-3 border-b border-line pb-2">
@@ -146,7 +146,7 @@ export default function Agenda() {
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div className="flex items-center gap-2"><h1 className="page-title">{tx('סדר יום')}</h1>
           <div className="relative">
-            <button onClick={() => setCustom(!custom)} aria-label={tx('התאמה אישית של סדר היום')} title={tx('התאמה אישית')} aria-haspopup="menu" className="rounded p-1 text-[#7b8a97] hover:bg-white hover:text-brand"><Settings2 size={19} /></button>
+            <button onClick={() => setCustom(!custom)} aria-label={tx('התאמה אישית של סדר היום')} title={tx('התאמה אישית')} aria-haspopup="menu" className="rounded p-1 text-muted hover:bg-white hover:text-brand"><Settings2 size={19} /></button>
             {custom && (
               <div role="menu" onMouseLeave={() => setCustom(false)} className="anim-pop absolute start-0 top-full z-20 mt-1 w-56 rounded-[3px] border border-line bg-white p-2 text-sm shadow-pop">
                 <div className="mb-1 px-1 text-xs text-slate-500">{tx('פאנלים בסדר היום')}</div>
@@ -154,7 +154,7 @@ export default function Agenda() {
               </div>
             )}
           </div>
-          <span className="text-[0.95rem] text-[#5b6770]">{fmtDay(now)}</span></div>
+          <span className="text-[0.95rem] text-muted">{fmtDay(now)}</span></div>
         <div className="flex gap-2"><Btn onClick={() => openActivity({ kind: 'task' })}>{tx('משימה')}</Btn><Btn variant="primary" onClick={() => openActivity({ kind: 'meeting' })}>{tx('פגישה')}</Btn></div>
       </div>
 
@@ -233,7 +233,7 @@ export default function Agenda() {
         {panel('goals', tx('מכירות לפי יעדים'), `${month.slice(5)}/${month.slice(0, 4)}`, radios(tx('יעד'), goalMode, setGoalMode, [['money', tx('כסף (€)')], ['items', tx('פריטים')]]), (
           <div className="p-4">
             {goal ? <>
-              <div className="mb-1.5 flex items-baseline justify-between text-sm"><span className="text-slate-600">{tx('כמות בפועל')}</span><span className="text-xl font-semibold text-[#33434f]">{goalMode === 'money' ? eur(actual) || '€0' : actual} <span className="text-sm font-normal text-slate-400">/ {goalMode === 'money' ? eur(Number(goal.target)) : goal.target}</span></span></div>
+              <div className="mb-1.5 flex items-baseline justify-between text-sm"><span className="text-slate-600">{tx('כמות בפועל')}</span><span className="text-xl font-semibold text-ink">{goalMode === 'money' ? eur(actual) || '€0' : actual} <span className="text-sm font-normal text-slate-400">/ {goalMode === 'money' ? eur(Number(goal.target)) : goal.target}</span></span></div>
               <div className="h-3 overflow-hidden rounded-full bg-slate-100"><div className="h-full rounded-full bg-ok transition-all" style={{ width: `${Math.min(100, (actual / (Number(goal.target) || 1)) * 100)}%` }} /></div>
               <p className="mt-1.5 text-xs text-slate-500">{Math.round((actual / (Number(goal.target) || 1)) * 100)}{tx('% מהיעד, לפי עסקאות שנסגרו בתקופת הסטטיסטיקה.')}</p>
             </> : <p className="text-sm text-slate-500">{tx('לא הוגדר יעד')} {goalMode === 'money' ? tx('כספי') : tx('בפריטים')} {tx('לחודש הזה.')} <Link to="/settings" className="text-brand hover:underline">{tx('הגדרת יעדים')}</Link></p>}

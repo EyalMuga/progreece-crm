@@ -33,14 +33,14 @@ export function LeadOrigin({ lead: l, compact = false }: { lead: Lead; compact?:
   const managerLink = l.ad_id ? `https://www.facebook.com/adsmanager/manage/ads?selected_ad_ids=${encodeURIComponent(l.ad_id)}` : null
   const utm = (['utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term', 'gclid'] as const).filter((k) => l[k]).map((k) => [k, l[k]!])
   const row = (k: string, v?: string | null, id?: string | null) => v ? (
-    <div className="flex gap-2 py-1"><dt className="w-28 shrink-0 text-[#5b6770]">{k}:</dt><dd className="min-w-0 flex-1 font-semibold text-[#333c44]">{v}{id && <span dir="ltr" className="pg-start block text-[11px] font-normal text-slate-400">ID {id}</span>}</dd></div>
+    <div className="flex gap-2 py-1"><dt className="w-28 shrink-0 text-muted">{k}:</dt><dd className="min-w-0 flex-1 font-semibold text-ink">{v}{id && <span dir="ltr" className="pg-start block text-[11px] font-normal text-slate-400">ID {id}</span>}</dd></div>
   ) : null
 
   return (
     <div className="space-y-3 whitespace-normal text-start text-sm font-normal not-italic">
       {!compact && (
-        <div className="flex flex-wrap items-center gap-2 text-[#5b6770]">
-          <b className="text-[#333c44]">{media ?? tx('ללא מקור')}</b>
+        <div className="flex flex-wrap items-center gap-2 text-muted">
+          <b className="text-ink">{media ?? tx('ללא מקור')}</b>
           {platformName(c.platform, l.utm_source) && <span>· {platformName(c.platform, l.utm_source)}</span>}
           {c.form_name && <span>{tx('· טופס:')} {c.form_name}</span>}
           <span>· {fmtDateTime(l.created_at)}</span>
@@ -52,7 +52,7 @@ export function LeadOrigin({ lead: l, compact = false }: { lead: Lead; compact?:
 
       <div className="grid gap-3 md:grid-cols-2">
         <section className="rounded-[3px] border border-line bg-white">
-          <h4 className="flex items-center gap-1.5 border-b border-line bg-[#f5f6f8] px-3 py-1.5 text-[0.95rem] font-semibold text-[#3a454e]"><Megaphone size={15} className="text-brand" />{tx('המודעה')}</h4>
+          <h4 className="flex items-center gap-1.5 border-b border-line bg-[#f5f6f8] px-3 py-1.5 text-[0.95rem] font-semibold text-[#222]"><Megaphone size={15} className="text-brand" />{tx('המודעה')}</h4>
           <div className="p-3">
             {ad || l.ad || l.campaign ? <>
               {(ad?.image_url || ad?.title || ad?.body) && (
@@ -60,7 +60,7 @@ export function LeadOrigin({ lead: l, compact = false }: { lead: Lead; compact?:
                   {ad?.image_url
                     ? <div className="relative bg-black/5"><img src={ad.image_url} alt={ad.title ?? tx('המודעה')} className="max-h-56 w-full object-contain" loading="lazy" referrerPolicy="no-referrer" />{ad.is_video && <Film size={20} className="absolute end-2 top-2 rounded bg-black/50 p-0.5 text-white" />}</div>
                     : <div className="flex h-20 items-center justify-center gap-2 bg-[#eef0f6] text-xs text-slate-500">{ad?.is_video ? <Film size={18} /> : <ImageOff size={18} />}{ad?.is_video ? tx('מודעת וידאו') : tx('אין תמונה שמורה')}</div>}
-                  {(ad?.title || ad?.body) && <div className="space-y-1 p-2.5">{ad?.title && <p className="font-bold text-[#333c44]">{ad.title}</p>}{ad?.body && <p className="whitespace-pre-line text-[13px] leading-relaxed text-[#5b6770]">{ad.body}</p>}</div>}
+                  {(ad?.title || ad?.body) && <div className="space-y-1 p-2.5">{ad?.title && <p className="font-bold text-ink">{ad.title}</p>}{ad?.body && <p className="whitespace-pre-line text-[13px] leading-relaxed text-muted">{ad.body}</p>}</div>}
                 </div>
               )}
               <dl>
@@ -70,23 +70,23 @@ export function LeadOrigin({ lead: l, compact = false }: { lead: Lead; compact?:
               </dl>
               <div className="mt-2 flex flex-wrap gap-2">
                 {adLink && <a href={adLink} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 rounded-[3px] bg-brand px-2.5 py-1 text-xs font-semibold text-white hover:bg-ink-2"><ExternalLink size={13} />{tx('צפייה במודעה')}</a>}
-                {managerLink && <a href={managerLink} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 rounded-[3px] border border-[#c9d1da] px-2.5 py-1 text-xs font-semibold text-[#3a454e] hover:border-brand hover:text-brand"><ExternalLink size={13} />{tx('במנהל המודעות')}</a>}
+                {managerLink && <a href={managerLink} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 rounded-[3px] border border-[#c7c7c7] px-2.5 py-1 text-xs font-semibold text-[#222] hover:border-brand hover:text-brand"><ExternalLink size={13} />{tx('במנהל המודעות')}</a>}
               </div>
             </> : <p className="text-[13px] text-slate-500">{tx('הליד הגיע בלי פרטי קמפיין. בליד מפייסבוק הם נמשכים לבד; בדף נחיתה צריך לשלוח campaign / ad או utm.')}</p>}
-            {utm.length > 0 && <div className="mt-2 flex flex-wrap gap-1">{utm.map(([k, v]) => <span key={k} dir="ltr" className="rounded-[3px] bg-[#eef0f6] px-1.5 py-0.5 text-[11px] text-[#5b6770]">{k}={v}</span>)}</div>}
+            {utm.length > 0 && <div className="mt-2 flex flex-wrap gap-1">{utm.map(([k, v]) => <span key={k} dir="ltr" className="rounded-[3px] bg-[#eef0f6] px-1.5 py-0.5 text-[11px] text-muted">{k}={v}</span>)}</div>}
           </div>
         </section>
 
         <section className="rounded-[3px] border border-line bg-white">
-          <h4 className="border-b border-line bg-[#f5f6f8] px-3 py-1.5 text-[0.95rem] font-semibold text-[#3a454e]">{tx('תשובות לשאלות הסינון')}</h4>
+          <h4 className="border-b border-line bg-[#f5f6f8] px-3 py-1.5 text-[0.95rem] font-semibold text-[#222]">{tx('תשובות לשאלות הסינון')}</h4>
           {answers.length ? (
             <ol className="divide-y divide-[#eef0f4]">
               {answers.map((x, i) => (
-                <li key={i} className="px-3 py-2"><p className="text-[13px] text-[#5b6770]">{x.q}</p><p className="font-semibold text-[#333c44]">{x.a}</p></li>
+                <li key={i} className="px-3 py-2"><p className="text-[13px] text-muted">{x.q}</p><p className="font-semibold text-ink">{x.a}</p></li>
               ))}
             </ol>
           ) : <p className="p-3 text-[13px] text-slate-500">{tx('לא היו שאלות סינון בטופס של הליד הזה.')}</p>}
-          {l.content && <div className="border-t border-line px-3 py-2"><p className="text-[13px] text-[#5b6770]">{tx('הודעה')}</p><p className="text-[#333c44]">{l.content}</p></div>}
+          {l.content && <div className="border-t border-line px-3 py-2"><p className="text-[13px] text-muted">{tx('הודעה')}</p><p className="text-ink">{l.content}</p></div>}
         </section>
       </div>
     </div>
@@ -127,7 +127,7 @@ export function LeadFlag({ lead: l, kind, withLabel = false, showReason = false 
         aria-pressed={on} aria-label={tx('{0}: {1}. לחיצה משנה', label, on ? tx('כן') : tx('לא'))}
         title={err ? (err as Error).message : tx('{0}: {1}{2} (לחיצה משנה)', label, on ? tx('כן') : tx('לא'), !on && reason && kind === 'relevant' ? ` (${reason})` : '')}
         className={`inline-flex items-center gap-1 rounded-[3px] px-1.5 py-0.5 hover:bg-black/5 disabled:opacity-50 ${err ? 'ring-1 ring-alert' : ''}`}>
-        {withLabel && <span className="text-[12px] text-[#5b6770]">{label}</span>}
+        {withLabel && <span className="text-[12px] text-muted">{label}</span>}
         <span className={`text-base leading-none ${on ? 'yes' : 'no'}`}>{on ? '✔' : '✖'}</span>
         {showReason && kind === 'relevant' && !on && reason && <span className="max-w-36 truncate text-[11.5px] text-slate-500">{reason}</span>}
       </button>

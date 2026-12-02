@@ -162,7 +162,7 @@ function SalesBoard({ from, to, reps }: { from: string; to: string; reps: string
   const avgWon = Object.fromEntries(Object.entries(sumByCur(won)).map(([c, n]) => [c, n / won.filter((o) => o.currency === c).length]))
   const users = lookups.users.filter((u) => u.is_active && (!reps.length || reps.includes(u.id)))
   const projects = lookups.projects.map((p) => ({ label: p.name, value: (top === 'won' ? won : opened).filter((o) => o.project_id === p.id).length })).sort((a, b) => b.value - a.value)
-  const stat = (label: string, value: string, sub?: string) => <div className="border-b border-line py-3 last:border-0"><div className="text-xs text-slate-600">{label}</div><div className="mt-0.5 text-2xl font-semibold leading-tight text-[#33434f]">{value}</div>{sub && <div className="text-[11px] text-slate-500">{sub}</div>}</div>
+  const stat = (label: string, value: string, sub?: string) => <div className="border-b border-line py-3 last:border-0"><div className="text-xs text-slate-600">{label}</div><div className="mt-0.5 text-2xl font-semibold leading-tight text-ink">{value}</div>{sub && <div className="text-[11px] text-slate-500">{sub}</div>}</div>
   const cell = (n: number | string, sub?: string, tone = '', fn?: () => void) => <td className={`!text-center ${tone}`}>{n && fn ? <button title={tx('ממי המספר מורכב? לחיצה מציגה את הרשימה')} className="rounded px-1.5 text-inherit underline decoration-dotted underline-offset-4 hover:bg-brand-soft hover:text-brand" onClick={fn}>{n}</button> : n || ''}{sub && n ? <div className="text-[11px] text-slate-500">{sub}</div> : null}</td>
   const L1 = (k: string | null, metric: DrillMetric) => () => setRepDrill({ k, metric })
   const M = (t: string, meetings: Activity[]) => () => setList({ title: t, meetings })
@@ -182,7 +182,7 @@ function SalesBoard({ from, to, reps }: { from: string; to: string; reps: string
       </section>
       <div className="grid gap-4 xl:grid-cols-2">
         <section className="card p-5">
-          <h2 className="mb-3 text-[1.12rem] font-normal text-[#2f3a43]">{tx('לוח תוצאות')}</h2>
+          <h2 className="mb-3 text-[1.12rem] font-normal text-ink">{tx('לוח תוצאות')}</h2>
           <div className="grid grid-cols-2 gap-y-5 sm:grid-cols-4 sm:divide-x sm:divide-x-reverse sm:divide-line">
             {board.map(([t, n, sub, a, b, c]) => (
               <div key={t} role="button" tabIndex={0} title={tx('לחיצה מציגה את הרשימה')} onClick={drill[t]} onKeyDown={(e) => e.key === 'Enter' && drill[t]?.()} className="cursor-pointer rounded-lg px-3 py-1 text-center hover:bg-[#f4f6fb]">
@@ -196,18 +196,18 @@ function SalesBoard({ from, to, reps }: { from: string; to: string; reps: string
           </div>
         </section>
         <section className="card grid grid-cols-2 gap-x-6 p-5">
-          <h2 className="col-span-2 mb-1 text-[1.12rem] font-normal text-[#2f3a43]">{tx('סטטיסטיקה')}</h2>
+          <h2 className="col-span-2 mb-1 text-[1.12rem] font-normal text-ink">{tx('סטטיסטיקה')}</h2>
           <div>{stat(tx('זמן ממוצע לעסקה'), days == null ? '—' : tx('{0} ימים', days), tx('מפתיחת ההזדמנות ועד סגירה'))}{stat(tx('עסקה ממוצעת'), won.length ? moneyAll(avgWon) : '—')}</div>
           <div>{stat(tx('אחוז סגירת עסקאות מפגישות'), pct(won.length, ms.length))}{stat(tx('הפרש מיעד מכירות'), teamTarget ? `${won.length - teamTarget > 0 ? '+' : ''}${won.length - teamTarget}` : tx('לא הוגדרו יעדים'), teamTarget ? tx('יעד {0} עסקאות', teamTarget) : tx('מגדירים בהגדרות ← הגדרת יעדים'))}</div>
         </section>
       </div>
       <section className="card p-5">
-        <div className="mb-3 flex items-center justify-between"><h2 className="text-[1.12rem] font-normal text-[#2f3a43]">{tx('מוצרים מובילים')}</h2>
+        <div className="mb-3 flex items-center justify-between"><h2 className="text-[1.12rem] font-normal text-ink">{tx('מוצרים מובילים')}</h2>
           <div className="seg"><button data-on={top === 'won'} onClick={() => setTop('won')}>{tx('עסקאות')}</button><button data-on={top === 'opps'} onClick={() => setTop('opps')}>{tx('הזדמנויות')}</button></div></div>
         <Columns rows={projects.slice(0, 10)} />
       </section>
       <section className="card p-5">
-        <h2 className="mb-3 text-[1.12rem] font-normal text-[#2f3a43]">{tx('סקירת מכירות')}</h2>
+        <h2 className="mb-3 text-[1.12rem] font-normal text-ink">{tx('סקירת מכירות')}</h2>
         {(() => {
           // התקופה מחולקת ל-6 מקטעים; קו שני מציג את התקופה הקודמת באותו אורך
           const a = new Date(from).getTime(), b = new Date(to).getTime(), step = (b - a) / 6
@@ -220,7 +220,7 @@ function SalesBoard({ from, to, reps }: { from: string; to: string; reps: string
         })()}
       </section>
       <section className="card overflow-x-auto">
-        <h2 className="px-5 pt-4 text-[1.12rem] font-normal text-[#2f3a43]">{tx('לוח תוצאות לפי נציגים')}</h2>
+        <h2 className="px-5 pt-4 text-[1.12rem] font-normal text-ink">{tx('לוח תוצאות לפי נציגים')}</h2>
         <table className="tbl mt-3">
           <thead>
             <tr><th rowSpan={2}>{tx('שם הנציג')}</th>

@@ -32,8 +32,8 @@ export default function Dashboard() {
 
   const kpi = (label: string, value: string | number | undefined, sub?: string, tone?: 'alert' | 'ok', to?: string) => {
     const body = <>
-      <div className="text-xs text-slate-500">{label}</div>
-      <div className={`mt-1.5 text-[28px] font-bold leading-none ${tone === 'alert' ? 'text-alert' : tone === 'ok' ? 'text-ok' : 'text-ink'}`}>{value ?? '…'}</div>
+      <div className="text-[16px] leading-6 text-ink">{label}</div>
+      <div className={`mt-1 text-[26px] font-normal leading-7 ${tone === 'alert' ? 'text-alert' : tone === 'ok' ? 'text-[#7ab317]' : 'text-ink'}`}>{value ?? '…'}</div>
       {sub && <div className="mt-1.5 text-xs text-slate-500">{sub}</div>}
     </>
     return to ? <Link to={to} className="card block p-4 transition-colors hover:border-brand">{body}</Link> : <div className="card p-4">{body}</div>
@@ -60,13 +60,13 @@ export default function Dashboard() {
       <div className="grid gap-4 lg:grid-cols-3">
         <section className="card p-5 lg:col-span-2">
           <div className="mb-4 flex items-baseline justify-between">
-            <h2 className="text-[1.05rem] font-normal text-[#2f3a43]">{tx('לידים לפי יום')}</h2>
+            <h2 className="text-[1.05rem] font-normal text-ink">{tx('לידים לפי יום')}</h2>
             <span className="text-xs text-slate-500">{d ? tx('{0} פגישות · {1} מתעניינים חדשים · זמן תגובה {2}', d.meetings, d.new_contacts, d.avg_response_min == null ? '—' : d.avg_response_min < 60 ? tx('{0} דק׳', Math.round(d.avg_response_min)) : tx('{0} שע׳', (d.avg_response_min / 60).toFixed(1))) : ''}</span>
           </div>
           {byDay.isLoading ? <Spinner /> : <Bars data={days} />}
         </section>
         <section className="card p-5">
-          <h2 className="mb-4 text-[1.05rem] font-normal text-[#2f3a43]">{tx('יעדי החודש')}</h2>
+          <h2 className="mb-4 text-[1.05rem] font-normal text-ink">{tx('יעדי החודש')}</h2>
           {monthGoals.length === 0 ? <p className="text-sm text-slate-500">{tx('לא הוגדרו יעדים לחודש הזה.')} <Link to="/settings" className="text-brand hover:underline">{tx('הגדרת יעדים')}</Link></p> : (
             <ul className="space-y-4">
               {monthGoals.map((g) => {
@@ -83,11 +83,11 @@ export default function Dashboard() {
           )}
         </section>
         <section className="card p-5">
-          <h2 className="mb-4 text-[1.05rem] font-normal text-[#2f3a43]">{tx('לידים לפי מדיה')}</h2>
+          <h2 className="mb-4 text-[1.05rem] font-normal text-ink">{tx('לידים לפי מדיה')}</h2>
           {byMedia.isLoading ? <Spinner /> : <HBars rows={(byMedia.data ?? []).slice(0, 7).map((r) => ({ label: r.key, value: r.leads, hint: tx('{0} פגישות', r.meetings) }))} />}
         </section>
         <section className="card overflow-hidden lg:col-span-2">
-          <h2 className="px-5 pt-5 text-[1.05rem] font-normal text-[#2f3a43]">{tx('נציגים')}</h2>
+          <h2 className="px-5 pt-5 text-[1.05rem] font-normal text-ink">{tx('נציגים')}</h2>
           <div className="overflow-x-auto">
             <table className="tbl mt-2"><thead><tr><th>{tx('נציג')}</th><th>{tx('לידים')}</th><th>{tx('טופלו')}</th><th>{tx('לא טופלו')}</th><th>{tx('פגישות')}</th><th>{tx('מכירות')}</th><th>{tx('זמן תגובה ממוצע')}</th></tr></thead>
               <tbody>{(byRep.data ?? []).map((r) => (

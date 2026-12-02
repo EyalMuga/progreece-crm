@@ -22,7 +22,7 @@ const cstatus = (l: LeadRow, x: App) => x.lookups.statuses.find((s) => s.id === 
 // ברירת המחדל: העמודות והסדר של טבלת "מתעניינים חדשים" ב-Bmby. שאר העמודות ב"בחירת עמודות".
 const allCols: Col[] = [
   { key: 'owner', label: tx('איש מכירות'), on: true, ...t((l, x) => x.userName(l.contact_owner_id ?? l.rep_id)) },
-  { key: 'name', label: tx('שם המתעניין'), on: true, render: (l, x) => <><ContactLink id={l.contact_id} onOpen={x.openContact} className="font-semibold text-[#33434f]">{l.contact_name || tx('ללא שם')}</ContactLink>{l.is_returning && <span className="ms-1.5 text-[11px] font-normal text-violet">{tx('חוזר')}</span>}</>, text: (l) => l.contact_name },
+  { key: 'name', label: tx('שם המתעניין'), on: true, render: (l, x) => <><ContactLink id={l.contact_id} onOpen={x.openContact} className="font-semibold text-ink">{l.contact_name || tx('ללא שם')}</ContactLink>{l.is_returning && <span className="ms-1.5 text-[11px] font-normal text-violet">{tx('חוזר')}</span>}</>, text: (l) => l.contact_name },
   { key: 'score', label: tx('ציון'), on: true, render: (l) => <ScoreBadge contactId={l.contact_id} />, text: () => '' },
   { key: 'media', label: tx('מקור הגעה'), on: true, ...t(media) },
   { key: 'project', label: tx('מוצר'), on: true, ...t((l, x) => x.lookups.projects.find((p) => p.id === l.project_id)?.name) },
@@ -169,9 +169,9 @@ export default function Leads() {
         </button>
         <section className="grid grid-cols-2 gap-3 sm:grid-cols-5 lg:grid-cols-3 2xl:grid-cols-5">
           {([[tx('סך הכול לידים'), s?.total.toLocaleString(), 'total'], [tx('פגישות'), s?.meetings, 'meetings'], [tx('הזדמנויות מכירה'), sm.data?.opps_created, 'opps'], [tx('עסקאות'), sm.data?.won, 'won'], [tx('זמן תגובה ממוצע'), resp, null]] as [string, string | number | undefined, StatKind | null][]).map(([l, v, k]) => k ? (
-            <button key={l} type="button" onClick={() => setDrill(k)} title={tx('מי אלה? לחיצה מציגה את הרשימה')} className="card flex flex-col justify-center p-4 text-start hover:ring-1 hover:ring-brand"><span className="block text-xs text-slate-500">{l}</span><span className="mt-1.5 block text-2xl font-bold leading-none text-ink">{v ?? '…'}</span></button>
+            <button key={l} type="button" onClick={() => setDrill(k)} title={tx('מי אלה? לחיצה מציגה את הרשימה')} className="card flex flex-col justify-center px-[10px] py-2 text-start hover:border-brand"><span className="block text-[16px] leading-6 text-ink">{l}</span><span className="mt-1 block text-[26px] font-normal leading-7 text-ink">{v ?? '…'}</span></button>
           ) : (
-            <div key={l} className="card flex flex-col justify-center p-4"><div className="text-xs text-slate-500">{l}</div><div className="mt-1.5 text-2xl font-bold leading-none text-ink">{v ?? '…'}</div></div>
+            <div key={l} className="card flex flex-col justify-center px-[10px] py-2"><div className="text-[16px] leading-6 text-ink">{l}</div><div className="mt-1 text-[26px] font-normal leading-7 text-ink">{v ?? '…'}</div></div>
           ))}
         </section>
       </div>

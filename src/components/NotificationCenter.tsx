@@ -56,7 +56,7 @@ export default function NotificationCenter() {
     <>
       <button onClick={() => setOpen(true)} aria-label={tx('התראות: {0} שלא נקראו', unread)} title={tx('מרכז התראות')} className="relative rounded-full p-1.5 text-[#222] hover:bg-slate-100">
         <Bell size={21} strokeWidth={1.8} />
-        {unread > 0 && <span className="num absolute -end-0.5 -top-0.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-[#5b5fe3] px-1 text-[10px] font-bold text-white">{unread > 99 ? '99+' : unread}</span>}
+        {unread > 0 && <span className="num absolute -end-0.5 -top-0.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-badge px-1 text-[10px] font-bold text-white">{unread > 99 ? '99+' : unread}</span>}
       </button>
       {open && (
         <div className="fixed inset-0 z-50" onMouseDown={(e) => e.target === e.currentTarget && setOpen(false)}>
@@ -74,7 +74,7 @@ export default function NotificationCenter() {
                 return <button key={k} onClick={() => setTab(k)} className={`-mb-px border-b-[3px] pb-2 pt-1 ${tab === k ? 'border-[#5b5fe3] text-[#5b5fe3]' : 'border-transparent text-slate-600 hover:text-ink'}`}>{l}{c > 0 && <span className="num ms-1 text-[11px] text-slate-400">{c}</span>}</button> })}
             </div>
             <div className="flex gap-2 px-5 py-3">
-              {([[false, tx('הכל')], [true, tx('לא נקרא')]] as const).map(([v, l]) => <button key={l} onClick={() => setUnreadOnly(v)} className={`inline-flex items-center gap-1 rounded-lg border px-3.5 py-1.5 text-[13px] ${unreadOnly === v ? 'border-transparent bg-[#e4e4f9] text-[#5b5fe3]' : 'border-[#d7dbe3] text-slate-700 hover:bg-slate-50'}`}>{unreadOnly === v && <Check size={14} />}{l}</button>)}
+              {([[false, tx('הכל')], [true, tx('לא נקרא')]] as const).map(([v, l]) => <button key={l} onClick={() => setUnreadOnly(v)} className={`inline-flex items-center gap-1 rounded-lg border px-3.5 py-1.5 text-[13px] ${unreadOnly === v ? 'border-transparent bg-[#e4e4f9] text-[#5b5fe3]' : 'border-line text-slate-700 hover:bg-slate-50'}`}>{unreadOnly === v && <Check size={14} />}{l}</button>)}
             </div>
             <div className="min-h-0 flex-1 space-y-2 overflow-y-auto px-5 pb-5">
               {shown.length === 0 && <p className="py-12 text-center text-sm text-slate-500">{leads.isLoading || chats.isLoading ? tx('טוען…') : tx('אין התראות להצגה.')}</p>}

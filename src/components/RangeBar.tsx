@@ -36,11 +36,11 @@ export default function RangeBar({ value, onChange }: { value: Range; onChange: 
       {isManager && (
         <div className="flex flex-wrap items-center gap-1">
           <button onClick={() => onChange({ ...value, reps: [] })} title={tx('כל הנציגים')} aria-pressed={value.reps.length === 0}
-            className={`h-8 rounded-full border px-3 text-xs font-semibold ${value.reps.length === 0 ? 'border-brand bg-brand text-white' : 'border-[#c9d1da] bg-white text-[#5b6770]'}`}>{tx('הכל')}</button>
+            className={`h-8 rounded-full border px-3 text-xs font-semibold ${value.reps.length === 0 ? 'border-brand bg-brand text-white' : 'border-[#c7c7c7] bg-white text-muted'}`}>{tx('הכל')}</button>
           {lookups.users.filter((u) => u.is_active).map((u) => {
             const on = value.reps.includes(u.id)
             return <button key={u.id} title={u.full_name} aria-label={u.full_name} aria-pressed={on} onClick={() => onChange({ ...value, reps: on ? value.reps.filter((x) => x !== u.id) : [...value.reps, u.id] })}
-              className={`flex h-8 w-8 items-center justify-center rounded-full border text-[0.85rem] font-semibold ${on ? 'border-brand bg-brand text-white' : 'border-[#c9d1da] bg-white text-[#5b6770] hover:border-brand'}`}>{initials(u.full_name)}</button>
+              className={`flex h-8 w-8 items-center justify-center rounded-full border text-[0.85rem] font-semibold ${on ? 'border-brand bg-brand text-white' : 'border-[#c7c7c7] bg-white text-muted hover:border-brand'}`}>{initials(u.full_name)}</button>
           })}
         </div>
       )}

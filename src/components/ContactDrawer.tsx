@@ -66,7 +66,7 @@ export default function ContactDrawer({ id, onClose, page = false }: { id: strin
       <aside role="dialog" aria-modal="true" data-drawer aria-label={tx('כרטיס מתעניין')} className={page ? 'relative flex min-h-screen w-full flex-col bg-sand lg:h-screen lg:flex-row' : `anim-drawer relative ms-auto flex h-full w-full flex-col bg-sand shadow-pop lg:flex-row ${full ? 'lg:w-[calc(100vw-98px)]' : 'lg:w-[min(1120px,calc(100vw-104px))]'}`}>
         {askDel && c && (
           <Modal title={tx('מחיקת מתעניין')} onClose={() => setAskDel(false)} footer={<><Btn onClick={() => setAskDel(false)}>{tx('ביטול')}</Btn><Btn variant="danger" disabled={delContact.isPending} onClick={() => delContact.mutate()}>{delContact.isPending ? tx('מוחק…') : tx('כן, למחוק')}</Btn></>}>
-            <p className="text-sm text-[#333c44]">{tx('למחוק את')} <b>{c.full_name || tx('המתעניין')}</b>{tx('? יימחקו איתו הלידים, ההערות, המשימות, הפגישות והזדמנויות המכירה שלו. דירות ששויכו לעסקאות שלו יחזרו למלאי.')}</p>
+            <p className="text-sm text-ink">{tx('למחוק את')} <b>{c.full_name || tx('המתעניין')}</b>{tx('? יימחקו איתו הלידים, ההערות, המשימות, הפגישות והזדמנויות המכירה שלו. דירות ששויכו לעסקאות שלו יחזרו למלאי.')}</p>
             <p className="mt-2 text-xs text-slate-500">{tx('המחיקה מסירה אותו מכל המסכים והדוחות. אם זו טעות, אפשר לבקש שחזור.')}</p>
             {delContact.error != null && <div className="mt-3"><ErrorNote error={delContact.error} /></div>}
           </Modal>
@@ -77,7 +77,7 @@ export default function ContactDrawer({ id, onClose, page = false }: { id: strin
           <>
             <div className="flex shrink-0 flex-col border-line bg-white lg:w-[270px] lg:border-e lg:shadow-card">
               <div className="relative border-b border-line px-4 pb-3 pt-3" style={{ background: `linear-gradient(180deg, ${lookups.statuses.find((x) => x.id === c.status_id)?.color ?? '#d9c85a'}40 0, ${lookups.statuses.find((x) => x.id === c.status_id)?.color ?? '#d9c85a'}40 92px, #fff 92px)` }}>
-                <div className="mb-2 flex items-center gap-0.5 text-[#7b8a97]">
+                <div className="mb-2 flex items-center gap-0.5 text-muted">
                   <button onClick={onClose} aria-label={tx('סגירה')} title={tx('סגירה')} className="rounded p-1 hover:bg-slate-100"><X size={18} /></button>
                   {!page && <a href={contactHref(id)} target="_blank" rel="noreferrer" aria-label={tx('פתיחה בכרטיסייה חדשה')} title={tx('פתיחה בכרטיסייה חדשה')} className="hidden rounded p-1 hover:bg-slate-100 lg:block"><ExternalLink size={16} /></a>}
                   {!page && <button onClick={() => setFull(!full)} aria-label={full ? tx('חלון צד') : tx('מסך מלא')} title={full ? tx('חלון צד') : tx('מסך מלא')} className="hidden rounded p-1 hover:bg-slate-100 lg:block">{full ? <Minimize2 size={16} /> : <Maximize2 size={16} />}</button>}
@@ -90,17 +90,17 @@ export default function ContactDrawer({ id, onClose, page = false }: { id: strin
                       <div role="menu" onMouseLeave={() => setKebab(false)} className="anim-pop absolute end-0 top-full z-30 mt-1 w-48 rounded-[3px] border border-line bg-white py-1 text-sm shadow-pop">
                         {([[tx('עריכת פרטים'), () => setTab('details')], [tx('מסמכי מתעניין'), () => setTab('docs')], [tx('הזדמנות מכירה חדשה'), () => openOpportunity({ contactId: c.id, contactName: c.full_name })],
                           [c.not_relevant ? tx('סימון כרלוונטי') : tx('סימון כלא רלוונטי'), () => c.not_relevant ? patch.mutate({ not_relevant: false }) : setAskNr(true)], [tx('לוג שינויים'), () => setTab('log')]] as [string, () => void][]).map(([l, fn]) => (
-                          <button key={l} role="menuitem" onClick={() => { setKebab(false); fn() }} className="block w-full px-3 py-1.5 text-start text-[#333c44] hover:bg-[#e9f6fc]">{l}</button>))}
+                          <button key={l} role="menuitem" onClick={() => { setKebab(false); fn() }} className="block w-full px-3 py-1.5 text-start text-ink hover:bg-[#e9f6fc]">{l}</button>))}
                         {isManager && <button role="menuitem" onClick={() => { setKebab(false); setAskDel(true) }} className="block w-full border-t border-line px-3 py-1.5 text-start text-alert hover:bg-[#fde6f0]">{tx('מחיקת המתעניין')}</button>}
                       </div>
                     )}
                   </div>
                 </div>
                 <div className="flex flex-col items-center text-center">
-                  <span className="flex h-16 w-16 items-center justify-center rounded-full bg-[#dfe4e8] text-2xl text-[#7b8a97]">{c.full_name.trim().split(/\s+/).slice(0, 2).map((w) => w[0]).join('') || '?'}</span>
-                  <div className="mt-2 flex items-center gap-1.5"><h2 className="text-[1.3rem] font-bold leading-tight text-[#2f3a43]">{c.full_name || tx('ללא שם')}</h2>
-                    <button onClick={() => setTab('details')} aria-label={tx('עריכת שם ופרטים')} title={tx('עריכה')} className="rounded p-0.5 text-[#7b8a97] hover:text-brand"><Pencil size={14} /></button></div>
-                  <div className="mt-0.5 text-[0.95rem] text-[#5b6770]">{tx('שלב מכירה:')} <b className="font-semibold text-brand">{stage}</b></div>
+                  <span className="flex h-16 w-16 items-center justify-center rounded-full bg-[#dfe4e8] text-2xl text-muted">{c.full_name.trim().split(/\s+/).slice(0, 2).map((w) => w[0]).join('') || '?'}</span>
+                  <div className="mt-2 flex items-center gap-1.5"><h2 className="text-[1.3rem] font-bold leading-tight text-ink">{c.full_name || tx('ללא שם')}</h2>
+                    <button onClick={() => setTab('details')} aria-label={tx('עריכת שם ופרטים')} title={tx('עריכה')} className="rounded p-0.5 text-muted hover:text-brand"><Pencil size={14} /></button></div>
+                  <div className="mt-0.5 text-[0.95rem] text-muted">{tx('שלב מכירה:')} <b className="font-semibold text-brand">{stage}</b></div>
                 </div>
               </div>
               <div className="space-y-2.5 px-4 py-3">
@@ -109,11 +109,11 @@ export default function ContactDrawer({ id, onClose, page = false }: { id: strin
                   {c.is_blocked && <span className="rounded bg-[#fde6f0] px-1.5 py-0.5 text-[11px] font-semibold text-alert">{tx('מספר חסום')}</span>}
                 </div>
                 <label className="flex items-center gap-2 text-[13px]"><span className="w-16 shrink-0 text-slate-500">{tx('סטטוס:')}</span>
-                  <select aria-label={tx('סטטוס')} value={c.status_id ?? ''} onChange={(e) => patch.mutate({ status_id: e.target.value || null })} className="min-w-0 flex-1 rounded-[3px] border border-transparent bg-transparent py-0.5 text-[13px] font-semibold text-[#33434f] hover:border-[#d7dbe3]">
+                  <select aria-label={tx('סטטוס')} value={c.status_id ?? ''} onChange={(e) => patch.mutate({ status_id: e.target.value || null })} className="min-w-0 flex-1 rounded-[3px] border border-transparent bg-transparent py-0.5 text-[13px] font-semibold text-ink hover:border-line">
                     {lookups.statuses.filter((x) => x.is_active || x.id === c.status_id).map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
                   </select></label>
                 <label className="flex items-center gap-2 text-[13px]"><span className="w-16 shrink-0 text-slate-500">{tx('בטיפול של:')}</span>
-                  <select aria-label={tx('בטיפול של')} value={c.owner_id ?? ''} onChange={(e) => patch.mutate({ owner_id: e.target.value || null })} className="min-w-0 flex-1 rounded-[3px] border border-transparent bg-transparent py-0.5 text-[13px] font-semibold text-[#33434f] hover:border-[#d7dbe3]">
+                  <select aria-label={tx('בטיפול של')} value={c.owner_id ?? ''} onChange={(e) => patch.mutate({ owner_id: e.target.value || null })} className="min-w-0 flex-1 rounded-[3px] border border-transparent bg-transparent py-0.5 text-[13px] font-semibold text-ink hover:border-line">
                     <option value="">{tx('לא משויך')}</option>{lookups.users.filter((u) => u.is_active).map((u) => <option key={u.id} value={u.id}>{u.full_name}</option>)}
                   </select></label>
                 <div className="relative flex items-center justify-between border-y border-line py-1.5">
@@ -130,7 +130,7 @@ export default function ContactDrawer({ id, onClose, page = false }: { id: strin
                         const text = encodeURIComponent(t.body.replaceAll('{שם}', c.first_name ?? '').replaceAll('{waze}', ''))
                         return (
                           <div key={t.id} className="flex items-center gap-2 border-b border-line/70 px-3 py-2 last:border-0">
-                            <span className="min-w-0 flex-1 truncate text-[13px] text-[#33434f]" title={t.body}>{t.name}</span>
+                            <span className="min-w-0 flex-1 truncate text-[13px] text-ink" title={t.body}>{t.name}</span>
                             <a onClick={() => setTpl(false)} href={`${waLink(c.phone_e164)}?text=${text}`} target="_blank" rel="noreferrer" className="rounded bg-[#eff8e2] px-1.5 py-1 text-[11px] font-semibold text-[#5f9a17]">{tx('וואטסאפ')}</a>
                             <a onClick={() => setTpl(false)} href={`sms:${c.phone_e164 ?? c.phone}?&body=${text}`} className="rounded bg-brand-soft px-1.5 py-1 text-[11px] font-semibold text-[#1787b8]">SMS</a>
                           </div>
@@ -145,7 +145,7 @@ export default function ContactDrawer({ id, onClose, page = false }: { id: strin
               <nav role="tablist" aria-label={tx('לשוניות הכרטיס')} className="flex gap-1 overflow-x-auto border-t border-line px-2 lg:flex-1 lg:flex-col lg:gap-0 lg:overflow-y-auto lg:border-t-0 lg:px-0">
                 {tabs.map(([k, l]) => (
                   <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)}
-                    className={`whitespace-nowrap px-3 py-2.5 text-start text-[14px] lg:border-s-[3px] lg:px-4 lg:py-2 ${tab === k ? 'border-b-2 border-brand font-semibold text-[#33434f] lg:border-b-0 lg:border-s-brand lg:bg-brand-soft lg:text-brand' : 'border-b-2 border-transparent text-slate-600 hover:bg-slate-50 lg:border-b-0 lg:border-s-transparent'}`}>{l}</button>
+                    className={`whitespace-nowrap px-3 py-2.5 text-start text-[14px] lg:border-s-[3px] lg:px-4 lg:py-2 ${tab === k ? 'border-b-2 border-brand font-semibold text-ink lg:border-b-0 lg:border-s-brand lg:bg-brand-soft lg:text-brand' : 'border-b-2 border-transparent text-slate-600 hover:bg-slate-50 lg:border-b-0 lg:border-s-transparent'}`}>{l}</button>
                 ))}
               </nav>
               <footer className="hidden border-t border-line px-4 py-2.5 text-[11px] leading-relaxed text-slate-500 lg:block">
@@ -155,7 +155,7 @@ export default function ContactDrawer({ id, onClose, page = false }: { id: strin
             </div>
             <div className="min-h-0 min-w-0 flex-1 overflow-y-auto p-3 sm:p-4">
               <div className="mb-3 hidden items-center gap-3 border-b border-line pb-2 lg:flex">
-                <h3 className="text-[19px] font-bold text-[#33434f]">{c.full_name}</h3>
+                <h3 className="text-[19px] font-bold text-ink">{c.full_name}</h3>
                 <button className="text-xs text-brand hover:underline" onClick={() => setTab('details')}>{tx('עריכת פרטים')}</button>
                 <button className="ms-auto text-xs text-slate-500 hover:text-brand" onClick={() => openOpportunity({ contactId: c.id, contactName: c.full_name })}>{tx('+ הזדמנות מכירה')}</button>
               </div>
@@ -204,7 +204,7 @@ function FileTab({ c, onPatch }: { c: Contact; onPatch: (p: ContactInput) => voi
   const last = leads.data?.[0]
   const sources = [...new Set((leads.data ?? []).map((l) => lookups.media.find((m) => m.id === l.media_id)?.name).filter(Boolean))].join(', ')
   const serious = lookups.customFields.find((d) => d.entity === 'contact' && d.key === 'seriousness' && d.is_active)
-  const row = (label: string, value: ReactNode) => <div className="flex gap-2 border-b border-dotted border-[#c9d0d8] py-[9px] text-[14px]"><span className="shrink-0 text-[#5b6770]">{label}:</span><span className="min-w-0 flex-1 text-[#2f3a43]">{value}</span></div>
+  const row = (label: string, value: ReactNode) => <div className="flex gap-2 border-b border-dotted border-[#c7c7c7] py-[9px] text-[14px]"><span className="shrink-0 text-muted">{label}:</span><span className="min-w-0 flex-1 text-ink">{value}</span></div>
 
   const ai = useMutation({ mutationFn: () => api.aiSummary(c.id), onSuccess: () => qc.invalidateQueries({ queryKey: ['contacts', 'one', c.id] }) })
   const opps = useQuery({ queryKey: ['opportunities', 'contact', c.id], queryFn: () => api.listOpportunities({ contactId: c.id }) })
@@ -249,7 +249,7 @@ function FileTab({ c, onPatch }: { c: Contact; onPatch: (p: ContactInput) => voi
           <Btn size="sm" className="ms-auto" disabled={ai.isPending} onClick={() => ai.mutate()}><Sparkles size={13} className="text-violet" />{ai.isPending ? tx('מסכם…') : c.ai_summary ? tx('רענון תקציר AI') : tx('תקציר AI')}</Btn>
         </div>
         {!c.not_relevant && sc.data?.action_text && sc.data.action_code !== 'waiting' && (
-          <div className="mb-3 flex flex-wrap items-center gap-2 rounded-lg bg-brand-soft px-3 py-2 text-[13px] text-[#2f3a43]">
+          <div className="mb-3 flex flex-wrap items-center gap-2 rounded-lg bg-brand-soft px-3 py-2 text-[13px] text-ink">
             <span className="font-semibold text-[#1787b8]">{tx('הצעד המומלץ')}</span><span>{sc.data.action_text}</span>
             {sc.data.suggest_subject && <Btn size="sm" variant="primary" className="ms-auto" onClick={() => openActivity({ kind: 'task', contactId: c.id, contactName: c.full_name, subject: sc.data!.suggest_subject!, start: suggestAt(sc.data!.suggest_days ?? 1) })}>{tx('פתיחת המשימה')}</Btn>}
           </div>
@@ -290,15 +290,15 @@ function FileTab({ c, onPatch }: { c: Contact; onPatch: (p: ContactInput) => voi
             {row(tx('איש מכירות'), userName(c.owner_id) || tx('לא משויך'))}
           </div>
         </div>
-        <div className="mt-1 border-b border-dotted border-[#c9d0d8] border-s-[3px] border-s-brand py-[9px] ps-3 text-[14px]">
+        <div className="mt-1 border-b border-dotted border-[#c7c7c7] border-s-[3px] border-s-brand py-[9px] ps-3 text-[14px]">
           <div className="flex items-start gap-2">
-            <span className="shrink-0 text-[#5b6770]">{tx('הערות:')}</span>
+            <span className="shrink-0 text-muted">{tx('הערות:')}</span>
             {editNotes
               ? <textarea autoFocus rows={5} className="field flex-1" defaultValue={c.notes ?? ''} onBlur={(e) => { const v = e.target.value.trim() || null; if (v !== (c.notes ?? null)) onPatch({ notes: v }); setEditNotes(false) }} />
-              : <button title={tx('לחיצה לעריכת ההערות')} onClick={() => setEditNotes(true)} className="min-h-6 flex-1 whitespace-pre-line text-start leading-relaxed text-[#2f3a43] hover:bg-[#f6f7fb]">{c.notes || <span className="text-slate-400">{tx('הוספת הערות…')}</span>}</button>}
+              : <button title={tx('לחיצה לעריכת ההערות')} onClick={() => setEditNotes(true)} className="min-h-6 flex-1 whitespace-pre-line text-start leading-relaxed text-ink hover:bg-[#f6f7fb]">{c.notes || <span className="text-slate-400">{tx('הוספת הערות…')}</span>}</button>}
           </div>
         </div>
-        <button className="mt-2 text-[13px] text-[#5b6770] hover:text-brand" onClick={() => setMore(!more)}>{more ? tx('▾ סגור פרטים נוספים') : tx('▸ פרטים נוספים')}</button>
+        <button className="mt-2 text-[13px] text-muted hover:text-brand" onClick={() => setMore(!more)}>{more ? tx('▾ סגור פרטים נוספים') : tx('▸ פרטים נוספים')}</button>
         {more && (
           <div className="grid gap-x-12 sm:grid-cols-2">
             <div className="border-s-[3px] border-brand ps-3">{row(tx('מקור הגעה'), sources || String(c.custom?.bmby_media ?? ''))}{row(tx('צורך הנכס'), c.property_need)}</div>
@@ -328,7 +328,7 @@ function FileTab({ c, onPatch }: { c: Contact; onPatch: (p: ContactInput) => voi
               <div role="menu" className="anim-pop absolute end-0 top-full z-20 mt-1 w-48 overflow-hidden rounded-[3px] border border-line bg-white py-1 shadow-pop" onMouseLeave={() => setMenu(false)}>
                 {([[tx('הוספת משימה'), 'task', () => openActivity({ kind: 'task', contactId: c.id, contactName: c.full_name })], [tx('הוספת פגישה'), 'meeting', () => openActivity({ kind: 'meeting', contactId: c.id, contactName: c.full_name })],
                   [tx('הוספת הערה'), 'note', () => openActivity({ kind: 'note', contactId: c.id, contactName: c.full_name })], [tx('אין מענה'), 'noanswer', () => add.mutate({ kind: 'call', subject: SUBJ_NO_ANSWER })]] as [string, Parameters<typeof KindIcon>[0]['kind'], () => void][]).map(([l, k, fn]) => (
-                  <button key={l} role="menuitem" onClick={() => { setMenu(false); fn() }} className="flex w-full items-center gap-2.5 px-4 py-2 text-start text-sm text-[#333c44] hover:bg-[#e9f6fc]"><KindIcon kind={k} size={18} />{l}</button>
+                  <button key={l} role="menuitem" onClick={() => { setMenu(false); fn() }} className="flex w-full items-center gap-2.5 px-4 py-2 text-start text-sm text-ink hover:bg-[#e9f6fc]"><KindIcon kind={k} size={18} />{l}</button>
                 ))}
               </div>
             )}
@@ -344,13 +344,13 @@ function FileTab({ c, onPatch }: { c: Contact; onPatch: (p: ContactInput) => voi
         {acts.isLoading ? <Spinner /> : timeline.length === 0 ? <Empty title={tx('אין פעילות עדיין')} hint={tx('הערה, משימה או פגישה ראשונה יסמנו את הליד כמטופל.')} /> : (
           <div className="overflow-x-auto">
             <table className="w-full border-collapse text-[14px]">
-              <thead><tr className="border-b border-[#c9d0d8] bg-[#f7f8fa] text-[13px] text-[#3b4a55] [&>th]:px-3 [&>th]:py-2.5 [&>th]:text-start [&>th]:font-semibold">
+              <thead><tr className="border-b border-[#c7c7c7] bg-[#f7f8fa] text-[13px] text-ink [&>th]:px-3 [&>th]:py-2.5 [&>th]:text-start [&>th]:font-semibold">
                 <th className="w-9">#</th><th className="w-9" /><th className="w-24">{tx('תאריך')}</th><th className="w-12">{tx('סוג')}</th><th className="w-36">{tx('נציג')}</th><th>{tx('תוכן')}</th><th className="w-32">{tx('תאריך יעד')}</th><th className="w-8" /><th className="w-9" /></tr></thead>
               <tbody className="[&>tr>td]:px-3 [&>tr>td]:py-3 [&>tr>td]:align-top">
                 {timeline.map((it, i) => {
                   if (it.lead) { const l = it.lead; const fresh = l.status === 'new'
                     return (
-                      <tr key={'l' + l.id} className={`border-b border-white ${fresh ? 'bg-[#a4cc3f] text-white' : l.status === 'not_relevant' ? 'bg-[#f1f2f4] text-slate-500' : 'bg-[#e6f3c9] text-[#33434f]'}`}>
+                      <tr key={'l' + l.id} className={`border-b border-white ${fresh ? 'bg-[#a4cc3f] text-white' : l.status === 'not_relevant' ? 'bg-[#f1f2f4] text-slate-500' : 'bg-[#e6f3c9] text-ink'}`}>
                         <td className="opacity-70">{timeline.length - i}</td>
                         <td>{fresh ? <span title={tx('ממתין לטיפול')}>●</span> : <Check size={16} />}</td>
                         <td className="num whitespace-nowrap">{fmtDate(l.created_at)}</td>
@@ -372,14 +372,14 @@ function FileTab({ c, onPatch }: { c: Contact; onPatch: (p: ContactInput) => voi
                       <td>{actionable && a.status === 'open'
                         ? <input type="checkbox" aria-label={tx('בוצע')} title={tx('סימון כבוצע')} checked={false} onChange={() => upd.mutate({ id: a.id, patch: { status: 'done' } })} />
                         : <button aria-label={tx('בוצע')} title={actionable ? tx('בוצע (לחיצה מחזירה לפתוח)') : undefined} disabled={!actionable} onClick={() => upd.mutate({ id: a.id, patch: { status: 'open' } })}><Check size={17} strokeWidth={3} className="text-[#8cc63f]" /></button>}</td>
-                      <td className="num whitespace-nowrap text-[#2f3a43]">{fmtDate(a.created_at)}</td>
+                      <td className="num whitespace-nowrap text-ink">{fmtDate(a.created_at)}</td>
                       <td><KindIcon kind={a.kind === 'call' && a.subject === SUBJ_NO_ANSWER ? 'noanswer' : a.kind} size={19} title={kindLabel[a.kind]} /></td>
-                      <td className="text-[#2f3a43]">{userName(a.owner_id ?? a.created_by)}</td>
-                      <td className="leading-relaxed text-[#2f3a43]">
+                      <td className="text-ink">{userName(a.owner_id ?? a.created_by)}</td>
+                      <td className="leading-relaxed text-ink">
                         {actionable ? <button className="whitespace-pre-line text-start hover:text-brand" onClick={() => openActivity({ activity: { ...a, contact_name: c.full_name } })}>{a.subject && a.subject !== a.body && <b className="font-semibold">{a.subject}{a.body ? ' · ' : ''}</b>}{a.body}{a.location ? ` (${a.location})` : ''}</button>
                           : <span className="whitespace-pre-line">{a.subject && a.subject !== a.body && <b className="font-semibold">{a.subject}{a.body ? ' · ' : ''}</b>}{a.body}</span>}
                       </td>
-                      <td className={`num whitespace-nowrap ${overdue ? 'font-semibold text-alert' : 'text-[#2f3a43]'}`}>{actionable ? fmtDateTime(a.start_at) : ''}</td>
+                      <td className={`num whitespace-nowrap ${overdue ? 'font-semibold text-alert' : 'text-ink'}`}>{actionable ? fmtDateTime(a.start_at) : ''}</td>
                       <td><button aria-label={a.is_pinned ? tx('ביטול נעיצה') : tx('נעיצה')} title={a.is_pinned ? tx('ביטול נעיצה') : tx('נעיצה לראש הרשימה')} onClick={() => upd.mutate({ id: a.id, patch: { is_pinned: !a.is_pinned } })}
                         className={a.is_pinned ? 'text-brand' : 'text-slate-300 hover:text-slate-500'}><Pin size={14} /></button></td>
                       <td><DeleteBtn label={tx('מחיקת {0}', kindLabel[a.kind])} icon={<Trash2 size={14} />} busy={delAct.isPending} onDelete={() => delAct.mutate(a.id)} /></td>

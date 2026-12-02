@@ -153,7 +153,7 @@ function ListEditor({ s }: { s: Section }) {
                 const arr = Array.isArray(v) ? (v as string[]) : []
                 return (
                   <Field key={f.key} label={f.label}>
-                    <div className="flex flex-wrap gap-x-4 gap-y-1.5 rounded-[3px] border border-[#c9d1da] px-2.5 py-2">
+                    <div className="flex flex-wrap gap-x-4 gap-y-1.5 rounded-[3px] border border-[#c7c7c7] px-2.5 py-2">
                       {opts(f).map(([k, l]) => <label key={k} className="flex items-center gap-1.5 text-sm"><input type="checkbox" checked={arr.includes(k)} onChange={(e) => set(e.target.checked ? [...arr, k] : arr.filter((x) => x !== k))} />{l}</label>)}
                     </div>
                   </Field>
@@ -219,7 +219,7 @@ function Users() {
       {isAdmin && !adding && <Btn className="mt-3" variant="primary" onClick={() => { setAdding(true); setDone(''); setNf({ ...nf, password: gen() }) }}>{tx('הוספת משתמש')}</Btn>}
       {isAdmin && adding && (
         <div className="card mt-3 space-y-3 p-4">
-          <h3 className="text-base font-semibold text-[#333c44]">{tx('משתמש חדש')}</h3>
+          <h3 className="text-base font-semibold text-ink">{tx('משתמש חדש')}</h3>
           <div className="grid gap-3 sm:grid-cols-2">
             <Field label={tx('שם מלא')}><input className="field" value={nf.full_name} onChange={(e) => setNf({ ...nf, full_name: e.target.value })} /></Field>
             <Field label={tx('מייל (שם המשתמש לכניסה)')}><input className="field" dir="ltr" type="email" autoComplete="off" value={nf.email} onChange={(e) => setNf({ ...nf, email: e.target.value })} /></Field>
@@ -316,7 +316,7 @@ function InterfaceLinks() {
   const rows = q.data ?? []
   return (
     <div className="mt-6 space-y-4">
-      <h2 className="text-[1.12rem] font-normal text-[#2f3a43]">{tx('קישורי קליטת לידים')}</h2>
+      <h2 className="text-[1.12rem] font-normal text-ink">{tx('קישורי קליטת לידים')}</h2>
       {api.mode === 'demo' && <p className="rounded-lg bg-[#fdf2d8] px-3 py-2 text-xs text-[#7a5a10]">{tx('במצב הדגמה הקישור הוא דוגמה בלבד. קישור אמיתי ייווצר אחרי חיבור בסיס הנתונים. "ליד בדיקה" עובד כבר עכשיו ומראה את כל המסלול.')}</p>}
       {rows.map((i) => (
         <div key={i.id} className="card p-4">
@@ -345,8 +345,8 @@ function InterfaceLinks() {
                 <p className="mb-1.5 text-xs text-slate-600">{tx('הוראות חיבור מוכנות לאיש הדיגיטל, עם הקישור בפנים (Zapier ו-Make):')}</p>
                 <div className="flex flex-wrap gap-2">
                   <Btn size="sm" variant="primary" onClick={() => copy(digitalGuide(account.name, link.url), 'guide')}>{copied === 'guide' ? tx('הועתק') : tx('העתקת ההוראות')}</Btn>
-                  <a className="inline-flex items-center rounded-lg border border-[#d7dbe3] bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50" href={`mailto:?subject=${encodeURIComponent(tx('ממשק דיגיטלי: קליטת לידים ל-CRM של {0}', account.name))}&body=${encodeURIComponent(digitalGuide(account.name, link.url))}`}>{tx('שליחה במייל')}</a>
-                  <a className="inline-flex items-center rounded-lg border border-[#d7dbe3] bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50" target="_blank" rel="noreferrer" href={`https://wa.me/?text=${encodeURIComponent(digitalGuide(account.name, link.url))}`}>{tx('שליחה בוואטסאפ')}</a>
+                  <a className="inline-flex items-center rounded-lg border border-line bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50" href={`mailto:?subject=${encodeURIComponent(tx('ממשק דיגיטלי: קליטת לידים ל-CRM של {0}', account.name))}&body=${encodeURIComponent(digitalGuide(account.name, link.url))}`}>{tx('שליחה במייל')}</a>
+                  <a className="inline-flex items-center rounded-lg border border-line bg-white px-2.5 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50" target="_blank" rel="noreferrer" href={`https://wa.me/?text=${encodeURIComponent(digitalGuide(account.name, link.url))}`}>{tx('שליחה בוואטסאפ')}</a>
                 </div>
               </div>
             </div>
@@ -530,7 +530,7 @@ function ProjectLinks() {
   if (!projects.length) return null
   return (
     <div className="mt-6 space-y-3">
-      <h2 className="text-[1.12rem] font-normal text-[#2f3a43]">{tx('קישור לידים לכל פרויקט')}</h2>
+      <h2 className="text-[1.12rem] font-normal text-ink">{tx('קישור לידים לכל פרויקט')}</h2>
       <p className="text-xs text-slate-500">{tx('כל ליד שמגיע מהקישור של פרויקט נכנס אליו ומחולק לפי ההגדרה שלו. את הקישור מדביקים בדף הנחיתה, ב-Zapier/Make או ב-Webhook של פייסבוק.')}</p>
       {projects.map((p) => {
         const i = (itfs.data ?? []).find((x) => x.project_id === p.id)

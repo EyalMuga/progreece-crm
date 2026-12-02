@@ -114,7 +114,7 @@ export default function ActivityForm({ init, onClose }: { init: ActivityInit; on
         </Row>
         {target === 'contact' && <Row label={tx('שם')}><ContactPicker id={contactId} name={contactName} onPick={(id, name) => { setContactId(id); setContactName(name) }} /></Row>}
         <div className="flex items-center gap-3">
-          <span className="w-24 shrink-0 text-[0.97rem] text-[#3a454e]">{tx('סוג:')}</span>
+          <span className="w-24 shrink-0 text-[0.97rem] text-[#222]">{tx('סוג:')}</span>
           <select className="field !w-auto min-w-40 flex-1 sm:flex-none" value={kind} onChange={(e) => setKind(e.target.value as ActivityKind)}>{kinds.map((k) => <option key={k} value={k}>{kindLabel[k]}</option>)}</select>
           <label className="ms-auto flex cursor-pointer items-center gap-2 text-[0.97rem] text-slate-500">{tx('חסוי:')}
             <input type="checkbox" className="peer sr-only" checked={isPrivate} onChange={(e) => setPrivate(e.target.checked)} />
@@ -123,17 +123,17 @@ export default function ActivityForm({ init, onClose }: { init: ActivityInit; on
         </div>
         {timed && <>
           <div className="border-t border-line pt-3">
-            <span className="mb-1 block text-[0.97rem] text-[#3a454e]">{tx('תאריך:')}</span>
+            <span className="mb-1 block text-[0.97rem] text-[#222]">{tx('תאריך:')}</span>
             <input type="date" className="field" value={date} onChange={(e) => e.target.value && setPart('start', 'd', e.target.value)} required />
           </div>
           <div className="flex flex-wrap items-end gap-x-3 gap-y-2">
-            <div><span className="mb-1 block text-[0.97rem] text-[#3a454e]">{tx('שעת התחלה')}</span>{timeSel('start')}</div>
+            <div><span className="mb-1 block text-[0.97rem] text-[#222]">{tx('שעת התחלה')}</span>{timeSel('start')}</div>
             <span className="pb-2 text-slate-400">–</span>
-            <div><span className="mb-1 block text-[0.97rem] text-[#3a454e]">{tx('שעת סיום')}</span>{timeSel('end')}</div>
+            <div><span className="mb-1 block text-[0.97rem] text-[#222]">{tx('שעת סיום')}</span>{timeSel('end')}</div>
           </div>
           <Row label={tx('התראה')}><select className="field !w-auto min-w-44" value={reminder} onChange={(e) => setReminder(e.target.value)}>{reminders.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></Row>
           <div>
-            <button type="button" className="text-xs text-[#3a454e] hover:text-brand" onClick={() => setAvail(!avail)}><span className="text-brand">{avail ? '▾' : '◂'}</span> {tx('בדוק זמינות נציגים')}</button>
+            <button type="button" className="text-xs text-[#222] hover:text-brand" onClick={() => setAvail(!avail)}><span className="text-brand">{avail ? '▾' : '◂'}</span> {tx('בדוק זמינות נציגים')}</button>
             {avail && (
               <div className="mt-1.5 rounded-[3px] border border-line bg-white px-3 py-2 text-xs">
                 {busy.isLoading ? tx('בודק…') : clashes.length === 0 ? <span className="text-[#5f9a17]">{tx('כל המשתתפים פנויים בזמן שנבחר.')}</span> : (
@@ -183,7 +183,7 @@ export default function ActivityForm({ init, onClose }: { init: ActivityInit; on
 function Row({ label, children, top = false }: { label: string; children: ReactNode; top?: boolean }) {
   return (
     <div className={`flex gap-3 ${top ? 'items-start' : 'items-center'}`}>
-      <span className={`w-24 shrink-0 text-[0.97rem] text-[#3a454e] ${top ? 'pt-1.5' : ''}`}>{label}:</span>
+      <span className={`w-24 shrink-0 text-[0.97rem] text-[#222] ${top ? 'pt-1.5' : ''}`}>{label}:</span>
       <div className="min-w-0 flex-1">{children}</div>
     </div>
   )
@@ -194,7 +194,7 @@ function ContactPicker({ id, name, onPick }: { id: string | null; name: string; 
   useEffect(() => { const t = setTimeout(() => setDeb(q), 150); return () => clearTimeout(t) }, [q])
   const res = useQuery({ queryKey: ['contacts', 'search', deb], queryFn: () => api.searchContacts(deb), enabled: deb.trim().length >= 2 })
   if (id) return (
-    <div className="field flex items-center justify-between"><a href={contactHref(id)} target="_blank" rel="noreferrer" title={tx('פתיחת כרטיס המתעניין')} className="text-[#333c44] hover:text-brand hover:underline">{name || tx('מתעניין')}</a>
+    <div className="field flex items-center justify-between"><a href={contactHref(id)} target="_blank" rel="noreferrer" title={tx('פתיחת כרטיס המתעניין')} className="text-ink hover:text-brand hover:underline">{name || tx('מתעניין')}</a>
       <span className="flex items-center gap-2"><button type="button" className="text-xs text-slate-500 hover:underline" onClick={() => onPick(null, '')}>{tx('החלפה')}</button><a href={contactHref(id)} target="_blank" rel="noreferrer" aria-label={tx('פתיחת כרטיס המתעניין')} title={tx('פתיחת כרטיס המתעניין')} className="text-[#9aa5ae] hover:text-brand"><UserRound size={18} /></a></span></div>
   )
   return (

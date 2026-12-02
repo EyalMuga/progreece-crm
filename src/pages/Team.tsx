@@ -75,7 +75,7 @@ export default function Team() {
             <button key={u.id} onClick={() => setSel(u.id)} className={`card p-4 text-start transition-shadow hover:shadow-pop ${sel === u.id ? '!border-brand ring-2 ring-brand/25' : ''}`}>
               <div className="flex items-center gap-3">
                 <Avatar name={u.full_name} color={u.color} size={42} />
-                <div className="min-w-0"><div className="truncate text-[1.12rem] font-normal text-[#2f3a43]">{u.full_name}</div><div className="text-xs text-slate-500">{roleLabel[u.role]}{u.team ? ` · ${u.team}` : ''}</div></div>
+                <div className="min-w-0"><div className="truncate text-[1.12rem] font-normal text-ink">{u.full_name}</div><div className="text-xs text-slate-500">{roleLabel[u.role]}{u.team ? ` · ${u.team}` : ''}</div></div>
                 {s.late > 0 && <span className="ms-auto rounded-full bg-alert px-2 py-0.5 text-[11px] font-bold text-white">{s.late} {tx('באיחור')}</span>}
               </div>
               <dl className="mt-3 grid grid-cols-3 gap-x-2 gap-y-2 text-center">
@@ -92,7 +92,7 @@ export default function Team() {
       {cur && (
         <section className="card overflow-hidden">
           <header className="flex flex-wrap items-center gap-3 border-b border-line px-4 py-3">
-            <h2 className="text-[1.12rem] font-normal text-[#2f3a43]">{cur.full_name}</h2>
+            <h2 className="text-[1.12rem] font-normal text-ink">{cur.full_name}</h2>
             <div className="seg">
               {([['tasks', tx('משימות ({0})', mineAll.filter((a) => a.kind === 'task' && a.status === 'open').length)], ['meetings', tx('פגישות ({0})', mineAll.filter((a) => a.kind === 'meeting' && a.status === 'open').length)], ['leads', tx('לידים לטיפול ({0})', myLeads.length)], ['opps', tx('הזדמנויות ({0})', myOpps.length)]] as [Tab, string][]).map(([k, l]) => <button key={k} data-on={tab === k} onClick={() => setTab(k)}>{l}</button>)}
             </div>

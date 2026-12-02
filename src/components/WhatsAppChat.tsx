@@ -110,7 +110,7 @@ export default function WhatsAppChat({ contactId, chatId, contactName, height = 
           <div role="menu" onMouseLeave={() => setTpl(false)} className="anim-pop absolute bottom-full start-2 z-10 mb-1 max-h-64 w-72 overflow-y-auto rounded-[4px] border border-line bg-white py-1 shadow-pop">
             {lookups.templates.filter((t) => t.is_active).map((t) => (
               <button key={t.id} role="menuitem" onClick={() => { setText(fill(t.body)); setTpl(false) }} className="block w-full px-3 py-2 text-start hover:bg-[#e9f6fc]">
-                <span className="block text-sm font-semibold text-[#333c44]">{t.name}</span><span className="line-clamp-2 block text-xs text-slate-500">{fill(t.body)}</span>
+                <span className="block text-sm font-semibold text-ink">{t.name}</span><span className="line-clamp-2 block text-xs text-slate-500">{fill(t.body)}</span>
               </button>
             ))}
             {lookups.templates.length === 0 && <p className="px-3 py-2 text-xs text-slate-500">{tx('אין תבניות. מוסיפים בהגדרות ← תבניות הודעה.')}</p>}

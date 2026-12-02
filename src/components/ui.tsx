@@ -9,7 +9,7 @@ export function Btn({ variant = 'outline', size = 'md', className = '', ...p }: 
   const v = {
     primary: 'bg-brand text-white hover:bg-ink-2 border-transparent shadow-[0_1px_2px_rgb(41_171_226/0.35)]',
     confirm: 'bg-ok text-white hover:bg-[#7ab317] border-transparent shadow-[0_1px_2px_rgb(140_198_63/0.4)]',
-    outline: 'bg-white text-slate-700 border-[#d7dbe3] hover:bg-slate-50',
+    outline: 'bg-white text-slate-700 border-line hover:bg-slate-50',
     ghost: 'bg-transparent text-slate-600 border-transparent hover:bg-slate-100',
     danger: 'bg-white text-alert border-alert/40 hover:bg-[#fde6f0]',
   }[variant]
@@ -35,7 +35,7 @@ export function Modal({ title, onClose, children, footer, wide }: { title: strin
     <div className="fixed inset-0 z-50 flex items-end justify-center bg-ink/45 backdrop-blur-[2px] sm:items-center sm:p-4" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div role="dialog" aria-modal="true" aria-label={title} className={`anim-pop flex max-h-[92dvh] w-full flex-col rounded-t-2xl bg-white shadow-pop sm:rounded-2xl ${wide ? 'sm:max-w-2xl' : 'sm:max-w-lg'}`}>
         <div className="flex items-center justify-between border-b border-line px-5 py-3.5">
-          <h2 className="text-[1.15rem] font-normal text-[#2f3a43]">{title}</h2>
+          <h2 className="text-[1.15rem] font-normal text-ink">{title}</h2>
           <button onClick={onClose} aria-label={tx('סגירה')} className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100"><X size={18} /></button>
         </div>
         <div className="overflow-y-auto px-5 py-4">{children}</div>

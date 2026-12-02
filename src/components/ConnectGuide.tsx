@@ -14,7 +14,7 @@ function Code({ code }: { code: string }) {
     </div>
   )
 }
-const Steps = ({ items }: { items: React.ReactNode[] }) => <ol className="list-decimal space-y-1 ps-5 text-[13px] text-[#3a454e]">{items.map((x, i) => <li key={i}>{x}</li>)}</ol>
+const Steps = ({ items }: { items: React.ReactNode[] }) => <ol className="list-decimal space-y-1 ps-5 text-[13px] text-[#222]">{items.map((x, i) => <li key={i}>{x}</li>)}</ol>
 const Url = ({ url }: { url: string }) => <span dir="ltr" className="break-all rounded bg-[#eef0f6] px-1 font-mono text-[11.5px]">{url}</span>
 
 /** מדריך חיבור: איך שולחים לידים מכל מקור ישירות ל-CRM, במקביל לבמבי */
@@ -35,11 +35,11 @@ export default function ConnectGuide({ url, project }: { url?: string | null; pr
   return (
     <div className="card overflow-hidden">
       <div className="border-b border-line bg-[#f5f6f8] px-4 py-2.5">
-        <h3 className="text-[1.05rem] font-semibold text-[#2f3a43]">{tx('מדריך חיבור: לידים ישירות ל-CRM')}{project ? ` (${project})` : ''}</h3>
-        <p className="mt-0.5 text-xs text-[#5b6770]">{tx('כל השיטות כאן עובדות')} <b>{tx('במקביל לבמבי')}</b>{tx(': מוסיפים את ה-CRM כיעד נוסף, בלי לגעת בחיבור הקיים. כשתחליטו לעזוב את במבי, פשוט מנתקים אותו שם.')}{!url && tx(' הקוד כאן עם קישור לדוגמה. אחרי "יצירת קישור" הוא מתמלא בקישור האמיתי.')}</p>
+        <h3 className="text-[1.05rem] font-semibold text-ink">{tx('מדריך חיבור: לידים ישירות ל-CRM')}{project ? ` (${project})` : ''}</h3>
+        <p className="mt-0.5 text-xs text-muted">{tx('כל השיטות כאן עובדות')} <b>{tx('במקביל לבמבי')}</b>{tx(': מוסיפים את ה-CRM כיעד נוסף, בלי לגעת בחיבור הקיים. כשתחליטו לעזוב את במבי, פשוט מנתקים אותו שם.')}{!url && tx(' הקוד כאן עם קישור לדוגמה. אחרי "יצירת קישור" הוא מתמלא בקישור האמיתי.')}</p>
       </div>
       <div className="flex overflow-x-auto border-b border-line" role="tablist">
-        {tabs.map(([k, l]) => <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)} className={`whitespace-nowrap border-b-2 px-3 py-2 text-sm ${tab === k ? 'border-brand font-semibold text-brand' : 'border-transparent text-[#5b6770] hover:text-[#333c44]'}`}>{l}</button>)}
+        {tabs.map(([k, l]) => <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)} className={`whitespace-nowrap border-b-2 px-3 py-2 text-sm ${tab === k ? 'border-brand font-semibold text-brand' : 'border-transparent text-muted hover:text-ink'}`}>{l}</button>)}
       </div>
       <div className="space-y-3 p-4">
         {tab === 'site' && <>
@@ -53,13 +53,13 @@ export default function ConnectGuide({ url, project }: { url?: string | null; pr
           <Code code={htmlForm} />
         </>}
         {tab === 'wp' && <>
-          <p className="text-sm font-semibold text-[#333c44]">Elementor Pro</p>
+          <p className="text-sm font-semibold text-ink">Elementor Pro</p>
           <Steps items={[
             tx('עורכים את הטופס ← Actions After Submit ← מוסיפים Webhook (בלי להוריד את הפעולה הקיימת של במבי).'),
             <>{tx('בלשונית Webhook מדביקים את הקישור:')} <Url url={u} /></>,
             tx('שומרים ושולחים טופס בדיקה. שמות השדות בעברית או באנגלית (שם, טלפון, מייל / name, phone, email) מזוהים לבד.'),
           ]} />
-          <p className="text-sm font-semibold text-[#333c44]">Contact Form 7 / WPForms / Gravity Forms</p>
+          <p className="text-sm font-semibold text-ink">Contact Form 7 / WPForms / Gravity Forms</p>
           <Steps items={[
             tx('הדרך הקלה: מתקינים את התוסף WPCode, ומדביקים ב-Footer את הקוד מלשונית "אתר / דף נחיתה".'),
             tx('או עם תוסף Webhook לטופס (למשל "CF7 to Webhook" או ה-Webhooks של WPForms/Gravity) ומדביקים את אותו קישור.'),
@@ -73,21 +73,21 @@ export default function ConnectGuide({ url, project }: { url?: string | null; pr
           <Code code={fetchCode} />
         </>}
         {tab === 'fb' && <>
-          <p className="text-sm font-semibold text-[#333c44]">Zapier</p>
+          <p className="text-sm font-semibold text-ink">Zapier</p>
           <Steps items={[
             tx('טריגר: Facebook Lead Ads ← New Lead. בוחרים את העמוד ואת הטופס, או "כל הטפסים". אם כבר יש זאפ שמעביר לידים למערכת אחרת, מוסיפים לו צעד ולא בונים חדש.'),
             <>{tx('פעולה: Webhooks by Zapier ← POST. ב-URL מדביקים')} <Url url={u} />, Payload Type: Form.</>,
             tx('ב-Data ממפים: name ← Full Name, phone ← Phone Number, email ← Email, media ← facebook, campaign ← Campaign Name, ad_group ← Adset Name, ad ← Ad Name. לכל שאלת סינון מוסיפים שורה עם נוסח השאלה.'),
             tx('לוחצים Test ורואים את הליד בטבלת הלידים. אחר כך Publish.'),
           ]} />
-          <p className="text-sm font-semibold text-[#333c44]">Make</p>
+          <p className="text-sm font-semibold text-ink">Make</p>
           <Steps items={[
             tx('מודול ראשון: Facebook Lead Ads ← New Lead. מחברים את חשבון הפייסבוק ובוחרים עמוד וטופס.'),
             <>{tx('מודול שני: HTTP ← Make a request. URL:')} <Url url={u} />, Method: POST, Body type: Application/x-www-form-urlencoded.</>,
             tx('בשדות: name, phone, email מהליד, media עם הערך facebook, ו-campaign, ad_group, ad משמות הקמפיין, הסדרה והמודעה. לכל שאלת סינון מוסיפים שדה עם נוסח השאלה.'),
             tx('מריצים Run once עם ליד בדיקה, ואז מפעילים את התרחיש (Scheduling: Immediately).'),
           ]} />
-          <p className="text-xs text-[#5b6770]">{tx('חיבור ישיר בלי Zapier או Make: הכפתור "התחברות עם פייסבוק" שמעל. הוא שומר גם את המודעה עצמה (תמונה, טקסט, קישור).')}</p>
+          <p className="text-xs text-muted">{tx('חיבור ישיר בלי Zapier או Make: הכפתור "התחברות עם פייסבוק" שמעל. הוא שומר גם את המודעה עצמה (תמונה, טקסט, קישור).')}</p>
         </>}
         {tab === 'google' && <>
           <Steps items={[
@@ -119,7 +119,7 @@ export default function ConnectGuide({ url, project }: { url?: string | null; pr
           ]} />
           <Code code={jsonExample} />
         </>}
-        <details className="text-xs text-[#5b6770]">
+        <details className="text-xs text-muted">
           <summary className="cursor-pointer font-semibold">{tx('כל השדות שהקישור מבין')}</summary>
           <p dir="ltr" className="mt-1.5 text-left font-mono">name / first_name / last_name, phone, email, city, content, media, project, campaign, ad_group, ad, utm_source, utm_medium, utm_campaign, utm_content, utm_term, gclid, fbclid, campaign_id, adgroup_id, ad_id, rep_id, idempotency_key, page_url</p>
           <p className="mt-1">{tx('גם שמות בעברית (שם, שם מלא, טלפון, נייד, מייל, עיר, הודעה) ושמות של Elementor / Contact Form 7 / Google Ads מזוהים. כל שדה אחר נשמר כתשובה לשאלת סינון ומוצג בחלון "מקור הליד".')}</p>

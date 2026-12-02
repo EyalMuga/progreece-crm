@@ -49,7 +49,7 @@ export default function WhatsAppConnect() {
       <div className="card flex flex-wrap items-center gap-3 p-4">
         {st?.state === 'authorized' ? <CheckCircle2 className="text-[#25d366]" /> : <Smartphone className="text-slate-400" />}
         <div className="min-w-0">
-          <div className="font-semibold text-[#333c44]">{!st?.configured ? tx('לא מחובר') : st.state === 'authorized' ? tx('מחובר ופעיל') : st.state === 'starting' ? tx('מתחבר…') : st.state === 'blocked' ? tx('המספר נחסם על ידי וואטסאפ') : tx('ממתין לסריקת QR')}</div>
+          <div className="font-semibold text-ink">{!st?.configured ? tx('לא מחובר') : st.state === 'authorized' ? tx('מחובר ופעיל') : st.state === 'starting' ? tx('מתחבר…') : st.state === 'blocked' ? tx('המספר נחסם על ידי וואטסאפ') : tx('ממתין לסריקת QR')}</div>
           <div className="text-xs text-slate-500">{st?.phone ? <>{tx('מספר:')} <span dir="ltr" className="num">+{String(st.phone).replace(/^\+/, '')}</span></> : st?.configured ? tx('השרת מחובר, ממתין לסריקה') : tx('מריצים את שרת הוואטסאפ, מזינים את הכתובת שלו וסורקים את הקוד מהטלפון.')}</div>
         </div>
         {st?.state === 'authorized' && <Link to="/whatsapp" className="ms-auto rounded-[3px] bg-[#00a884] px-3 py-1.5 text-sm font-semibold text-white hover:bg-[#008f72]">{tx('לתיבת הוואטסאפ')}</Link>}
@@ -65,7 +65,7 @@ export default function WhatsAppConnect() {
               : qr.error ? <p className="p-3 text-center text-xs text-alert">{tx('לא הצלחתי לקבל קוד. בודקים את פרטי החיבור.')}</p>
               : <Loader2 className="animate-spin text-slate-400" />}
           </div>
-          <div className="space-y-2 text-sm text-[#333c44]">
+          <div className="space-y-2 text-sm text-ink">
             <h3 className="flex items-center gap-2 text-base font-semibold"><QrCode size={18} />{tx('סריקה מהטלפון של החברה')}</h3>
             <ol className="list-decimal space-y-1 ps-5">
               <li>{tx('פותחים וואטסאפ בטלפון שהמספר של החברה מחובר אליו.')}</li>
@@ -82,9 +82,9 @@ export default function WhatsAppConnect() {
       {/* פרטי חיבור לשרת הוואטסאפ שלנו */}
       {showForm && (
         <div className="card space-y-3 p-4">
-          <h3 className="text-base font-semibold text-[#333c44]">{tx('חיבור לשרת הוואטסאפ שלנו')}</h3>
-          <p className="text-[13px] text-[#5b6770]">{tx('השרת רץ אצלנו, כמו הבוט "נועה": מחשב במשרד או שרת בענן. הקוד שלו בתיקייה')} <span dir="ltr" className="font-mono">wa-bridge</span> {tx('במאגר, עם הוראות הרצה.')}</p>
-          <ol className="list-decimal space-y-1 ps-5 text-[13px] text-[#5b6770]">
+          <h3 className="text-base font-semibold text-ink">{tx('חיבור לשרת הוואטסאפ שלנו')}</h3>
+          <p className="text-[13px] text-muted">{tx('השרת רץ אצלנו, כמו הבוט "נועה": מחשב במשרד או שרת בענן. הקוד שלו בתיקייה')} <span dir="ltr" className="font-mono">wa-bridge</span> {tx('במאגר, עם הוראות הרצה.')}</p>
+          <ol className="list-decimal space-y-1 ps-5 text-[13px] text-muted">
             <li>{tx('מריצים את השרת (במחשב:')} <span dir="ltr" className="font-mono">start.bat</span>{tx(', בשרת: Docker).')}</li>
             <li>{tx('מדביקים כאן את הכתובת שלו (https) ואת הסיסמה מהקובץ')} <span dir="ltr" className="font-mono">.env</span> (BRIDGE_TOKEN).</li>
             <li>{tx('לוחצים "חיבור" וסורקים את הקוד שמופיע מהטלפון של החברה.')}</li>

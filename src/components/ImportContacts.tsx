@@ -122,7 +122,7 @@ export default function ImportContacts({ onDone }: { onDone?: (created: number) 
   return (
     <div className="space-y-3 text-[13px] text-slate-700">
       <p className="text-xs text-slate-500">{tx('קובץ אקסל (xlsx) או CSV עם שורת כותרות. חובה טלפון או מייל בכל שורה. מתעניין שכבר קיים לפי טלפון או מייל לא נכפל. סטטוס, איש מכירות ופרויקט מזוהים לפי השם שלהם במערכת; מקור הגעה חדש נוצר אוטומטית.')}</p>
-      <label className="flex cursor-pointer items-center justify-center rounded-xl border-2 border-dashed border-[#d7dbe3] bg-white px-4 py-6 text-sm text-slate-600 hover:border-brand">
+      <label className="flex cursor-pointer items-center justify-center rounded-xl border-2 border-dashed border-line bg-white px-4 py-6 text-sm text-slate-600 hover:border-brand">
         <input type="file" accept=".xlsx,.csv,.txt" className="sr-only" onChange={(e) => { void pick(e.target.files?.[0]); e.target.value = '' }} />
         {rows ? tx('{0} · {1} שורות. לחיצה מחליפה קובץ.', fileName, body.length.toLocaleString('en-US')) : tx('בחירת קובץ מהמחשב')}
       </label>

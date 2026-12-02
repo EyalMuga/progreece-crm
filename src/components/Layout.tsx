@@ -56,8 +56,8 @@ export default function Layout({ children }: { children: ReactNode }) {
   )
 
   const sidebar = (
-    <div className="flex h-full flex-col overflow-y-auto bg-ink px-3 pb-4">
-      <div className="sticky top-0 z-10 -mx-3 mb-3 flex items-center gap-2.5 bg-ink px-5 pb-3 pt-4">
+    <div className="flex h-full flex-col overflow-y-auto bg-rail px-3 pb-4">
+      <div className="sticky top-0 z-10 -mx-3 mb-3 flex items-center gap-2.5 bg-rail px-5 pb-3 pt-4">
         <div className="flex h-9 w-9 items-center justify-center overflow-hidden rounded-xl bg-white text-base font-bold text-ink">{account.logo_url ? <img src={account.logo_url} alt="" className="max-h-full max-w-full object-contain" /> : account.name.slice(0, 1)}</div>
         <div className="min-w-0">
           <div className="truncate text-[15px] font-semibold text-white">{account.name}</div>
@@ -88,12 +88,12 @@ export default function Layout({ children }: { children: ReactNode }) {
   const railItems: Item[] = [...groups.flatMap((g) => g.items), ...later, { to: '/settings', label: tx('הגדרות'), icon: Cog }]
   const short: Record<string, string> = { '/leads': tx('פרסום ושיווק'), '/pipeline': tx('מכירות'), '/inventory': tx('מלאי'), '/team': tx('אנשי מכירות') }
   const rail = (
-    <nav aria-label={tx('תפריט ראשי')} className="flex h-full flex-col items-stretch overflow-y-auto bg-[linear-gradient(180deg,#44535e,#36434d)] [scrollbar-width:none]">
-      <div className="sticky top-0 z-10 flex shrink-0 flex-col items-center gap-1.5 border-b border-black/15 bg-[#44535e] pb-3 pt-4 shadow-[0_1px_0_rgba(0,0,0,.12)]" title="Avelon CRM"><Mark size={30} /><span dir="ltr" className="text-[10px] font-semibold tracking-[0.14em] text-white/70" style={{ fontFamily: 'var(--font-brand)' }}>AVELON</span></div>
+    <nav aria-label={tx('תפריט ראשי')} className="flex h-full flex-col items-stretch overflow-y-auto bg-rail [scrollbar-width:none]">
+      <div className="sticky top-0 z-10 flex shrink-0 flex-col items-center gap-1.5 h-[64px] justify-center border-b border-black/15 bg-rail shadow-[0_1px_0_rgba(0,0,0,.12)]" title="Avelon CRM"><Mark size={26} /><span dir="ltr" className="text-[10px] font-semibold tracking-[0.14em] text-white/70" style={{ fontFamily: 'var(--font-brand)' }}>AVELON</span></div>
       {railItems.map((n) => (
         <NavLink key={n.to} to={n.to} end={n.end} title={n.label}
-          className={({ isActive }) => `relative flex flex-col items-center gap-2 border-b border-black/10 px-1.5 py-[1.05rem] text-center text-[0.84rem] font-normal leading-tight transition-colors ${isActive ? 'bg-[#2c3842] text-brand' : n.to.startsWith('/soon') ? 'text-white/40 hover:text-white/75' : 'text-white hover:bg-[#4c5b66]'}`}>
-          {({ isActive }) => <>{isActive && <span className="absolute inset-y-0 start-0 w-1 bg-brand" />}<n.icon size={30} strokeWidth={1.7} fill="currentColor" fillOpacity={isActive ? 0.28 : 0.2} />{short[n.to] ?? n.label}</>}
+          className={({ isActive }) => `relative flex min-h-[74px] shrink-0 flex-col items-center justify-center gap-1 px-1 py-2 text-center text-[12px] font-normal leading-4 shadow-[inset_3px_0_4px_rgba(0,0,0,.1)] transition-colors ${isActive ? 'bg-rail-on text-white' : n.to.startsWith('/soon') ? 'text-white/40 hover:text-white/75' : 'text-white hover:bg-rail-on'}`}>
+          {({ isActive }) => <>{isActive && <span className="absolute inset-y-0 start-0 w-[3px] bg-white/70" />}<n.icon size={24} strokeWidth={1.5} />{short[n.to] ?? n.label}</>}
         </NavLink>
       ))}
     </nav>
@@ -101,7 +101,7 @@ export default function Layout({ children }: { children: ReactNode }) {
 
   return (
     <div className="flex h-full">
-      <aside className="hidden w-[98px] shrink-0 lg:block">{rail}</aside>
+      <aside className="hidden w-[84px] shrink-0 lg:block">{rail}</aside>
       {menu && (
         <div className="fixed inset-0 z-40 lg:hidden" onClick={() => setMenu(false)}>
           <div className="absolute inset-0 bg-ink/50" />
@@ -112,22 +112,22 @@ export default function Layout({ children }: { children: ReactNode }) {
         {api.mode === 'demo' && (
           <div className="bg-[#fdf3d7] px-4 py-1 text-center text-[11px] text-[#7a5a10]">{tx('מצב הדגמה: נתוני דוגמה, שום דבר לא נשמר. ליד חדש נכנס בערך כל דקה.')}</div>
         )}
-        <header className="relative z-20 flex items-center gap-3 bg-white px-3 py-2 shadow-[0_2px_8px_rgb(59_74_85/0.14)] sm:px-6 lg:py-3.5">
+        <header className="relative z-20 flex items-center gap-3 bg-white px-3 py-2 shadow-header sm:px-4 lg:h-[64px] lg:py-0">
           <button className="rounded-lg p-2 text-slate-600 hover:bg-slate-100 lg:hidden" aria-label={tx('תפריט')} onClick={() => setMenu(true)}><Menu size={20} /></button>
           <div className="hidden shrink-0 items-center gap-4 lg:flex lg:min-w-64">
             <UserMenu />
-            <span className="truncate text-[1.2rem] text-[#5b6770]">{account.name}</span>
+            <span className="truncate text-[17px] leading-5 text-muted">{account.name}</span>
             <ProjectSwitch />
           </div>
           <div className="flex min-w-0 flex-1 justify-center"><GlobalSearch /></div>
-          <div className="flex shrink-0 items-center justify-end gap-1 sm:gap-2.5 lg:min-w-64 [&_svg]:lg:h-[25px] [&_svg]:lg:w-[25px]">
+          <div className="flex shrink-0 items-center justify-end gap-1 sm:gap-2.5 lg:min-w-64 [&_svg]:lg:h-[24px] [&_svg]:lg:w-[24px]">
             {/* סדר כמו ב-Bmby: הגדרות, עזרה, חדש, התראות, וואטסאפ, לוגו */}
-            <NavLink to="/settings" aria-label={tx('הגדרות')} title={tx('הגדרות')} className="hidden rounded-full p-1.5 text-[#222] hover:bg-slate-100 sm:block"><Cog size={21} strokeWidth={1.8} /></NavLink>
-            <NavLink to="/soon/help" aria-label={tx('עזרה')} title={tx('עזרה')} className="hidden rounded-full p-1.5 text-[#222] hover:bg-slate-100 sm:block"><HelpCircle size={21} strokeWidth={1.8} /></NavLink>
+            <NavLink to="/settings" aria-label={tx('הגדרות')} title={tx('הגדרות')} className="hidden h-[40px] w-[40px] items-center justify-center rounded-full text-black hover:bg-sand sm:flex"><Cog size={21} strokeWidth={1.5} /></NavLink>
+            <NavLink to="/soon/help" aria-label={tx('עזרה')} title={tx('עזרה')} className="hidden h-[40px] w-[40px] items-center justify-center rounded-full text-black hover:bg-sand sm:flex"><HelpCircle size={21} strokeWidth={1.5} /></NavLink>
             <AddMenu />
             <NotificationCenter />
             <WaButton />
-            {account.logo_url ? <img src={account.logo_url} alt={account.name} className="ms-3 hidden h-10 max-w-[120px] shrink-0 object-contain sm:block" /> : <span className="ms-3 hidden h-10 w-10 shrink-0 items-center justify-center rounded-[6px] bg-brand text-base font-bold text-white sm:flex" title={account.name}>{account.name.slice(0, 1)}</span>}
+            {account.logo_url ? <img src={account.logo_url} alt={account.name} className="ms-3 hidden h-10 max-w-[120px] shrink-0 object-contain sm:block" /> : <span className="ms-3 hidden h-[40px] w-[40px] shrink-0 items-center justify-center rounded-[6px] bg-badge text-base font-bold text-white sm:flex" title={account.name}>{account.name.slice(0, 1)}</span>}
           </div>
         </header>
         <main className="min-h-0 flex-1 overflow-y-auto pb-16 lg:pb-0">{children}</main>
@@ -173,7 +173,7 @@ function GlobalSearch() {
     setRecent((r) => [{ id, name }, ...r.filter((x) => x.id !== id)].slice(0, 6))
   }
   return (
-    <div ref={box} className="relative w-full min-w-0 sm:max-w-md">
+    <div ref={box} className="relative w-full min-w-0 sm:max-w-[340px]">
       <Search size={16} className="pointer-events-none absolute start-3.5 top-1/2 -translate-y-1/2 text-slate-400" />
       <input ref={input} value={q} role="combobox" aria-expanded={open} aria-label={tx('חיפוש מתעניין')}
         onChange={(e) => { setQ(e.target.value); setOpen(true); setActive(0) }} onFocus={() => setOpen(true)}
@@ -183,7 +183,7 @@ function GlobalSearch() {
           if (e.key === 'Enter' && rows[active]) go(rows[active].id, rows[active].full_name)
           if (e.key === 'Escape') { setOpen(false); input.current?.blur() }
         }}
-        placeholder={tx('חפש מתעניין או חברה...')} className="field !rounded-md !py-2 !ps-10 !pe-14 lg:!py-2.5 lg:!text-[0.98rem]" />
+        placeholder={tx('חפש מתעניין או חברה...')} className="field !rounded-[4px] !border-line !py-2 !ps-10 !pe-14 lg:!h-[38px] lg:!py-0 lg:!text-[14px]" />
       {q ? <button aria-label={tx('ניקוי')} onClick={() => setQ('')} className="absolute end-3 top-1/2 -translate-y-1/2 text-slate-400"><X size={15} /></button>
         : <kbd className="pointer-events-none absolute end-3 top-1/2 hidden -translate-y-1/2 rounded border border-line bg-white px-1.5 text-[10px] text-slate-400 sm:block">Ctrl K</kbd>}
       {open && (searching || recent.length > 0) && (
@@ -217,7 +217,7 @@ function AddMenu() {
   const item = (label: string, hint: string, kind: Parameters<typeof KindIcon>[0]['kind'], fn: () => void) => (
     <button key={label} role="menuitem" onClick={() => { setOpen(false); fn() }} className="flex w-full items-center gap-3 px-4 py-2 text-start hover:bg-[#e9f6fc]">
       <KindIcon kind={kind} size={20} />
-      <span className="min-w-0"><span className="block text-sm text-[#333c44]">{label}</span><span className="block text-[11px] text-slate-500">{hint}</span></span>
+      <span className="min-w-0"><span className="block text-sm text-ink">{label}</span><span className="block text-[11px] text-slate-500">{hint}</span></span>
     </button>
   )
 
@@ -262,7 +262,7 @@ function UserMenu() {
   }, [open])
   return (
     <div ref={ref} className="relative">
-      <button onClick={() => setOpen(!open)} aria-haspopup="menu" aria-expanded={open} title={user.full_name} className="flex h-11 w-11 items-center justify-center rounded-full bg-[#5d4037] text-[1.3rem] text-white hover:brightness-110">{user.full_name.slice(0, 1)}</button>
+      <button onClick={() => setOpen(!open)} aria-haspopup="menu" aria-expanded={open} title={user.full_name} className="flex h-[40px] w-[40px] items-center justify-center rounded-full bg-[#5d4037] text-[18px] text-white hover:brightness-110">{user.full_name.slice(0, 1)}</button>
       {open && (
         <div role="menu" className="anim-pop absolute start-0 top-full z-40 mt-2 w-60 overflow-hidden rounded-2xl border border-line bg-white py-2 shadow-pop">
           <div className="px-4 pb-2"><div className="truncate text-sm font-semibold text-ink">{user.full_name}</div><div className="text-xs text-slate-500">{roleLabel[user.role]}</div></div>
@@ -286,7 +286,7 @@ function ProjectSwitch() {
   if (list.length === 0) return null
   const cur = project === 'main' ? { name: tx('ראשי') } : list.find((p) => p.id === project)
   return (
-    <label className={`flex items-center gap-1 rounded-[3px] border px-2 py-1 text-sm ${cur ? 'border-brand bg-brand-soft text-[#1787b8]' : 'border-[#c9d1da] text-[#5b6770]'}`}>
+    <label className={`flex items-center gap-1 rounded-[3px] border px-2 py-1 text-sm ${cur ? 'border-brand bg-brand-soft text-[#1787b8]' : 'border-[#c7c7c7] text-muted'}`}>
       <span className="sr-only">{tx('פרויקט')}</span>
       <Building2 size={15} className="shrink-0" />
       <select aria-label={tx('פרויקט')} value={project} onChange={(e) => setProject(e.target.value)} className="max-w-40 cursor-pointer bg-transparent font-semibold outline-none">

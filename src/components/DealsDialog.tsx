@@ -31,7 +31,7 @@ export function Shell({ title, sub, onClose, children, tools }: { title: string;
     <div className="fixed inset-0 z-40 flex items-end justify-center bg-ink/45 backdrop-blur-[2px] sm:items-center sm:p-4" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div role="dialog" aria-modal="true" data-list aria-label={title} className="anim-pop flex max-h-[94dvh] w-full flex-col rounded-t-2xl bg-white shadow-pop sm:max-w-[1180px] sm:rounded-2xl">
         <div className="flex flex-wrap items-center gap-3 border-b border-line px-5 py-3">
-          <div className="min-w-0"><h2 className="text-[1.2rem] font-semibold text-[#2f3a43]">{title}</h2>{sub && <div className="text-xs text-slate-500">{sub}</div>}</div>
+          <div className="min-w-0"><h2 className="text-[1.2rem] font-semibold text-ink">{title}</h2>{sub && <div className="text-xs text-slate-500">{sub}</div>}</div>
           <div className="ms-auto flex items-center gap-2">{tools}<button onClick={onClose} aria-label={tx('סגירה')} className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100"><X size={18} /></button></div>
         </div>
         {children}
