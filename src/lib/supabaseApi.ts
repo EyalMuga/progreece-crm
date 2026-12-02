@@ -65,7 +65,11 @@ export function createSupabaseApi(url: string, anonKey: string): Api {
       const { error } = await sb.auth.signUp({ email, password, options: { emailRedirectTo: window.location.origin } })
       if (error) throw new Error(error.message)
     },
-    async signOut() { await sb.auth.signOut() },
+    async signOut() {
+      // אם השרת לא זמין או שהחיבור כבר פג, עדיין מוחקים את הכניסה מהמכשיר הזה
+      const { error } = await sb.auth.signOut()
+      if (error) await sb.auth.signOut({ scope: 'local' })
+    },
     async bootstrap(company, fullName) {
       check(await sb.rpc('bootstrap_account', { p_company: company, p_full_name: fullName }))
     },

@@ -7,7 +7,12 @@ import type { Account, Activity, Lookups, Opportunity, Session, User } from './t
 export function useSession() {
   const qc = useQueryClient()
   const q = useQuery<Session>({ queryKey: ['session'], queryFn: () => api.getSession(), staleTime: Infinity })
-  useEffect(() => api.onAuthChange(() => { qc.clear(); void qc.invalidateQueries({ queryKey: ['session'] }) }), [qc])
+  // כניסה או יציאה: מוחקים את הנתונים של המשתמש הקודם, וטוענים מחדש את מצב הכניסה.
+  // (לא qc.clear(): הוא מוחק גם את שאילתת הכניסה עצמה, ואז המסך לא מתעדכן עד רענון ידני)
+  useEffect(() => api.onAuthChange(() => {
+    qc.removeQueries({ predicate: (x) => x.queryKey[0] !== 'session' })
+    void qc.invalidateQueries({ queryKey: ['session'] })
+  }), [qc])
   return q
 }
 
