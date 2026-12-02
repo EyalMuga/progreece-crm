@@ -96,7 +96,10 @@ export const money = (n: number | null | undefined, cur: string = defCur) => (n 
 export const eur = (n: number | null | undefined) => money(n)
 
 /** גרף קווים: כמה סדרות על אותו ציר. מעבר עם העכבר (או נגיעה) מראה את הערכים של אותו יום */
-export function Lines({ labels, series, height = 190 }: { labels: string[]; series: { name: string; color: string; values: number[] }[]; height?: number }) {
+export function Lines({ labels, series, height = 190 }: { labels: string[]; series: { name: string; color: string; values: number[]; tooltipOnly?: boolean }[]; height?: number }) {
+  // סדרה עם tooltipOnly לא מצוירת, רק מופיעה בחלון שבמעבר העכבר
+  const all = series
+  series = series.filter((s) => !s.tooltipOnly)
   const [hover, setHover] = useState<number | null>(null)
   const W = 700, H = height, L = 30, B = 22, T = 8
   const max = Math.max(1, ...series.flatMap((s) => s.values))
@@ -132,7 +135,7 @@ export function Lines({ labels, series, height = 190 }: { labels: string[]; seri
           <div className="pointer-events-none absolute z-10 min-w-[120px] rounded-lg bg-white px-3 py-2 text-xs shadow-[0_6px_24px_-6px_rgb(15_23_42/0.35)] ring-1 ring-black/5"
             style={{ left: `${(hx / W) * 100}%`, top: `${(hy / H) * 100}%`, transform: `translate(${hx > W * 0.7 ? 'calc(-100% - 12px)' : '12px'}, -50%)` }}>
             <div className="mb-1 font-bold text-ink">{labels[hover]}</div>
-            {series.map((s) => (
+            {all.map((s) => (
               <div key={s.name} dir="rtl" className="flex items-center gap-2 py-0.5">
                 <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: s.color }} />
                 <span className="text-slate-600">{s.name}</span>

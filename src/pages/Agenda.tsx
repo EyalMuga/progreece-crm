@@ -110,11 +110,11 @@ export default function Agenda() {
   const projRows = lookups.projects.map((p) => ({ p, list: (opps.data ?? []).filter((o) => o.project_id === p.id) })).filter((r) => r.list.length)
   const callRows = (calls.data ?? []).filter((a) => callTab === 'none' ? a.subject === SUBJ_NO_ANSWER : callTab === 'in' ? a.subject === SUBJ_INCOMING : callTab === 'callme' ? a.subject === 'Call Me' : a.subject !== SUBJ_INCOMING && a.subject !== SUBJ_NO_ANSWER && a.subject !== 'Call Me').slice(0, 8)
   const s = sum.data
-  const dayLabels: string[] = []; const dayTotal: number[] = []; const dayUnique: number[] = []
+  const dayLabels: string[] = []; const dayTotal: number[] = []; const dayUnique: number[] = []; const dayReturning: number[] = []
   const dmap = new Map((byDay.data ?? []).map((r) => [r.key, r]))
   for (let d = new Date(sFrom + 'T12:00:00'); d <= new Date(sTo + 'T12:00:00') && dayLabels.length < 92; d.setDate(d.getDate() + 1)) {
     const r = dmap.get(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`)
-    dayLabels.push(`${d.getDate()}.${d.getMonth() + 1}`); dayTotal.push(r?.leads ?? 0); dayUnique.push(r ? r.leads - r.returning_leads : 0)
+    dayLabels.push(`${d.getDate()}.${d.getMonth() + 1}`); dayTotal.push(r?.leads ?? 0); dayUnique.push(r ? r.leads - r.returning_leads : 0); dayReturning.push(r?.returning_leads ?? 0)
   }
   const pal = ['#8cc63f', '#29abe2', '#ed1e79', '#f5a623', '#a763c9', '#1b75bc', '#ed1e79', '#5f9a17']
   const mediaRows = byMedia.data ?? []
@@ -214,7 +214,7 @@ export default function Agenda() {
       </div>
 
       <div className="grid grid-cols-1 gap-4 xl:grid-cols-2">
-        {panel('leadsChart', tx('דוח לידים'), `${fmtDate(sf)} – ${fmtDate(st)}`, null, <div className="p-4">{byDay.isLoading ? <Spinner /> : <Lines labels={dayLabels} series={[{ name: tx('סה"כ לידים'), color: '#8cc63f', values: dayTotal }, { name: tx('לידים יחודיים'), color: '#29abe2', values: dayUnique }]} />}</div>, ['leads'])}
+        {panel('leadsChart', tx('דוח לידים'), `${fmtDate(sf)} – ${fmtDate(st)}`, null, <div className="p-4">{byDay.isLoading ? <Spinner /> : <Lines labels={dayLabels} series={[{ name: tx('סה"כ לידים'), color: '#8cc63f', values: dayTotal }, { name: tx('לידים חדשים'), color: '#29abe2', values: dayUnique }, { name: tx('לידים חוזרים'), color: '#f5a623', values: dayReturning, tooltipOnly: true }]} />}</div>, ['leads'])}
         {panel('media', tx('דו"ח מדיה'), `${fmtDate(sf)} – ${fmtDate(st)}`, null, byMedia.isLoading ? <Spinner /> : mediaRows.length === 0 ? <Empty title={tx('אין לידים בתקופה')} /> : (
           <div className="flex flex-col items-center gap-4 p-4 md:flex-row md:items-start">
             <div className="shrink-0 text-center">
