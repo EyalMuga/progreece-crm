@@ -39,27 +39,31 @@ export default function Login({ session }: { session: Exclude<Session, { state: 
 
   return (
     // מסך כניסה בהיר ושקט: רשת נקודות עדינה, הילה חלשה בצבע המותג, כותרת אחת וטופס אחד
-    <div className="relative flex min-h-screen flex-col overflow-hidden bg-[#f6f7f9] text-[#0b0d10]">
-      <div aria-hidden className="pointer-events-none absolute inset-0 [background-image:radial-gradient(rgb(11_13_16/0.11)_1px,transparent_1px)] [background-size:22px_22px] [mask-image:radial-gradient(ellipse_65%_55%_at_50%_40%,black,transparent)]" />
-      <div aria-hidden className="pointer-events-none absolute left-1/2 top-[-320px] h-[640px] w-[min(1000px,140vw)] -translate-x-1/2 rounded-full bg-[radial-gradient(closest-side,rgb(41_171_226/0.16),transparent)]" />
-
-      <header className="relative flex items-center justify-between px-6 py-5 sm:px-10">
-        <div dir="ltr" className="flex items-center gap-2.5">
-          <img src="/avelon-mark.png" alt="" style={{ height: 22, width: 'auto' }} />
-          <span className="text-[16px] font-bold tracking-[0.01em]" style={{ fontFamily: 'var(--font-brand)' }}>Avelon <span className="font-medium text-[#8a949e]">CRM</span></span>
+    <div className="flex min-h-screen flex-col bg-[#f6f7f9] text-[#0b0d10] lg:flex-row">
+      {/* חצי המותג: משטח כהה עם רשת נקודות והילה בצבע המותג, הכותרת במרכז */}
+      <aside className="relative flex shrink-0 flex-col overflow-hidden bg-[#0b0d10] px-6 py-5 text-white lg:w-1/2 lg:px-12 lg:py-9">
+        <div aria-hidden className="pointer-events-none absolute inset-0 [background-image:radial-gradient(rgb(255_255_255/0.13)_1px,transparent_1px)] [background-size:22px_22px] [mask-image:radial-gradient(ellipse_70%_60%_at_50%_50%,black,transparent)]" />
+        <div aria-hidden className="pointer-events-none absolute left-1/2 top-1/2 h-[560px] w-[560px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-[radial-gradient(closest-side,rgb(41_171_226/0.28),rgb(93_95_241/0.10)_60%,transparent)]" />
+        <div dir="ltr" className="relative flex items-center gap-2.5">
+          <img src="/avelon-mark-white.png" alt="" style={{ height: 22, width: 'auto' }} />
+          <span className="text-[16px] font-bold tracking-[0.01em]" style={{ fontFamily: 'var(--font-brand)' }}>Avelon <span className="font-medium text-white/45">CRM</span></span>
         </div>
-        <div role="group" aria-label={tx('שפת הממשק')} className="flex gap-1 text-[12.5px]">
+        <div className="login-rise relative my-auto hidden py-10 text-center lg:block" style={{ animationDelay: '60ms' }}>
+          <h2 className="bg-gradient-to-b from-white to-white/60 bg-clip-text pb-1 text-[52px] font-semibold leading-[1.1] tracking-[-0.015em] text-transparent">{tx('מהליד הראשון עד החוזה')}</h2>
+          <p className="mx-auto mt-4 max-w-[40ch] text-[17px] leading-[1.6] text-white/55">{tx('מערכת ניהול לידים ומכירות לחברות נדל"ן.')}</p>
+        </div>
+        <p className="relative hidden text-center text-[12px] text-white/30 lg:block">© {new Date().getFullYear()} Avelon CRM</p>
+      </aside>
+
+      <main className="relative flex flex-1 flex-col items-center justify-center px-5 py-12">
+        <div role="group" aria-label={tx('שפת הממשק')} className="absolute end-5 top-5 flex gap-1 text-[12.5px] lg:end-8 lg:top-7">
           {(['he', 'en'] as Lang[]).map((l) => <button key={l} type="button" onClick={() => setLang(l, true)} className={`rounded-md px-2.5 py-1 transition ${lang === l ? 'bg-white font-semibold text-[#0b0d10] shadow-[0_0_0_1px_#e3e6ea]' : 'text-[#6b7680] hover:text-[#0b0d10]'}`}>{langName[l]}</button>)}
         </div>
-      </header>
-
-      <main className="relative flex flex-1 flex-col items-center justify-center px-5 pb-16 pt-4">
-        <div className="login-rise mb-9 text-center" style={{ animationDelay: '60ms' }}>
-          <h1 className="text-[38px] font-semibold leading-[1.1] tracking-[-0.015em] sm:text-[54px]">{needsAccount ? tx('הקמת חשבון חברה') : mode === 'in' ? tx('מהליד הראשון עד החוזה') : tx('פתיחת חשבון לחברה חדשה')}</h1>
-          <p className="mx-auto mt-4 max-w-[46ch] text-[16px] leading-[1.6] text-[#5d6873] sm:text-[17px]">{needsAccount ? tx('מחובר כ-{0}. נשאר להגדיר את החברה.', session.email) : tx('מערכת ניהול לידים ומכירות לחברות נדל"ן.')}</p>
+        <div className="login-rise mb-7 w-full max-w-[400px]" style={{ animationDelay: '140ms' }}>
+          <h1 className="text-[30px] font-semibold leading-tight tracking-[-0.01em]">{needsAccount ? tx('הקמת חשבון חברה') : mode === 'in' ? tx('ברוכים השבים') : tx('פתיחת חשבון לחברה חדשה')}</h1>
+          <p className="mt-2 text-[15px] leading-6 text-[#5d6873]">{needsAccount ? tx('מחובר כ-{0}. נשאר להגדיר את החברה.', session.email) : mode === 'in' ? tx('נכנסים עם המייל והסיסמה שקיבלתם ממנהל המערכת.') : tx('ניהול לידים ומכירות לחברות נדל"ן')}</p>
         </div>
-
-        <form onSubmit={submit} className="login-rise relative w-full max-w-[400px] space-y-5 rounded-2xl border border-[#e4e7eb] bg-white/90 p-7 shadow-[0_1px_2px_rgb(11_13_16/0.04),0_24px_60px_-24px_rgb(11_13_16/0.18)] backdrop-blur sm:p-8" style={{ animationDelay: '200ms' }}>
+        <form onSubmit={submit} className="login-rise relative w-full max-w-[400px] space-y-5 rounded-2xl border border-[#e4e7eb] bg-white/90 p-7 shadow-[0_1px_2px_rgb(11_13_16/0.04),0_24px_60px_-24px_rgb(11_13_16/0.18)] backdrop-blur sm:p-8" style={{ animationDelay: '220ms' }}>
           <span aria-hidden className="absolute inset-x-12 -top-px h-px bg-gradient-to-r from-transparent via-brand/70 to-transparent" />
           {needsAccount ? (
             <>
@@ -89,8 +93,6 @@ export default function Login({ session }: { session: Exclude<Session, { state: 
             : <p className="text-center text-[12.5px] leading-5 text-[#7b8690]">{tx('שכחתם סיסמה או שאין לכם משתמש? מנהל המערכת מגדיר אותם בהגדרות, תחת משתמשים.')}</p>}
         </form>
       </main>
-
-      <footer className="relative pb-6 text-center text-[12px] text-[#9aa3ac]">© {new Date().getFullYear()} Avelon CRM</footer>
     </div>
   )
 }
