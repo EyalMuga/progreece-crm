@@ -52,7 +52,7 @@ export default function Login({ session }: { session: Exclude<Session, { state: 
           : mode === 'up' ? <a href="./" className="block text-center text-xs text-slate-500 hover:underline">{tx('כבר יש לי משתמש: כניסה')}</a>
           : <p className="text-center text-xs text-slate-500">{tx('אין לך משתמש? מנהל המערכת מוסיף משתמשים בהגדרות ← משתמשים.')}</p>}
         <a href="?demo=1" className="block text-center text-xs text-brand hover:underline">{tx('לצפייה בהדגמה עם נתוני דוגמה')}</a>
-        <button type="button" onClick={() => setLang(isEn ? 'he' : 'en')} className="mx-auto block text-xs text-slate-500 hover:underline">{isEn ? 'עברית' : 'English'}</button>
+        <button type="button" onClick={() => setLang(isEn ? 'he' : 'en', true)} className="mx-auto block text-xs text-slate-500 hover:underline">{isEn ? 'עברית' : 'English'}</button>
       </form>
     </div>
   )

@@ -4,11 +4,17 @@ import en from './i18n.en'
 
 export type Lang = 'he' | 'en'
 const KEY = 'crm.lang'
+const PICK = 'crm.lang.pick'   // השפה נבחרה עכשיו במפורש (בקישור או במסך הכניסה) וגוברת על מה ששמור למשתמש
 const read = (): Lang => {
   try {
     // קישור עם ?lang=en פותח את המערכת באנגלית (שימושי לשליחה למשתמש חדש)
-    const u = new URLSearchParams(location.search).get('lang')
-    if (u === 'en' || u === 'he') localStorage.setItem(KEY, u)
+    const sp = new URLSearchParams(location.search); const u = sp.get('lang')
+    if (u === 'en' || u === 'he') {
+      localStorage.setItem(KEY, u); sessionStorage.setItem(PICK, '1')
+      // מסירים את הפרמטר מהכתובת, כדי שרענון לא יחזיר את השפה שוב ושוב
+      sp.delete('lang'); const qs = sp.toString()
+      history.replaceState(null, '', location.pathname + (qs ? '?' + qs : '') + location.hash)
+    }
     return localStorage.getItem(KEY) === 'en' ? 'en' : 'he'
   } catch { return 'he' }
 }
@@ -38,10 +44,13 @@ export function tx(s: string, ...a: (string | number | null | undefined)[]): str
 /** טקסט שהגיע מהנתונים (נושא משימה שהמערכת יצרה, סיבה מהשרת): מתורגם רק אם הוא טקסט מערכת מוכר */
 export const txData = (s?: string | null): string => (s && isEn && dict[s] != null ? dict[s] : s ?? '')
 
-/** שומר את השפה במכשיר ומרענן. מחזיר false אם אין שינוי */
-export function setLang(l: Lang): boolean {
+export const langPicked = (): boolean => { try { return sessionStorage.getItem(PICK) === '1' } catch { return false } }
+export const clearLangPick = () => { try { sessionStorage.removeItem(PICK) } catch { /* אין אחסון */ } }
+
+/** שומר את השפה במכשיר ומרענן. מחזיר false אם אין שינוי. pick=true: בחירה מפורשת של המשתמש, שתישמר לו אחרי הכניסה */
+export function setLang(l: Lang, pick = false): boolean {
   if (l === lang) return false
-  try { localStorage.setItem(KEY, l) } catch { return false }
+  try { localStorage.setItem(KEY, l); if (pick) sessionStorage.setItem(PICK, '1') } catch { return false }
   location.reload()
   return true
 }

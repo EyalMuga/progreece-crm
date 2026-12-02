@@ -1,4 +1,4 @@
-import { lang, setLang } from './lib/i18n'
+import { lang, setLang, langPicked, clearLangPick } from './lib/i18n'
 import { useEffect, useMemo, useState } from 'react'
 import { Navigate, Route, Routes, useLocation, useNavigate, useParams } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
@@ -37,11 +37,18 @@ export default function App() {
   setDefaultCurrency(s.account.currency)
   setNextStepRule(s.account.settings?.require_next_step?.on === true)
   // השפה שנשמרה למשתמש קובעת, גם במכשיר חדש. ההחלפה מרעננת את הדף פעם אחת
-  if (s.user.lang && s.user.lang !== lang && setLang(s.user.lang)) return <div className="pt-24"><Spinner /></div>
+  if (s.user.lang && s.user.lang !== lang && !langPicked() && setLang(s.user.lang)) return <div className="pt-24"><Spinner /></div>
   return <Shell user={s.user} account={s.account} />
 }
 
 function Shell({ user, account }: { user: import('./lib/types').User; account: import('./lib/types').Account }) {
+  // שפה שנבחרה במפורש לפני הכניסה (קישור עם lang או מסך הכניסה) נשמרת למשתמש, במקום לחזור לשפה הקודמת שלו
+  const qcLang = useQueryClient()
+  useEffect(() => {
+    if (!langPicked()) return
+    if (user.lang === lang) { clearLangPick(); return }
+    api.updateUser(user.id, { lang }).then(() => qcLang.invalidateQueries({ queryKey: ['session'] })).catch(() => {}).finally(clearLangPick)
+  }, [user.id, user.lang, qcLang])
   const qc = useQueryClient()
   const loc = useLocation()
   const lookups = useLookups()
