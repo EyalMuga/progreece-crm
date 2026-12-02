@@ -60,10 +60,10 @@ export default function ContactDrawer({ id, onClose, page = false }: { id: strin
     : <button key={label} onClick={onClick} aria-label={label} title={label} className="rounded-full p-1.5 hover:bg-slate-100" style={{ color }}>{node}</button>
 
   return (
-    <div className={page ? 'flex min-h-screen' : 'fixed inset-0 z-40 flex justify-end'} onMouseDown={(e) => !page && e.target === e.currentTarget && onClose()}>
+    <div className={page ? 'flex min-h-screen' : 'fixed inset-0 z-40 flex justify-start'} onMouseDown={(e) => !page && e.target === e.currentTarget && onClose()}>
       {!page && <div className="absolute inset-0 bg-ink/40" onClick={onClose} />}
       {/* כרטיס מתעניין במבנה של Bmby: פאנל צד מימין, תוכן משמאל */}
-      <aside role="dialog" aria-modal="true" data-drawer aria-label={tx('כרטיס מתעניין')} className={page ? 'relative flex min-h-screen w-full flex-col bg-sand lg:h-screen lg:flex-row' : `anim-drawer relative ms-auto flex h-full w-full flex-col bg-sand shadow-pop lg:flex-row ${full ? 'lg:w-[calc(100vw-98px)]' : 'lg:w-[min(1120px,calc(100vw-104px))]'}`}>
+      <aside role="dialog" aria-modal="true" data-drawer aria-label={tx('כרטיס מתעניין')} className={page ? 'relative flex min-h-screen w-full flex-col bg-sand lg:h-screen lg:flex-row' : `anim-drawer relative flex h-full w-full lg:ms-[84px] flex-col bg-sand shadow-pop lg:flex-row ${full ? 'lg:w-[calc(100vw-98px)]' : 'lg:w-[min(1120px,calc(100vw-104px))]'}`}>
         {askDel && c && (
           <Modal title={tx('מחיקת מתעניין')} onClose={() => setAskDel(false)} footer={<><Btn onClick={() => setAskDel(false)}>{tx('ביטול')}</Btn><Btn variant="danger" disabled={delContact.isPending} onClick={() => delContact.mutate()}>{delContact.isPending ? tx('מוחק…') : tx('כן, למחוק')}</Btn></>}>
             <p className="text-sm text-ink">{tx('למחוק את')} <b>{c.full_name || tx('המתעניין')}</b>{tx('? יימחקו איתו הלידים, ההערות, המשימות, הפגישות והזדמנויות המכירה שלו. דירות ששויכו לעסקאות שלו יחזרו למלאי.')}</p>

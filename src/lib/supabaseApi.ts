@@ -196,23 +196,31 @@ export function createSupabaseApi(url: string, anonKey: string): Api {
     },
 
     async listActivities(q) {
-      // בסביבת עבודה מסוימת: רק פעולות של מתעניינים שלה. בראשית: מתעניינים בלי סביבה ופעולות כלליות (מסונן למטה)
-      const scoped = !q.contactId && ws && ws !== 'main'
-      let qb = sb.from('activities').select(scoped ? '*, contacts!inner(full_name, phone, status_id, workspace_id)' : '*, contacts(full_name, phone, status_id, workspace_id)').is('deleted_at', null)
-      if (scoped) qb = qb.eq('contacts.workspace_id', ws)
-      if (q.contactId) qb = qb.eq('contact_id', q.contactId)
-      // משימה או פגישה מופיעה גם אצל המשתתפים הנוספים שלה
-      if (q.ownerIds?.length) qb = qb.or(`owner_id.in.(${q.ownerIds.join(',')}),participants.ov.{${q.ownerIds.join(',')}}`)
-      if (q.kinds?.length) qb = qb.in('kind', q.kinds)
-      if (q.status && q.status !== 'all') qb = qb.eq('status', q.status)
-      if (q.overdueBefore) qb = qb.lt('start_at', q.overdueBefore)
-      else {
-        if (q.from) qb = qb.gte('start_at', q.from)
-        if (q.to) qb = qb.lte('start_at', q.to)
+      // בסביבת עבודה: רק פעולות של המתעניינים שלה. בראשית: מתעניינים בלי סביבה, ועוד פעולות כלליות (בלי מתעניין)
+      const scoped = !q.contactId && !!ws
+      const build = (general: boolean) => {
+        let qb = general
+          ? sb.from('activities').select('*, contacts(full_name, phone, status_id, workspace_id)').is('deleted_at', null).is('contact_id', null)
+          : sb.from('activities').select(scoped ? '*, contacts!inner(full_name, phone, status_id, workspace_id)' : '*, contacts(full_name, phone, status_id, workspace_id)').is('deleted_at', null)
+        if (scoped && !general) qb = ws === 'main' ? qb.is('contacts.workspace_id', null) : qb.eq('contacts.workspace_id', ws)
+        if (q.contactId) qb = qb.eq('contact_id', q.contactId)
+        // משימה או פגישה מופיעה גם אצל המשתתפים הנוספים שלה
+        if (q.ownerIds?.length) qb = qb.or(`owner_id.in.(${q.ownerIds.join(',')}),participants.ov.{${q.ownerIds.join(',')}}`)
+        if (q.kinds?.length) qb = qb.in('kind', q.kinds)
+        if (q.status && q.status !== 'all') qb = qb.eq('status', q.status)
+        if (q.overdueBefore) qb = qb.lt('start_at', q.overdueBefore)
+        else {
+          if (q.from) qb = qb.gte('start_at', q.from)
+          if (q.to) qb = qb.lte('start_at', q.to)
+        }
+        return qb.order(q.contactId ? 'created_at' : 'start_at', { ascending: !q.contactId }).limit(500)
       }
-      const order = q.contactId ? 'created_at' : 'start_at'
-      let rows = check(await qb.order(order, { ascending: !q.contactId }).limit(500)) as unknown as (Activity & { contacts?: { full_name: string; phone: string | null; status_id: string | null; workspace_id?: string | null } | null })[]
-      if (!q.contactId && ws === 'main') rows = rows.filter((r) => !r.contacts?.workspace_id)
+      type Row = Activity & { contacts?: { full_name: string; phone: string | null; status_id: string | null; workspace_id?: string | null } | null }
+      let rows = check(await build(false)) as unknown as Row[]
+      if (scoped && ws === 'main') {
+        const gen = check(await build(true)) as unknown as Row[]
+        rows = [...rows, ...gen].sort((a, b) => ((a.start_at ?? '') < (b.start_at ?? '') ? -1 : 1)).slice(0, 500)
+      }
       return rows.map(({ contacts, ...a }) => ({ ...a, contact_name: contacts?.full_name ?? null, contact_phone: contacts?.phone ?? null, contact_status_id: contacts?.status_id ?? null }))
     },
     async createActivity(input) { return check(await sb.from('activities').insert(input).select().single()) as Activity },

@@ -71,8 +71,9 @@ input[type="radio"] { accent-color: #5b5fe3; width: 14px; height: 14px; }
 @keyframes slide-in-ltr { from { transform: translateX(24px); opacity: 0 } to { transform: none; opacity: 1 } }
 @keyframes pop { from { transform: translateY(6px); opacity: 0 } to { transform: none; opacity: 1 } }
 @keyframes flash { from { background: #fff1c9 } to { background: transparent } }
-.anim-drawer { animation: slide-in .2s cubic-bezier(.2,.8,.2,1); }
-html[dir="ltr"] .anim-drawer { animation-name: slide-in-ltr; }
+/* כרטיס המתעניין נפתח בצד של התפריט (ימין בעברית), ונכנס ממנו */
+.anim-drawer { animation: slide-in-ltr .2s cubic-bezier(.2,.8,.2,1); }
+html[dir="ltr"] .anim-drawer { animation-name: slide-in; }
 /* נתון שנכתב משמאל לימין (טלפון, מק"ט) אבל מיושר לתחילת השורה של הדף */
 .pg-start { text-align: right !important; }
 html[dir="ltr"] .pg-start { text-align: left !important; }
