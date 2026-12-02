@@ -44,13 +44,14 @@ export default function Login({ session }: { session: Exclude<Session, { state: 
       <aside className="relative flex shrink-0 flex-col overflow-hidden bg-[#0b0d10] px-6 py-5 text-white lg:w-1/2 lg:px-12 lg:py-9">
         <div aria-hidden className="pointer-events-none absolute inset-0 [background-image:radial-gradient(rgb(255_255_255/0.13)_1px,transparent_1px)] [background-size:22px_22px] [mask-image:radial-gradient(ellipse_70%_60%_at_50%_50%,black,transparent)]" />
         <div aria-hidden className="pointer-events-none absolute left-1/2 top-1/2 h-[560px] w-[560px] -translate-x-1/2 -translate-y-1/2 rounded-full bg-[radial-gradient(closest-side,rgb(41_171_226/0.28),rgb(93_95_241/0.10)_60%,transparent)]" />
-        <div dir="ltr" className="relative flex items-center gap-2.5">
+        <div dir="ltr" className="relative flex items-center gap-2.5 lg:hidden">
           <img src="/avelon-mark-white.png" alt="" style={{ height: 22, width: 'auto' }} />
           <span className="text-[16px] font-bold tracking-[0.01em]" style={{ fontFamily: 'var(--font-brand)' }}>Avelon <span className="font-medium text-white/45">CRM</span></span>
         </div>
-        <div className="login-rise relative my-auto hidden py-10 text-center lg:block" style={{ animationDelay: '60ms' }}>
-          <h2 className="bg-gradient-to-b from-white to-white/60 bg-clip-text pb-1 text-[52px] font-semibold leading-[1.1] tracking-[-0.015em] text-transparent">{tx('מהליד הראשון עד החוזה')}</h2>
-          <p className="mx-auto mt-4 max-w-[40ch] text-[17px] leading-[1.6] text-white/55">{tx('מערכת ניהול לידים ומכירות לחברות נדל"ן.')}</p>
+        {/* הלוגו של אבלון במרכז החצי הכהה */}
+        <div dir="ltr" className="login-rise relative my-auto hidden flex-col items-center gap-6 py-10 lg:flex" style={{ animationDelay: '60ms' }}>
+          <img src="/avelon-mark-white.png" alt="" className="h-24 w-auto drop-shadow-[0_0_40px_rgb(41_171_226/0.35)]" />
+          <span className="text-[48px] font-bold leading-none tracking-[0.01em]" style={{ fontFamily: 'var(--font-brand)' }}>Avelon <span className="font-medium text-white/45">CRM</span></span>
         </div>
         <p className="relative hidden text-center text-[12px] text-white/30 lg:block">© {new Date().getFullYear()} Avelon CRM</p>
       </aside>
