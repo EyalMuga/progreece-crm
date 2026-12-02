@@ -305,7 +305,7 @@ function FileTab({ c, onPatch }: { c: Contact; onPatch: (p: ContactInput) => voi
             <div>{row('utm campaign', last?.utm_campaign ?? last?.campaign ?? (c.custom?.utm_campaign as string | undefined))}{row(tx('התנגדויות'), c.objections)}</div>
           </div>
         )}
-        <div className="mt-3 flex justify-end"><Btn variant="primary" onClick={() => openOpportunity({ contactId: c.id, contactName: c.full_name })}><HandCoins size={15} />{tx('צור הזדמנות מכירה')}</Btn></div>
+        <div className="mt-3 flex justify-start"><Btn variant="primary" onClick={() => openOpportunity({ contactId: c.id, contactName: c.full_name })}><HandCoins size={15} />{tx('צור הזדמנות מכירה')}</Btn></div>
       </section>
 
       <DealsTable contactId={c.id} />
