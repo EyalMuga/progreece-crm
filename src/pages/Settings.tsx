@@ -415,6 +415,10 @@ function Automations() {
         <input type="checkbox" className="mt-1" aria-label={tx('כל ליד מסתיים בצעד הבא')} disabled={!admin || set.isPending} checked={st.require_next_step?.on === true} onChange={(e) => set.mutate({ require_next_step: { on: e.target.checked } })} />
         <span className="min-w-0 flex-1"><b className="font-medium text-ink">{tx('כל ליד מסתיים בצעד הבא')}</b><br /><span className="text-xs text-slate-500">{tx('כשלמתעניין לא נשארת משימה או פגישה פתוחה (אחרי סימון "בוצע", הערה או שיחה), הנציג מתבקש לבחור: משימה, פולואפ עתידי, רלוונטי לפרויקט עתידי (בשניהם נפתחת משימה), או לא רלוונטי עם סיבה. בתיק של מתעניין בלי צעד הבא מופיעה התראה.')}</span></span>
       </div>
+      <div className="flex items-start gap-2 border-t border-line pt-3 text-sm text-slate-700">
+        <input type="checkbox" className="mt-1" aria-label={tx('לספור מפגשי חתימה בסטטיסטיקות הפגישות')} disabled={!admin || set.isPending} checked={st.signing_in_stats?.on === true} onChange={(e) => set.mutate({ signing_in_stats: { on: e.target.checked } })} />
+        <span className="min-w-0 flex-1"><b className="font-medium text-ink">{tx('לספור מפגשי חתימה בסטטיסטיקות הפגישות')}</b><br /><span className="text-xs text-slate-500">{tx('מפגש חתימה הוא סיום המכירה ולא פגישת מכירה. כשהאפשרות כבויה (ברירת המחדל), הוא לא נספר בפגישות בדף הלידים, בדוחות ובזמני ההמרה, והוא עדיין מופיע ביומן ובכרטיס.')}</span></span>
+      </div>
       <p className="text-[11px] text-slate-400">{tx('משימת המשך לא נפתחת אם למתעניין כבר יש משימה או פגישה פתוחה בעתיד, ולא נקבעת לשישי או שבת.')}</p>
       {set.error != null && <ErrorNote error={set.error} />}
     </div>

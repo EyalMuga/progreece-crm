@@ -6,7 +6,7 @@ import { ArrowDown, ArrowUp, Columns3, Download, FileSpreadsheet, MessageCircle,
 import { api } from '../lib/api'
 import { useApp } from '../lib/store'
 import type { LeadQuery, LeadRow, LeadStatus, SavedView } from '../lib/types'
-import { addDays, downloadCsv, endOfDay, fmtDate, fmtDateTime, fmtDuration, leadStatusLabel, startOfDay, toDateInput, waLink } from '../lib/util'
+import { addDays, statMeeting, downloadCsv, endOfDay, fmtDate, fmtDateTime, fmtDuration, leadStatusLabel, startOfDay, toDateInput, waLink } from '../lib/util'
 import { Badge, Btn, ContactLink, DeleteBtn, Empty, ErrorNote, Modal, Pager, Spinner } from '../components/ui'
 import { LeadTypeIcon } from '../components/icons'
 import { LeadFlag, LeadOriginButton, leadAnswers } from '../components/LeadOrigin'
@@ -59,13 +59,14 @@ type StatKind = 'total' | LeadStatus | 'meetings' | 'opps' | 'won'
 /** מי מאחורי מספר בסיכום שבראש המסך: לידים, פגישות, הזדמנויות או עסקאות, עם קישור לתיק המתעניין */
 function StatDrill({ kind, query, rep, onClose }: { kind: StatKind; query: LeadQuery; rep: string; onClose: () => void }) {
   const isLeads = kind === 'total' || kind === 'new' || kind === 'handled' || kind === 'not_relevant'
+  const signingInStats = useApp().account.settings?.signing_in_stats?.on === true
   const from = query.from!, to = query.to!
   const leads = useQuery({ queryKey: ['leads', 'stat-drill', kind, { ...query, page: 0, sort: undefined, status: '' }], enabled: isLeads, queryFn: () => api.listLeads({ ...query, page: 0, pageSize: 1000, sort: undefined, status: kind === 'total' ? '' : kind as LeadStatus }) })
   const meets = useQuery({ queryKey: ['activities', 'stat-drill', from, to, rep], enabled: kind === 'meetings', queryFn: () => api.listActivities({ from, to, kinds: ['meeting'], status: 'all', ownerIds: rep ? [rep] : undefined }) })
   const opps = useQuery({ queryKey: ['opportunities', 'stat-drill', rep], enabled: kind === 'opps' || kind === 'won', queryFn: () => api.listOpportunities({ ownerIds: rep ? [rep] : undefined }) })
   if (leads.isLoading || meets.isLoading || opps.isLoading) return <div className="fixed inset-0 z-40 flex items-center justify-center bg-ink/30"><Spinner /></div>
   const period = `${fmtDate(from)} – ${fmtDate(to)}`
-  if (kind === 'meetings') return <MeetingsDialog title={tx('פגישות בתקופה')} sub={period} meetings={meets.data ?? []} onClose={onClose} />
+  if (kind === 'meetings') return <MeetingsDialog title={tx('פגישות בתקופה')} sub={period} meetings={(meets.data ?? []).filter((a) => statMeeting(a, signingInStats))} onClose={onClose} />
   if (kind === 'opps') return <DealsDialog title={tx('הזדמנויות מכירה שנפתחו בתקופה')} sub={period} opps={(opps.data ?? []).filter((o) => o.created_at >= from && o.created_at <= to)} onClose={onClose} />
   if (kind === 'won') return <DealsDialog title={tx('עסקאות שנסגרו בתקופה')} sub={period} opps={(opps.data ?? []).filter((o) => o.status === 'won' && !!o.closed_at && o.closed_at >= from && o.closed_at <= to)} onClose={onClose} />
   const title = kind === 'total' ? tx('כל הלידים בתקופה') : kind === 'new' ? tx('לידים שלא טופלו') : kind === 'handled' ? tx('לידים שטופלו') : tx('לידים לא רלוונטיים')
@@ -74,7 +75,7 @@ function StatDrill({ kind, query, rep, onClose }: { kind: StatKind; query: LeadQ
 
 export default function Leads() {
   const app = useApp()
-  const { lookups, isManager, openContact, openActivity, openOpportunity, user } = app
+  const { lookups, isManager, openContact, openActivity, openOpportunity, user, account } = app
   // סינון לפי מוצר / בניין של הליד (לא סביבת העבודה שבסרגל העליון)
   const [project, setProject] = useState('')
   const qc = useQueryClient()
@@ -99,7 +100,7 @@ export default function Leads() {
     from: startOfDay(new Date(from)).toISOString(), to: endOfDay(new Date(to)).toISOString(),
   }), [page, sort, status, mediaId, project, deb, rep, from, to])
   const list = useQuery({ queryKey: ['leads', 'list', query], queryFn: () => api.listLeads(query), placeholderData: keepPreviousData })
-  const stats = useQuery({ queryKey: ['leads', 'stats', { ...query, page: 0, sort: undefined, status: '' }], queryFn: () => api.leadStats(query), placeholderData: keepPreviousData })
+  const stats = useQuery({ queryKey: ['leads', 'stats', { ...query, page: 0, sort: undefined, status: '' }], queryFn: () => api.leadStats({ ...query, includeSigning: account.settings?.signing_in_stats?.on === true }), placeholderData: keepPreviousData })
   const sm = useQuery({ queryKey: ['summary', query.from, query.to, rep], queryFn: () => api.summary(query.from!, query.to!, rep ? [rep] : undefined), placeholderData: keepPreviousData })
   const nr = useQuery({ queryKey: ['leads', 'nr', { ...query, page: 0, sort: undefined, status: 'not_relevant' }], queryFn: () => api.listLeads({ ...query, page: 0, pageSize: 1, status: 'not_relevant' }), placeholderData: keepPreviousData })
 

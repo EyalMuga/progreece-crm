@@ -13,7 +13,7 @@ import { useScore } from '../lib/scores'
 import { api } from '../lib/api'
 import { useApp } from '../lib/store'
 import type { Activity, ActivityKind, Contact, ContactInput, Opportunity } from '../lib/types'
-import { contactHref, fmtDate, fmtDateTime, kindLabel, timeAgo, waLink } from '../lib/util'
+import { contactHref, fmtDate, fmtDateTime, kindLabel, statMeeting, timeAgo, waLink } from '../lib/util'
 import { Badge, Btn, DeleteBtn, Empty, ErrorNote, Field, Modal, Spinner } from './ui'
 import { money } from './charts'
 
@@ -179,7 +179,7 @@ export default function ContactDrawer({ id, onClose, page = false }: { id: strin
 
 /* ── תיק מתעניין: פרטים עיקריים + הערות/פגישות/משימות, במבנה של Bmby ── */
 function FileTab({ c, onPatch }: { c: Contact; onPatch: (p: ContactInput) => void }) {
-  const { userName, openActivity, openOpportunity, user, lookups } = useApp()
+  const { userName, openActivity, openOpportunity, user, lookups, account } = useApp()
   const qc = useQueryClient()
   const [kind, setKind] = useState<ActivityKind | ''>(''); const [rep, setRep] = useState('')
   const [note, setNote] = useState(''); const [menu, setMenu] = useState(false); const [more, setMore] = useState(true)
@@ -220,7 +220,7 @@ function FileTab({ c, onPatch }: { c: Contact; onPatch: (p: ContactInput) => voi
   const openActs = all.filter((a) => (a.kind === 'task' || a.kind === 'meeting') && a.status === 'open' && a.start_at).sort((a, b) => (a.start_at! < b.start_at! ? -1 : 1))
   const next = openActs.find((a) => new Date(a.start_at!) >= now) ?? openActs[0]
   const lastAct = [...all].filter((a) => a.status !== 'open').sort((a, b) => (a.created_at < b.created_at ? 1 : -1))[0]
-  const meetingsN = all.filter((a) => a.kind === 'meeting' && a.status !== 'cancelled').length
+  const meetingsN = all.filter((a) => statMeeting(a, account.settings?.signing_in_stats?.on === true)).length
   const wonOpps = (opps.data ?? []).filter((o) => o.status === 'won')
   const st = lookups.statuses.find((x) => x.id === c.status_id)
   const daysIn = Math.max(0, Math.round((Date.now() - new Date(c.registered_at).getTime()) / 864e5))
@@ -327,6 +327,7 @@ function FileTab({ c, onPatch }: { c: Contact; onPatch: (p: ContactInput) => voi
             {menu && (
               <div role="menu" className="anim-pop absolute end-0 top-full z-20 mt-1 w-48 overflow-hidden rounded-[3px] border border-line bg-white py-1 shadow-pop" onMouseLeave={() => setMenu(false)}>
                 {([[tx('הוספת משימה'), 'task', () => openActivity({ kind: 'task', contactId: c.id, contactName: c.full_name })], [tx('הוספת פגישה'), 'meeting', () => openActivity({ kind: 'meeting', contactId: c.id, contactName: c.full_name })],
+                  [tx('מפגש חתימה'), 'meeting', () => openActivity({ kind: 'meeting', meetingType: 'signing', contactId: c.id, contactName: c.full_name })],
                   [tx('הוספת הערה'), 'note', () => openActivity({ kind: 'note', contactId: c.id, contactName: c.full_name })], [tx('אין מענה'), 'noanswer', () => add.mutate({ kind: 'call', subject: SUBJ_NO_ANSWER })]] as [string, Parameters<typeof KindIcon>[0]['kind'], () => void][]).map(([l, k, fn]) => (
                   <button key={l} role="menuitem" onClick={() => { setMenu(false); fn() }} className="flex w-full items-center gap-2.5 px-4 py-2 text-start text-sm text-ink hover:bg-[#e9f6fc]"><KindIcon kind={k} size={18} />{l}</button>
                 ))}

@@ -8,6 +8,7 @@ export interface AccountSettings {
   followup_meeting?: { on?: boolean; days?: number }    // משימת פולואפ אחרי פגישה שהתקיימה
   lead_alert?: { on?: boolean; minutes?: number }       // התראה על ליד שלא טופל (כבוי כברירת מחדל)
   require_next_step?: { on?: boolean }                   // כל ליד מסתיים במשימה או בלא רלוונטי עם סיבה
+  signing_in_stats?: { on?: boolean }                   // לספור מפגשי חתימה בסטטיסטיקות הפגישות (כבוי כברירת מחדל)
   onboarded?: boolean                                   // אשף ההקמה הושלם
 }
 export interface Account { id: string; name: string; logo_url?: string | null; timezone: string; default_country_code: string; currency?: string; auto_assign?: boolean; settings?: AccountSettings }
@@ -95,6 +96,8 @@ export interface Activity {
   id: string; contact_id: string | null; lead_id?: string | null; kind: ActivityKind
   subject: string | null; body: string | null
   start_at: string | null; end_at: string | null; all_day: boolean; location?: string | null
+  /** פגישה: מכירה (ריק) או מפגש חתימה במשרד, שלא נספר בסטטיסטיקות הפגישות */
+  meeting_type?: 'sale' | 'signing' | null
   owner_id: string | null; participants: string[]; reminder_minutes: number | null
   auto_sms: boolean; is_private: boolean; is_pinned?: boolean; status: ActivityStatus; priority: 'low' | 'normal' | 'high'
   media_id?: string | null; unit_id?: string | null; file_url?: string | null
@@ -134,6 +137,8 @@ export interface LeadQuery {
   page: number; pageSize: number
   from?: string; to?: string; repIds?: string[]; status?: LeadStatus | ''; mediaId?: string; projectId?: string; search?: string
   sort?: { col: string; dir: 'asc' | 'desc' }
+  /** לספור גם מפגשי חתימה בפגישות */
+  includeSigning?: boolean
 }
 export interface ContactQuery {
   page: number; pageSize: number

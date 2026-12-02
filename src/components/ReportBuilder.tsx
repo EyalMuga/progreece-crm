@@ -5,7 +5,7 @@ import { Download, Printer, Save, Trash2 } from 'lucide-react'
 import { api } from '../lib/api'
 import { useApp } from '../lib/store'
 import type { ReportDim, ReportRow } from '../lib/types'
-import { downloadCsv, leadStatusLabel } from '../lib/util'
+import { downloadCsv, leadStatusLabel, statMeeting } from '../lib/util'
 import { Btn, Empty, ErrorNote, Spinner } from './ui'
 import { HBars } from './charts'
 import { DealsDialog, LeadsDialog, MeetingsDialog, moneyAll, sumByCur } from './DealsDialog'
@@ -20,7 +20,8 @@ const fDay = tzFmt({ year: 'numeric', month: '2-digit', day: '2-digit' }), fHour
 
 /** "מי אלה?": הרשומות שמאחורי מספר בדוח. null בשדה key = כל השורות (שורת הסיכום) */
 export function Drill({ dim, k, metric, from, to, reps, label, onClose }: { dim: ReportDim; k: string | null; metric: DrillMetric; from: string; to: string; reps?: string[]; label?: string; onClose: () => void }) {
-  const { lookups, userName } = useApp()
+  const { lookups, userName, account } = useApp()
+  const signingInStats = account.settings?.signing_in_stats?.on === true
   const leads = useQuery({ queryKey: ['leads', 'drill', from, to, reps], queryFn: () => api.listLeads({ page: 0, pageSize: 1000, from, to, repIds: reps?.length ? reps : undefined }) })
   const opps = useQuery({ queryKey: ['opportunities', 'report', []], queryFn: () => api.listOpportunities({}), enabled: metric === 'won' })
   const meets = useQuery({ queryKey: ['activities', 'drill-meet', from], queryFn: () => api.listActivities({ from, to: new Date(Date.now() + 90 * 864e5).toISOString(), kinds: ['meeting'], status: 'all' }), enabled: metric === 'meetings' })
@@ -52,7 +53,7 @@ export function Drill({ dim, k, metric, from, to, reps, label, onClose }: { dim:
   const sub = !exact && k != null ? tx('בממד הזה מוצגות כל הרשומות של התקופה') : undefined
   const first = new Map<string, string>(); for (const l of base) if (!first.has(l.contact_id) || l.created_at < first.get(l.contact_id)!) first.set(l.contact_id, l.created_at)
   if (metric === 'won') return <DealsDialog title={title} sub={sub ?? tx('עסקאות של מתעניינים שהשאירו ליד בתקופה')} opps={(opps.data ?? []).filter((o) => o.status === 'won' && first.has(o.contact_id))} onClose={onClose} />
-  if (metric === 'meetings') return <MeetingsDialog title={title} sub={sub} meetings={(meets.data ?? []).filter((a) => a.status !== 'cancelled' && a.contact_id && first.has(a.contact_id) && a.created_at >= first.get(a.contact_id)!)} onClose={onClose} />
+  if (metric === 'meetings') return <MeetingsDialog title={title} sub={sub} meetings={(meets.data ?? []).filter((a) => statMeeting(a, signingInStats) && a.contact_id && first.has(a.contact_id) && a.created_at >= first.get(a.contact_id)!)} onClose={onClose} />
   return <LeadsDialog title={title} sub={sub} leads={list} onClose={onClose} />
 }
 /** מספר בדוח שאפשר ללחוץ עליו */
@@ -134,6 +135,7 @@ export function ReportBuilder({ from, to, reps }: { from: string; to: string; re
 
 /** דוח חודשי: כמה לידים נכנסו, כמה פגישות היו וכמה עסקאות נסגרו, מול החודש הקודם, לפי מקור ולפי נציג */
 export function MonthlyReport() {
+  const signingInStats = useApp().account.settings?.signing_in_stats?.on === true
   const now = new Date()
   const [month, setMonth] = useState(`${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`)
   const [list, setList] = useState<'won' | 'meetings' | null>(null)
@@ -152,7 +154,7 @@ export function MonthlyReport() {
   const inR = (d: string | null | undefined, a: string, b: string) => !!d && d >= a && d <= b
   const sum = (rows: ReportRow[] | undefined, f: (r: ReportRow) => number) => (rows ?? []).reduce((t, r) => t + f(r), 0)
   const mAll = meets.data ?? []
-  const mNow = mAll.filter((a) => inR(a.start_at, from, to) && a.status !== 'cancelled'), mPrev = mAll.filter((a) => inR(a.start_at, pf, pt) && a.status !== 'cancelled')
+  const mNow = mAll.filter((a) => inR(a.start_at, from, to) && statMeeting(a, signingInStats)), mPrev = mAll.filter((a) => inR(a.start_at, pf, pt) && statMeeting(a, signingInStats))
   const won = (opps.data ?? []).filter((o) => o.status === 'won' && inR(o.closed_at, from, to)), wonPrev = (opps.data ?? []).filter((o) => o.status === 'won' && inR(o.closed_at, pf, pt))
   const leads = sum(media.data, (r) => r.leads), leadsPrev = sum(prev.data, (r) => r.leads), ret = sum(media.data, (r) => r.returning_leads), nr = sum(media.data, (r) => r.not_relevant)
   const delta = (a: number, b: number) => (b ? tx('{0}{1}% מול החודש הקודם ({2})', a >= b ? '+' : '', Math.round(((a - b) / b) * 100), b) : tx('אין נתוני חודש קודם'))

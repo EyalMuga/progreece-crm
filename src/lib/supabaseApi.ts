@@ -115,6 +115,7 @@ export function createSupabaseApi(url: string, anonKey: string): Api {
       if (q.from) mq = mq.gte('start_at', q.from)
       if (q.to) mq = mq.lte('start_at', q.to)
       if (q.repIds?.length) mq = mq.in('owner_id', q.repIds)
+      if (!q.includeSigning) mq = mq.or('meeting_type.is.null,meeting_type.neq.signing')
       let rq = sb.from('leads_view').select('response_seconds').not('response_seconds', 'is', null).limit(1000)
       rq = leadFilters(rq, q, false)
       const [total, unhandled, meetings, resp] = await Promise.all([count(), count('new'), mq, rq])

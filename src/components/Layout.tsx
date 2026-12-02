@@ -246,6 +246,7 @@ function AddMenu() {
           <div className="my-1 border-t border-line" />
           {item(tx('הוספת משימה'), tx('תזכורת לטיפול'), 'task', () => openActivity({ kind: 'task' }))}
           {item(tx('הוספת פגישה'), tx('נכנסת ליומן'), 'meeting', () => openActivity({ kind: 'meeting' }))}
+          {item(tx('מפגש חתימה'), tx('במשרד, סיום המכירה'), 'meeting', () => openActivity({ kind: 'meeting', meetingType: 'signing' }))}
           {item(tx('הוספת הערה'), tx('תיעוד קצר'), 'note', () => openActivity({ kind: 'note' }))}
           <div className="my-1 border-t border-line" />
           {item(tx('הזדמנות מכירה'), tx('פרויקט, דירה ומחיר'), 'opp', () => openOpportunity({}))}

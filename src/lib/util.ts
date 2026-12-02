@@ -1,6 +1,10 @@
 import { tx, LOCALE } from './i18n'
 import type { ActivityKind, LeadStatus, Role } from './types'
 
+/** פגישה שנספרת בסטטיסטיקות: כל פגישה חוץ ממפגש חתימה, אלא אם החברה ביקשה לספור גם אותם */
+export const statMeeting = (a: { kind: string; meeting_type?: string | null; status?: string }, includeSigning = false) =>
+  a.kind === 'meeting' && a.status !== 'cancelled' && (includeSigning || a.meeting_type !== 'signing')
+
 export const kindLabel: Record<ActivityKind, string> = {
   task: tx('משימה'), meeting: tx('פגישה'), note: tx('הערה'), call: tx('שיחה'), email: tx('דוא"ל'), service: tx('בקשת שירות'),
   lead: tx('ליד'), sms: 'SMS', whatsapp: tx('וואטסאפ'),

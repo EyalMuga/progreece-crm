@@ -30,7 +30,7 @@ interface Ctx {
   setProject: (id: string) => void
 }
 export interface OppInit { opp?: Opportunity; contactId?: string; contactName?: string }
-export interface ActivityInit { activity?: Activity; kind?: 'task' | 'meeting' | 'note'; contactId?: string | null; contactName?: string | null; start?: Date; ownerId?: string; subject?: string }
+export interface ActivityInit { activity?: Activity; kind?: 'task' | 'meeting' | 'note'; meetingType?: 'signing'; contactId?: string | null; contactName?: string | null; start?: Date; ownerId?: string; subject?: string }
 const AppCtx = createContext<Ctx | null>(null)
 export const AppProvider = ({ value, children }: { value: Ctx; children: ReactNode }) => <AppCtx.Provider value={value}>{children}</AppCtx.Provider>
 export function useApp() {

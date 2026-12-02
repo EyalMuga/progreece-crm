@@ -18,19 +18,21 @@ export default function ActivityForm({ init, onClose }: { init: ActivityInit; on
   const a = init.activity
   const defStart = init.start ?? (() => { const d = new Date(); d.setMinutes(d.getMinutes() < 30 ? 30 : 60, 0, 0); return d })()
   const [kind, setKind] = useState<ActivityKind>(a?.kind ?? init.kind ?? 'task')
+  // מפגש חתימה: פגישה במשרד שסוגרת את המכירה, ולא נספרת בסטטיסטיקות הפגישות
+  const [signing, setSigning] = useState(a ? a.meeting_type === 'signing' : init.meetingType === 'signing')
   const [contactId, setContactId] = useState<string | null>(a?.contact_id ?? init.contactId ?? null)
   const [contactName, setContactName] = useState(a?.contact_name ?? init.contactName ?? '')
-  const [subject, setSubject] = useState(a?.subject ?? init.subject ?? '')
+  const [subject, setSubject] = useState(a?.subject ?? init.subject ?? (init.meetingType === 'signing' ? tx('מפגש חתימה') : ''))
   const [body, setBody] = useState(a?.body ?? '')
   const [start, setStart] = useState(toLocalInput(a?.start_at ? new Date(a.start_at) : defStart))
   const [end, setEnd] = useState(toLocalInput(a?.end_at ? new Date(a.end_at) : new Date(defStart.getTime() + 60 * 6e4)))
-  const [location, setLocation] = useState(a?.location ?? '')
+  const [location, setLocation] = useState(a?.location ?? (init.meetingType === 'signing' ? tx('במשרד') : ''))
   const [ownerId, setOwnerId] = useState(a?.owner_id ?? init.ownerId ?? user.id)
   const [participants, setParticipants] = useState<string[]>(a?.participants ?? [])
   const [reminder, setReminder] = useState(a?.reminder_minutes != null ? String(a.reminder_minutes) : '15')
   const [isPrivate, setPrivate] = useState(a?.is_private ?? false)
   const [autoSms, setAutoSms] = useState(a?.auto_sms ?? false)
-  const [custom, setCustom] = useState<Record<string, unknown>>(a?.custom ?? {})
+  const [custom, setCustom] = useState<Record<string, unknown>>(a?.custom ?? (init.meetingType === 'signing' ? { meeting_place: 'במשרד' } : {}))
   const [priority, setPriority] = useState(a?.priority ?? 'normal')
   const [mediaId, setMediaId] = useState(a?.media_id ?? '')
   const [fileUrl, setFileUrl] = useState(a?.file_url ?? '')
@@ -67,6 +69,7 @@ export default function ActivityForm({ init, onClose }: { init: ActivityInit; on
         kind, contact_id: contactId, subject: subject.trim() || null, body: body.trim() || null,
         start_at: timed ? new Date(start).toISOString() : null, end_at: timed ? new Date(end).toISOString() : null,
         location: kind === 'meeting' ? location.trim() || null : null, owner_id: ownerId, participants,
+        meeting_type: kind === 'meeting' && signing ? 'signing' : null,
         reminder_minutes: timed && reminder !== '' ? Number(reminder) : null, is_private: isPrivate, auto_sms: autoSms, custom, priority, media_id: mediaId || null, file_url: fileUrl.trim() || null,
         status: a ? status : kind === 'note' ? 'done' : 'open',
       }
@@ -104,7 +107,7 @@ export default function ActivityForm({ init, onClose }: { init: ActivityInit; on
   }
 
   return (
-    <Modal title={a ? tx('עריכת {0}', kindLabel[kind]) : tx('הוספת {0}', kindLabel[kind])} onClose={onClose}
+    <Modal title={a ? tx('עריכת {0}', kind === 'meeting' && signing ? tx('מפגש חתימה') : kindLabel[kind]) : tx('הוספת {0}', kind === 'meeting' && signing ? tx('מפגש חתימה') : kindLabel[kind])} onClose={onClose}
       footer={<>{a && <DeleteBtn className="me-auto" busy={del.isPending} onDelete={() => del.mutate()} />}{added > 0 && <span className="me-auto text-xs text-[#5f9a17]">{tx('נשמרו')} {added}</span>}<Btn onClick={onClose}>{tx('ביטול')}</Btn>{!a && <Btn variant="primary" className="!px-6" disabled={save.isPending} onClick={() => save.mutate(true)}>{tx('שמור והוסף')}</Btn>}<Btn variant="confirm" className="!px-10" disabled={save.isPending} onClick={() => save.mutate(false)}>{save.isPending ? tx('שומר…') : tx('אישור')}</Btn></>}>
       <form onSubmit={submit} className="space-y-3">
         <Row label={tx('יעוד')}>
@@ -121,6 +124,21 @@ export default function ActivityForm({ init, onClose }: { init: ActivityInit; on
             <span className="relative h-[18px] w-9 rounded-full bg-[#9aa5ae] transition-colors after:absolute after:start-0.5 after:top-0.5 after:h-[14px] after:w-[14px] after:rounded-full after:bg-white after:transition-transform peer-checked:bg-brand rtl:peer-checked:after:-translate-x-[18px] ltr:peer-checked:after:translate-x-[18px] peer-focus-visible:ring-2 peer-focus-visible:ring-brand/40" />
           </label>
         </div>
+        {kind === 'meeting' && (
+          <div className="flex items-center gap-3">
+            <span className="w-24 shrink-0 text-[0.97rem] text-[#222]">{tx('סוג פגישה:')}</span>
+            <div className="seg">
+              <button type="button" data-on={!signing} onClick={() => { setSigning(false); if (subject === tx('מפגש חתימה')) setSubject('') }}>{tx('פגישת מכירה')}</button>
+              <button type="button" data-on={signing} onClick={() => {
+                setSigning(true)
+                if (!subject.trim()) setSubject(tx('מפגש חתימה'))
+                if (!location.trim()) setLocation(tx('במשרד'))
+                if (fields.some((f) => f.key === 'meeting_place') && !custom.meeting_place) setCustom({ ...custom, meeting_place: 'במשרד' })
+              }}>{tx('מפגש חתימה')}</button>
+            </div>
+          </div>
+        )}
+        {kind === 'meeting' && signing && <p className="-mt-1 ps-[6.75rem] text-xs text-slate-500">{tx('סיום המכירה במשרד. לא נספר בסטטיסטיקות הפגישות, ואחריו לא נפתח פולואפ אוטומטי.')}</p>}
         {timed && <>
           <div className="border-t border-line pt-3">
             <span className="mb-1 block text-[0.97rem] text-[#222]">{tx('תאריך:')}</span>
