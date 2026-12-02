@@ -195,7 +195,8 @@ for (let d = -6; d <= 9; d++) {
   cands.forEach((c, i) => {
     const u = free.splice(Math.floor(rnd() * free.length), 1)[0]
     const status: Opportunity['status'] = i < 6 ? 'won' : i < 10 ? 'lost' : 'open'
-    const stage = status === 'won' ? stages[4] : status === 'lost' ? stages[5] : stages[1 + (i % 3)]
+    const openStages = stages.filter((x) => x.kind === 'open')
+    const stage = status === 'won' ? stages.find((x) => x.kind === 'won')! : status === 'lost' ? stages.find((x) => x.kind === 'lost')! : openStages[i % openStages.length]
     const created = daysAgo(2 + Math.floor(rnd() * 40))
     u.status = status === 'won' ? 'sold' : status === 'open' ? 'reserved' : 'available'
     opportunities.push({
