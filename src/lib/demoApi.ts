@@ -678,6 +678,7 @@ export const demoApi: Api = {
       case 'disconnect': Object.assign(wa, { configured: false, state: 'notAuthorized', phone: null }); return out({ ok: true })
       case 'settings': wa.new_chat_as_lead = !!body.new_chat_as_lead; return out({ ok: true })
       case 'history': return out({ imported: 0 })
+      case 'sync_all': return out({ imported: 0, next: 0, total: 0, done: true })
       case 'read': {
         waMsgs.filter((m) => m.direction === 'in' && !m.read_at && (body.contact_id ? m.contact_id === body.contact_id : m.chat_id === body.chat_id)).forEach((m) => { m.read_at = iso(new Date()) })
         emit('messages', 'UPDATE'); return out({ ok: true })

@@ -270,6 +270,15 @@ const methods = {
     sentByApi.add(r.key.id)
     return { idMessage: r.key.id }
   },
+  // כל השיחות שנשמרו מהטלפון (לסנכרון ההיסטוריה ל-CRM), מהחדשה לישנה
+  async getChats() {
+    const dir = path.join(DATA, 'chats')
+    return fs.readdirSync(dir).filter((f) => f.endsWith('.json')).map((f) => {
+      const list = JSON.parse(fs.readFileSync(path.join(dir, f), 'utf8'))
+      const last = list[list.length - 1]
+      return { id: f.replace(/\.json$/, '') + '@c.us', count: list.length, lastTimestamp: last?.timestamp ?? 0 }
+    }).sort((a, b) => b.lastTimestamp - a.lastTimestamp)
+  },
   async getChatHistory(body) {
     const f = chatFile(toWaJid(body.chatId))
     const list = fs.existsSync(f) ? JSON.parse(fs.readFileSync(f, 'utf8')) : []

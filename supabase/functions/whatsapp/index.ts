@@ -1,6 +1,6 @@
 // וואטסאפ בתוך המערכת, דרך GREEN-API (המספר מחובר כמכשיר מקושר, בסריקת QR כמו WhatsApp Web).
 //
-// פעולות מהאפליקציה (POST עם טוקן המשתמש): status, connect, qr, logout, disconnect, settings, send, history, read
+// פעולות מהאפליקציה (POST עם טוקן המשתמש): status, connect, qr, logout, disconnect, settings, send, history, sync_all, read
 // Webhook מ-GREEN-API:  POST ?hook=1&a=<account_id>  עם Authorization: Bearer <hook_token>
 //
 // פריסה: supabase functions deploy whatsapp --no-verify-jwt  (הפונקציה בודקת את המשתמש בעצמה; ה-webhook נבדק לפי hook_token)
@@ -227,6 +227,41 @@ Deno.serve(async (req) => {
           if (error) throw new Error(error.message)
         }
         return json({ imported: rows.length })
+      }
+      case 'sync_all': {
+        // כל השיחות מהטלפון אל ה-CRM, במנות (הלקוח קורא שוב עם next עד done). לידים לא נפתחים מהיסטוריה.
+        if (!isAdmin) return json({ error: 'רק אדמין מסנכרן את ההיסטוריה' }, 403)
+        if (!conn) return json({ error: 'הוואטסאפ לא מחובר' }, 400)
+        const all = ((await green(conn, 'getChats')) as unknown as { id: string }[] | null ?? []).filter((c) => c?.id?.endsWith('@c.us'))
+        const offset = Math.max(0, Number(body.offset) || 0), size = 20
+        const part = all.slice(offset, offset + size)
+        const phones = part.map((c) => phoneOf(c.id))
+        const { data: cs } = phones.length ? await admin.from('contacts').select('id, phone_e164').eq('account_id', me.account_id).in('phone_e164', phones).is('deleted_at', null).order('created_at') : { data: [] }
+        const byPhone = new Map<string, string>()
+        for (const c of cs ?? []) if (!byPhone.has(c.phone_e164)) byPhone.set(c.phone_e164, c.id)
+        const now = new Date().toISOString()
+        let imported = 0
+        for (const c of part) {
+          const list = await green(conn, 'getChatHistory', { chatId: c.id, count: 500 }) as unknown as Record<string, any>[] | null
+          const contactId = byPhone.get(phoneOf(c.id)) ?? null
+          const rows = (Array.isArray(list) ? list : []).map((m) => {
+            const p = parseHistory(m)
+            return {
+              account_id: me.account_id, contact_id: contactId, channel: 'whatsapp', direction: m.type === 'incoming' ? 'in' : 'out',
+              body: p.text, media_url: p.media_url, media_type: p.media_type, file_name: p.file_name,
+              sender_kind: m.type === 'incoming' ? 'contact' : 'user', sender_name: m.type === 'incoming' ? (m.senderName ?? null) : null,
+              chat_id: c.id, phone_e164: phoneOf(c.id), external_id: m.idMessage, delivery_status: m.type === 'incoming' ? null : (m.statusMessage ?? 'sent'),
+              read_at: now, created_at: new Date((m.timestamp ?? Date.now() / 1000) * 1000).toISOString(),
+            }
+          }).filter((r) => r.external_id && (r.body || r.media_type))
+          if (rows.length) {
+            const { error } = await admin.from('messages').upsert(rows, { onConflict: 'account_id,external_id', ignoreDuplicates: true })
+            if (error) throw new Error(error.message)
+            imported += rows.length
+          }
+        }
+        const next = offset + part.length
+        return json({ imported, next, total: all.length, done: next >= all.length })
       }
       case 'read': {
         const q = userSb.from('messages').update({ read_at: new Date().toISOString() }).eq('direction', 'in').is('read_at', null)

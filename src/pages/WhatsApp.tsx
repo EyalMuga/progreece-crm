@@ -2,7 +2,7 @@ import { tx, LOCALE } from '../lib/i18n'
 import { useMemo, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
-import { ArrowRight, MessageCircle, Search, UserPlus } from 'lucide-react'
+import { ArrowRight, MessageCircle, RefreshCw, Search, UserPlus } from 'lucide-react'
 import { api } from '../lib/api'
 import { useApp } from '../lib/store'
 import type { WaChat } from '../lib/types'
@@ -20,7 +20,21 @@ const media: Record<string, string> = { image: tx('📷 תמונה'), video: tx(
 
 /** תיבת וואטסאפ: כל השיחות של המספר של החברה, ושיחה פתוחה לצידן */
 export default function WhatsApp() {
-  const { userName, openContact, isManager } = useApp()
+  const { userName, openContact, isManager, user } = useApp()
+  const [sync, setSync] = useState<{ done: number; total: number; imported: number; finished?: boolean } | null>(null)
+  const syncAll = useMutation({
+    mutationFn: async () => {
+      let offset = 0, imported = 0
+      setSync({ done: 0, total: 0, imported: 0 })
+      for (let i = 0; i < 200; i++) {
+        const r = await api.wa('sync_all', { offset }) as { imported: number; next: number; total: number; done: boolean }
+        imported += r.imported; offset = r.next
+        setSync({ done: r.next, total: r.total, imported, finished: r.done })
+        if (r.done) break
+      }
+    },
+    onSettled: () => { for (const k of ['messages', 'contacts']) void qc.invalidateQueries({ queryKey: [k] }) },
+  })
   const qc = useQueryClient()
   const chats = useQuery({ queryKey: ['messages', 'chats'], queryFn: () => api.listChats(), refetchInterval: 30_000 })
   const status = useQuery({ queryKey: ['wa', 'status'], queryFn: () => api.waStatus(), staleTime: 60_000 })
@@ -53,7 +67,14 @@ export default function WhatsApp() {
         <span className="text-sm text-muted">
           {status.data?.configured && status.data.state === 'authorized' ? <>{tx('מחובר')}{status.data.phone ? <> {tx('למספר')} <span dir="ltr" className="num">+{String(status.data.phone).replace(/^\+/, '')}</span></> : ''}</> : tx('לא מחובר')}
         </span>
-        {isManager && <Link to="/settings" state={{ section: 'whatsapp' }} className="ms-auto text-sm text-brand hover:underline">{tx('הגדרות החיבור')}</Link>}
+        {user?.role === 'admin' && status.data?.state === 'authorized' && (
+          <Btn className="ms-auto" disabled={syncAll.isPending} onClick={() => syncAll.mutate()} title={tx('מביא למערכת את כל השיחות שנשמרו מהטלפון (עד 90 יום אחורה). לידים לא נפתחים מהיסטוריה.')}>
+            <RefreshCw size={15} className={syncAll.isPending ? 'animate-spin' : ''} />
+            {syncAll.isPending && sync?.total ? tx('מסנכרן {0}/{1} שיחות', sync.done, sync.total) : sync?.finished ? tx('סונכרנו {0} הודעות', sync.imported) : tx('סנכרון כל השיחות מהטלפון')}
+          </Btn>
+        )}
+        {syncAll.error && <span className="text-xs text-alert">{(syncAll.error as Error).message}</span>}
+        {isManager && <Link to="/settings" state={{ section: 'whatsapp' }} className={`${user?.role === 'admin' && status.data?.state === 'authorized' ? '' : 'ms-auto '}text-sm text-brand hover:underline`}>{tx('הגדרות החיבור')}</Link>}
       </div>
 
       <div className="card flex min-h-0 flex-1 overflow-hidden">

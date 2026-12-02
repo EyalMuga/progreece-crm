@@ -69,7 +69,7 @@ export interface Message {
 }
 export interface WaChat { chat_id: string; contact_id: string | null; phone_e164: string | null; name: string; owner_id: string | null; last_body: string | null; last_media: string | null; last_direction: 'in' | 'out'; last_at: string; unread: number }
 export interface WaStatus { configured: boolean; state?: string | null; phone?: string | null; id_instance?: string; new_chat_as_lead?: boolean }
-export type WaAction = 'status' | 'connect' | 'qr' | 'logout' | 'disconnect' | 'settings' | 'send' | 'history' | 'read'
+export type WaAction = 'status' | 'connect' | 'qr' | 'logout' | 'disconnect' | 'settings' | 'send' | 'history' | 'sync_all' | 'read'
 export interface Lead {
   id: string; contact_id: string; project_id: string | null; media_id: string | null
   campaign?: string | null; ad_group?: string | null; ad?: string | null
