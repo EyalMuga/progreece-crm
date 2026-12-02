@@ -1,7 +1,7 @@
 import { tx, txData, SUBJ_NO_ANSWER } from '../lib/i18n'
 import { useEffect, useState, type ReactNode } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Ban, CalendarPlus, ExternalLink, Check, HandCoins, ListPlus, Mail, Maximize2, MessageCircle, MessageSquare, Minimize2, MoreVertical, Pencil, Phone, Pin, Printer, Sparkles, StickyNote, Table2, Trash2, X } from 'lucide-react'
+import { Ban, CalendarPlus, FileText, KeyRound, ExternalLink, Check, HandCoins, ListPlus, Mail, Maximize2, MessageCircle, MessageSquare, Minimize2, MoreVertical, Pencil, Phone, Pin, Printer, Sparkles, StickyNote, Table2, Trash2, X } from 'lucide-react'
 import { KindIcon } from './icons'
 import WhatsAppChat from './WhatsAppChat'
 import { LeadOrigin, LeadOriginButton } from './LeadOrigin'
@@ -101,6 +101,7 @@ export default function ContactDrawer({ id, onClose, page = false }: { id: strin
                   <div className="mt-2 flex items-center gap-1.5"><h2 className="text-[1.3rem] font-bold leading-tight text-ink">{c.full_name || tx('ללא שם')}</h2>
                     <button onClick={() => setTab('details')} aria-label={tx('עריכת שם ופרטים')} title={tx('עריכה')} className="rounded p-0.5 text-muted hover:text-brand"><Pencil size={14} /></button></div>
                   <div className="mt-0.5 text-[0.95rem] text-muted">{tx('שלב מכירה:')} <b className="font-semibold text-brand">{stage}</b></div>
+                  <OwnershipChips opps={opps.data ?? []} />
                 </div>
               </div>
               <div className="space-y-2.5 px-4 py-3">
@@ -260,7 +261,9 @@ function FileTab({ c, onPatch }: { c: Contact; onPatch: (p: ContactInput) => voi
           {fact(tx('פגישות'), meetingsN || tx('אין'))}
           {fact(tx('פעולה אחרונה'), lastAct ? `${fmtDate(lastAct.created_at)} · ${kindLabel[lastAct.kind]}` : tx('אין'))}
           {fact(tx('הצעד הבא'), next ? `${fmtDate(next.start_at)} · ${txData(next.subject) || kindLabel[next.kind]}` : tx('לא נקבע'), next ? (new Date(next.start_at!) < now ? '!text-alert' : '') : '!text-alert')}
-          {fact(tx('רכישות'), wonOpps.length ? `${wonOpps.length} · ${money(wonOpps.reduce((t, o) => t + (o.price ?? 0) - (o.discount ?? 0), 0), wonOpps[0].currency)}` : tx('אין'))}
+          {wonOpps.length
+            ? <div className="min-w-0 rounded-lg bg-emerald-50 px-3 py-2 ring-1 ring-emerald-200"><div className="flex items-center gap-1 text-[11px] text-emerald-700"><KeyRound size={11} />{tx('רכישות')}</div><div className="truncate text-[13.5px] font-bold text-emerald-800">{wonOpps.length} · {money(wonOpps.reduce((t, o) => t + (o.price ?? 0) - (o.discount ?? 0), 0), wonOpps[0].currency)}</div></div>
+            : fact(tx('רכישות'), tx('אין'))}
         </div>
         {c.ai_summary && <div className="mt-3 rounded-lg border border-violet/25 bg-[linear-gradient(90deg,rgb(167_99_201/0.07),rgb(41_171_226/0.05))] px-3 py-2.5 text-[13.5px] leading-relaxed text-slate-700">
           <p>{c.ai_summary}</p>
@@ -488,42 +491,69 @@ function CallsTab({ contactId }: { contactId: string }) {
 const suggestAt = (days: number) => { const d = new Date(); if (days <= 0) { d.setMinutes(0, 0, 0); d.setHours(d.getHours() + 1); return d } d.setDate(d.getDate() + days); d.setHours(10, 0, 0, 0); return d }
 const mergeReason = (cur: string | null | undefined, r: string) => (!r ? cur ?? null : !cur ? r : cur.includes(r) ? cur : `${cur} · ${r}`)
 const oppStatus: Record<Opportunity['status'], string> = { open: tx('פתוחה'), won: tx('נסגרה'), lost: tx('הפסד'), cancelled: tx('בוטלה') }
-/** הזדמנויות מכירה בתיק המתעניין, כמו הטבלה של Bmby: מה רכש, מתי, כמה ושולם */
+/** איך נראית כל הזדמנות: רכישה בירוק, הצעה פתוחה בכתום, הפסד או ביטול באפור */
+const oppTone = (o: Opportunity) => o.status === 'won'
+  ? { box: 'border-emerald-200 bg-emerald-50/60', bar: 'bg-emerald-500', chip: 'bg-emerald-600 text-white', amount: 'text-emerald-800', Icon: KeyRound, label: tx('רכש דירה') }
+  : o.status === 'open'
+    ? { box: 'border-amber-200 bg-amber-50/60', bar: 'bg-amber-400', chip: 'bg-amber-500 text-white', amount: 'text-amber-800', Icon: FileText, label: tx('הצעה פתוחה') }
+    : { box: 'border-line bg-slate-50 opacity-75', bar: 'bg-slate-300', chip: 'bg-slate-400 text-white', amount: 'text-slate-600', Icon: FileText, label: oppStatus[o.status] }
+
+/** סימון בולט מתחת לשם: כמה דירות רכש ואם יש הצעה פתוחה */
+function OwnershipChips({ opps }: { opps: Opportunity[] }) {
+  const won = opps.filter((o) => o.status === 'won').length
+  const open = opps.filter((o) => o.status === 'open').length
+  if (!won && !open) return null
+  return (
+    <div className="mt-1.5 flex flex-wrap justify-center gap-1.5">
+      {won > 0 && <span className="inline-flex items-center gap-1 rounded-full bg-emerald-600 px-2.5 py-0.5 text-xs font-semibold text-white"><KeyRound size={12} />{won === 1 ? tx('בעל דירה') : tx('בעל {0} דירות', won)}</span>}
+      {open > 0 && <span className="inline-flex items-center gap-1 rounded-full bg-amber-500 px-2.5 py-0.5 text-xs font-semibold text-white"><FileText size={12} />{open === 1 ? tx('הצעה פתוחה') : tx('{0} הצעות פתוחות', open)}</span>}
+    </div>
+  )
+}
+
+/** הזדמנויות מכירה בתיק המתעניין: כרטיס לכל דירה או הצעה, צבוע לפי המצב */
 function DealsTable({ contactId }: { contactId: string }) {
   const { userName, openOpportunity } = useApp()
   const q = useQuery({ queryKey: ['opportunities', 'contact', contactId], queryFn: () => api.listOpportunities({ contactId }) })
-  const rows = q.data ?? []
+  const rows = [...(q.data ?? [])].sort((a, b) => ({ open: 0, won: 1, lost: 2, cancelled: 3 }[a.status] - { open: 0, won: 1, lost: 2, cancelled: 3 }[b.status]) || (a.created_at < b.created_at ? 1 : -1))
   if (!rows.length) return null
   const won = rows.filter((o) => o.status === 'won')
-  const byCur = won.reduce<Record<string, number>>((a, o) => { a[o.currency] = (a[o.currency] ?? 0) + (o.price ?? 0) - (o.discount ?? 0); return a }, {})
+  const open = rows.filter((o) => o.status === 'open')
+  const sum = (list: Opportunity[]) => Object.entries(list.reduce<Record<string, number>>((a, o) => { a[o.currency] = (a[o.currency] ?? 0) + (o.price ?? 0) - (o.discount ?? 0); return a }, {})).map(([cur, n]) => money(n, cur)).join(' + ')
   return (
     <div className="card overflow-hidden">
-      <header className="flex flex-wrap items-center gap-x-3 gap-y-1 border-b border-line px-4 py-2.5">
+      <header className="flex flex-wrap items-center gap-x-3 gap-y-1.5 border-b border-line px-4 py-2.5">
         <HandCoins size={16} className="text-brand" /><h3 className="text-sm font-bold text-ink">{tx('הזדמנויות מכירה')}</h3>
-        {won.length > 0 && <span className="text-xs text-slate-500">{won.length} {tx('רכישות ·')} {Object.entries(byCur).map(([cur, n]) => money(n, cur)).join(' + ')}</span>}
+        {won.length > 0 && <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2.5 py-0.5 text-xs font-semibold text-emerald-800"><KeyRound size={12} />{won.length === 1 ? tx('דירה אחת') : tx('{0} דירות', won.length)} · {sum(won)}</span>}
+        {open.length > 0 && <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2.5 py-0.5 text-xs font-semibold text-amber-800"><FileText size={12} />{open.length === 1 ? tx('הצעה פתוחה') : tx('{0} הצעות פתוחות', open.length)} · {sum(open)}</span>}
       </header>
-      <div className="overflow-x-auto">
-        <table className="tbl w-full text-[13px]">
-          <thead><tr><th>{tx('תאריך הצעה')}</th><th>{tx('משתמש')}</th><th>{tx('סטאטוס')}</th><th>{tx('מוצרים')}</th><th>{tx('סכום הצעה')}</th><th>{tx('שולם')}</th><th>{tx('תאריך סטאטוס')}</th></tr></thead>
-          <tbody>
-            {rows.map((o) => {
-              const cu = o.custom ?? {}
-              const items = (cu.items ?? []).map((i) => i.product).filter(Boolean)
-              const products = items.length ? items.join(', ') : cu.products ?? [o.project_name, o.unit_number].filter(Boolean).join(' ')
-              return (
-                <tr key={o.id} className={`cursor-pointer ${cu.relevant === false ? 'text-slate-400' : ''}`} onClick={() => openOpportunity({ opp: o })}>
-                  <td className="num whitespace-nowrap">{fmtDate(o.created_at)}</td>
-                  <td className="whitespace-nowrap">{userName(o.owner_id)}</td>
-                  <td className="whitespace-nowrap">{cu.status_label ?? oppStatus[o.status]}</td>
-                  <td className="min-w-40">{products || '—'}</td>
-                  <td className="num whitespace-nowrap font-semibold text-ink">{money((o.price ?? 0) - (o.discount ?? 0), o.currency)}</td>
-                  <td className="num whitespace-nowrap">{cu.paid != null ? money(cu.paid, cu.paid_currency ?? o.currency) : ''}</td>
-                  <td className="num whitespace-nowrap">{o.closed_at ? fmtDate(o.closed_at) : cu.status_date ? fmtDate(cu.status_date) : ''}</td>
-                </tr>
-              )
-            })}
-          </tbody>
-        </table>
+      <div className="grid gap-3 p-3 sm:grid-cols-2 2xl:grid-cols-3">
+        {rows.map((o) => {
+          const cu = o.custom ?? {}
+          const t = oppTone(o)
+          const items = (cu.items ?? []).map((i) => i.product).filter(Boolean)
+          const title = o.project_name || items[0] || cu.products || tx('ללא פרויקט')
+          const statusDate = o.closed_at ?? cu.status_date
+          return (
+            <button key={o.id} onClick={() => openOpportunity({ opp: o })}
+              className={`relative overflow-hidden rounded-xl border text-center transition hover:-translate-y-px hover:shadow-pop ${t.box} ${cu.relevant === false ? 'opacity-60' : ''}`}>
+              <span className={`absolute inset-x-0 top-0 h-1 ${t.bar}`} />
+              <div className="flex flex-col items-center gap-1.5 px-4 pb-3 pt-4">
+                <span className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${t.chip}`}><t.Icon size={12} />{cu.status_label && o.status !== 'won' ? cu.status_label : t.label}</span>
+                <div className="text-lg font-extrabold leading-tight text-ink">{title}</div>
+                {o.unit_number && <div className="text-sm font-semibold text-slate-600">{tx('דירה {0}', o.unit_number)}</div>}
+                {items.length > 1 && <div className="text-xs text-slate-500">{items.join(', ')}</div>}
+                <div className={`num text-xl font-bold ${t.amount}`}>{money((o.price ?? 0) - (o.discount ?? 0), o.currency)}</div>
+                {cu.paid != null && cu.paid > 0 && <div className="num text-xs text-slate-600">{tx('שולם {0}', money(cu.paid, cu.paid_currency ?? o.currency))}</div>}
+              </div>
+              <div className="flex items-center justify-center gap-2 border-t border-black/5 bg-white/60 px-3 py-1.5 text-[11.5px] text-slate-500">
+                <span>{userName(o.owner_id)}</span><span aria-hidden>|</span>
+                <span className="num">{tx('הצעה')} {fmtDate(o.created_at)}</span>
+                {statusDate && <><span aria-hidden>|</span><span className="num">{o.status === 'won' ? tx('נרכש') : tx('עדכון')} {fmtDate(statusDate)}</span></>}
+              </div>
+            </button>
+          )
+        })}
       </div>
     </div>
   )
