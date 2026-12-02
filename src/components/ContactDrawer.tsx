@@ -192,6 +192,17 @@ function FileTab({ c, onPatch }: { c: Contact; onPatch: (p: ContactInput) => voi
     onSuccess: () => { setNote(''); refresh(); void checkNextStep(c.id) },
   })
   const upd = useMutation({ mutationFn: ({ id, patch }: { id: string; patch: Partial<Activity> }) => api.updateActivity(id, patch), onSuccess: (_d, v) => { refresh(); if (v.patch.status === 'done') void checkNextStep(c.id) } })
+  // משימה מהירה: הטקסט מהשורה (או "חזרה למתעניין") כמשימה לעוד כמה ימים, בשעה שנבחרה
+  const [taskTime, setTaskTime] = useState('10:00')
+  const [taskDone, setTaskDone] = useState<string | null>(null)
+  const quickTask = useMutation({
+    mutationFn: (when: Date) => {
+      const [h, m] = taskTime.split(':').map(Number)
+      const at = new Date(when); at.setHours(h, m, 0, 0)
+      return api.createActivity({ kind: 'task', contact_id: c.id, subject: note.trim() || tx('חזרה למתעניין'), body: null, owner_id: user.id, status: 'open', start_at: at.toISOString(), end_at: new Date(at.getTime() + 30 * 6e4).toISOString() })
+    },
+    onSuccess: (_d, when) => { setNote(''); setTaskDone(tx('נוצרה משימה ל-{0} ב-{1}', fmtDate(when.toISOString()), taskTime)); setTimeout(() => setTaskDone(null), 4000); refresh() },
+  })
   const sc = useScore(c.id)
   const delAct = useMutation({ mutationFn: (id: string) => api.deleteActivity(id), onSuccess: refresh })
   const delLead = useMutation({ mutationFn: (id: string) => api.deleteLeads([id]), onSuccess: () => { refresh(); void qc.invalidateQueries({ queryKey: ['leads'] }) } })
@@ -340,10 +351,12 @@ function FileTab({ c, onPatch }: { c: Contact; onPatch: (p: ContactInput) => voi
         </header>
         <div className="flex items-center gap-2 border-b border-line bg-[#fafbfd] px-4 py-2">
           <StickyNote size={16} className="shrink-0 text-[#1fb0c9]" />
-          <input className="field !border-0 !bg-transparent !py-1 focus:!ring-0" placeholder={tx('הערה מהירה… (Enter לשמירה)')} value={note} onChange={(e) => setNote(e.target.value)}
+          <input className="field !border-0 !bg-transparent !py-1 focus:!ring-0" placeholder={tx('הערה או משימה מהירה… (Enter שומר הערה)')} value={note} onChange={(e) => setNote(e.target.value)}
             onKeyDown={(e) => { if (e.key === 'Enter' && note.trim()) add.mutate({ kind: 'note', body: note.trim() }) }} />
           <Btn size="sm" disabled={!note.trim() || add.isPending} onClick={() => add.mutate({ kind: 'note', body: note.trim() })}>{tx('הוספת הערה')}</Btn>
         </div>
+        <QuickTaskRow time={taskTime} setTime={setTaskTime} busy={quickTask.isPending} done={taskDone} onPick={(d) => quickTask.mutate(d)} />
+        {quickTask.error != null && <div className="px-4 pt-2"><ErrorNote error={quickTask.error} /></div>}
         {(add.error ?? delAct.error ?? delLead.error) != null && <div className="px-4 pt-2"><ErrorNote error={add.error ?? delAct.error ?? delLead.error} /></div>}
         {acts.isLoading ? <Spinner /> : timeline.length === 0 ? <Empty title={tx('אין פעילות עדיין')} hint={tx('הערה, משימה או פגישה ראשונה יסמנו את הליד כמטופל.')} /> : (
           <div className="overflow-x-auto">
@@ -491,6 +504,41 @@ function CallsTab({ contactId }: { contactId: string }) {
 const suggestAt = (days: number) => { const d = new Date(); if (days <= 0) { d.setMinutes(0, 0, 0); d.setHours(d.getHours() + 1); return d } d.setDate(d.getDate() + days); d.setHours(10, 0, 0, 0); return d }
 const mergeReason = (cur: string | null | undefined, r: string) => (!r ? cur ?? null : !cur ? r : cur.includes(r) ? cur : `${cur} · ${r}`)
 const oppStatus: Record<Opportunity['status'], string> = { open: tx('פתוחה'), won: tx('נסגרה'), lost: tx('הפסד'), cancelled: tx('בוטלה') }
+/** עוד n ימי עבודה (ראשון עד חמישי). שבוע = 7 ימים קלנדריים, ואם יוצא שישי או שבת עוברים לראשון */
+function workdayIn(n: number) {
+  const d = new Date()
+  const off = (x: Date) => x.getDay() === 5 || x.getDay() === 6
+  if (n >= 7) { d.setDate(d.getDate() + n); while (off(d)) d.setDate(d.getDate() + 1); return d }
+  for (let k = 0; k < n;) { d.setDate(d.getDate() + 1); if (!off(d)) k++ }
+  return d
+}
+const dayShort = (d: Date) => [tx("א'"), tx("ב'"), tx("ג'"), tx("ד'"), tx("ה'"), tx("ו'"), tx("ש'")][d.getDay()]
+
+/** שורת משימה מהירה מתחת להערה המהירה: לחיצה אחת יוצרת משימה */
+function QuickTaskRow({ time, setTime, busy, done, onPick }: { time: string; setTime: (v: string) => void; busy: boolean; done: string | null; onPick: (d: Date) => void }) {
+  const [custom, setCustom] = useState(false)
+  const opts: [string, number][] = [[tx('יום העבודה הבא'), 1], [tx('עוד יומיים'), 2], [tx('עוד 3 ימים'), 3], [tx('עוד שבוע'), 7]]
+  const chip = 'inline-flex items-center gap-1.5 rounded-full border border-[#f3c6cf] bg-white px-3 py-1 text-[13px] text-ink transition hover:border-[#e0566f] hover:bg-[#fdf1f3] disabled:opacity-50'
+  return (
+    <div className="flex flex-wrap items-center gap-2 border-b border-line bg-[#fafbfd] px-4 pb-2.5 pt-0.5">
+      <span className="flex items-center gap-1.5 text-[13px] font-semibold text-[#c2334d]"><KindIcon kind="task" size={16} />{tx('משימה ל:')}</span>
+      {opts.map(([label, n]) => { const d = workdayIn(n); return (
+        <button key={n} type="button" disabled={busy} className={chip} onClick={() => onPick(d)} title={fmtDate(d.toISOString())}>
+          {label}<span className="num text-[11.5px] text-slate-400">{dayShort(d)} {d.getDate()}.{d.getMonth() + 1}</span>
+        </button>) })}
+      {custom
+        ? <input type="date" autoFocus className="field !h-8 !w-auto !py-0 text-[13px]" min={new Date().toISOString().slice(0, 10)} onChange={(e) => { if (e.target.value) { onPick(new Date(e.target.value + 'T12:00')); setCustom(false) } }} onBlur={() => setCustom(false)} />
+        : <button type="button" disabled={busy} className={chip} onClick={() => setCustom(true)}>{tx('תאריך אחר…')}</button>}
+      <label className="flex items-center gap-1 text-[13px] text-muted">{tx('בשעה')}
+        <select className="field !h-8 !w-auto !py-0 text-[13px]" value={time} onChange={(e) => setTime(e.target.value)}>
+          {['09:00', '10:00', '11:00', '12:00', '13:00', '14:00', '15:00', '16:00', '17:00', '18:00'].map((t) => <option key={t}>{t}</option>)}
+        </select>
+      </label>
+      {done && <span role="status" className="anim-pop text-[13px] font-semibold text-emerald-700">✓ {done}</span>}
+    </div>
+  )
+}
+
 /** איך נראית כל הזדמנות: רכישה בירוק, הצעה פתוחה בכתום, הפסד או ביטול באפור */
 const oppTone = (o: Opportunity) => o.status === 'won'
   ? { box: 'border-emerald-200 bg-emerald-50/60', bar: 'bg-emerald-500', chip: 'bg-emerald-600 text-white', amount: 'text-emerald-800', Icon: KeyRound, label: tx('רכש דירה') }
