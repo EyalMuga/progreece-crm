@@ -6,7 +6,7 @@ import NotificationCenter from './NotificationCenter'
 import WaPanel, { readPinned } from './WaPanel'
 import { useQuery } from '@tanstack/react-query'
 import {
-  BarChart3, Building2, HelpCircle, CalendarDays, ClipboardList, Gauge as GaugeIcon, HandCoins, LogOut, Mail, Megaphone, Menu, MessageCircle,
+  BarChart3, Building2, HelpCircle, CalendarDays, ClipboardList, Gauge as GaugeIcon, HandCoins, LogOut, Mail, Megaphone, Menu,
   MoreHorizontal, PhoneCall, Plus, PlusCircle, Search, Send, Settings as Cog, UserCheck, Users, X, type LucideIcon,
 } from 'lucide-react'
 import { api } from '../lib/api'
@@ -14,9 +14,9 @@ import { useApp } from '../lib/store'
 import { roleLabel } from '../lib/util'
 import { Badge } from './ui'
 import { Avatar } from './charts'
-import { KindIcon } from './icons'
+import { KindIcon, WaLogo } from './icons'
 
-type Item = { to: string; label: string; icon: LucideIcon; end?: boolean }
+type Item = { to: string; label: string; icon: LucideIcon | typeof WaLogo; end?: boolean }
 // סדר ושמות התפריט כמו ב-Bmby
 const groups: { title?: string; items: Item[] }[] = [
   { items: [
@@ -34,7 +34,7 @@ const groups: { title?: string; items: Item[] }[] = [
   { items: [{ to: '/reports', label: tx('דוחות'), icon: BarChart3 }] },
 ]
 const later: Item[] = [
-  { to: '/whatsapp', label: tx('וואטסאפ'), icon: MessageCircle },
+  { to: '/whatsapp', label: tx('וואטסאפ'), icon: WaLogo },
   { to: '/soon/telephony', label: tx('טלפוניה'), icon: PhoneCall },
   { to: '/soon/mail', label: tx('דואר'), icon: Mail },
   { to: '/soon/mailing', label: tx('דיוור ישיר'), icon: Send },
@@ -52,7 +52,7 @@ export default function Layout({ children }: { children: ReactNode }) {
       className={({ isActive }) => `group relative flex items-center gap-3 rounded-lg px-3 py-2 text-[13.5px] transition-colors ${isActive ? 'bg-white/10 font-medium text-white' : muted ? 'text-white/40 hover:bg-white/5 hover:text-white/70' : 'text-white/70 hover:bg-white/6 hover:text-white'}`}>
       {({ isActive }) => <>
         {isActive && <span className="absolute inset-y-1.5 -start-3 w-1 rounded-e bg-brand" />}
-        <n.icon size={17} strokeWidth={1.75} className={n.to === '/whatsapp' ? 'text-[#25d366]' : undefined} />{n.label}
+        <n.icon size={17} strokeWidth={1.75} />{n.label}
         {muted && <span className="ms-auto rounded bg-white/8 px-1.5 py-px text-[10px] text-white/45">{tx('בקרוב')}</span>}
       </>}
     </NavLink>
@@ -96,7 +96,7 @@ export default function Layout({ children }: { children: ReactNode }) {
       {railItems.map((n) => (
         <NavLink key={n.to} to={n.to} end={n.end} title={n.label}
           className={({ isActive }) => `relative flex min-h-[74px] shrink-0 flex-col items-center justify-center gap-1 px-1 py-2 text-center text-[12px] font-normal leading-4 shadow-[inset_3px_0_4px_rgba(0,0,0,.1)] transition-colors ${isActive ? 'bg-rail-on text-white' : n.to.startsWith('/soon') ? 'text-white/40 hover:text-white/75' : 'text-white hover:bg-rail-on'}`}>
-          {({ isActive }) => <>{isActive && <span className="absolute inset-y-0 start-0 w-[3px] bg-white/70" />}<n.icon size={24} strokeWidth={1.5} className={n.to === '/whatsapp' ? 'text-[#25d366]' : undefined} />{short[n.to] ?? n.label}</>}
+          {({ isActive }) => <>{isActive && <span className="absolute inset-y-0 start-0 w-[3px] bg-white/70" />}<n.icon size={24} strokeWidth={1.5} />{short[n.to] ?? n.label}</>}
         </NavLink>
       ))}
     </nav>
@@ -141,7 +141,7 @@ export default function Layout({ children }: { children: ReactNode }) {
         <nav className="fixed inset-x-0 bottom-0 z-30 flex border-t border-line bg-white pb-[env(safe-area-inset-bottom)] lg:hidden">
           {bottom.map((n) => (
             <NavLink key={n.to} to={n.to} end={n.end} className={({ isActive }) => `flex flex-1 flex-col items-center gap-0.5 py-2 text-[11px] ${isActive ? 'font-semibold text-brand' : 'text-slate-500'}`}>
-              <n.icon size={20} strokeWidth={1.75} className={n.to === '/whatsapp' ? 'text-[#25d366]' : undefined} />{n.label}
+              <n.icon size={20} strokeWidth={1.75} />{n.label}
             </NavLink>
           ))}
           <button onClick={() => setMenu(true)} className="flex flex-1 flex-col items-center gap-0.5 py-2 text-[11px] text-slate-500"><MoreHorizontal size={20} strokeWidth={1.75} />{tx('עוד')}</button>
@@ -315,8 +315,8 @@ function WaButton({ open, onToggle }: { open: boolean; onToggle: () => void }) {
   const chats = useQuery({ queryKey: ['messages', 'chats'], queryFn: () => api.listChats(), refetchInterval: 60_000, retry: false })
   const n = (chats.data ?? []).reduce((t, c) => t + c.unread, 0)
   return (
-    <button type="button" onClick={onToggle} aria-pressed={open} aria-label={tx('וואטסאפ{0}', n ? tx(': {0} הודעות שלא נקראו', n) : '')} title={tx('וואטסאפ')} className={`relative hidden h-8 w-8 items-center justify-center rounded-full bg-[#25d366] text-white shadow-sm hover:bg-[#1ebe5b] sm:flex ${open ? 'ring-2 ring-[#25d366]/40 ring-offset-2' : ''}`}>
-      <MessageCircle size={18} strokeWidth={2.2} />
+    <button type="button" onClick={onToggle} aria-pressed={open} aria-label={tx('וואטסאפ{0}', n ? tx(': {0} הודעות שלא נקראו', n) : '')} title={tx('וואטסאפ')} className={`relative hidden h-[40px] w-[40px] items-center justify-center rounded-full hover:bg-[#e7f8ee] sm:flex ${open ? 'bg-[#e7f8ee] ring-2 ring-[#25d366]/50' : ''}`}>
+      <WaLogo size={28} />
       {n > 0 && <span className="num absolute -end-1.5 -top-1.5 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-alert px-1 text-[10px] font-bold text-white ring-2 ring-white">{n > 99 ? '99+' : n}</span>}
     </button>
   )

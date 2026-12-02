@@ -32,3 +32,8 @@ export function LeadTypeIcon({ type, size = 18 }: { type: LeadType; size?: numbe
     </span>
   )
 }
+
+/** הלוגו של וואטסאפ (קובץ שהמשתמש סיפק), לכפתורים ולתפריט. מקבל את אותם props כמו אייקון של lucide */
+export function WaLogo({ size = 24, className = '' }: { size?: number; className?: string; strokeWidth?: number }) {
+  return <img src={`${import.meta.env.BASE_URL}whatsapp.png`} width={size} height={size} alt="" aria-hidden className={`inline-block shrink-0 ${className}`} draggable={false} />
+}

@@ -2,7 +2,8 @@ import { tx } from '../lib/i18n'
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useLocation } from 'react-router-dom'
-import { MessageCircle, RefreshCw } from 'lucide-react'
+import { RefreshCw } from 'lucide-react'
+import { WaLogo } from '../components/icons'
 import { api } from '../lib/api'
 import { useApp } from '../lib/store'
 import WhatsAppChat from '../components/WhatsAppChat'
@@ -37,7 +38,7 @@ export default function WhatsApp() {
   return (
     <div className="flex h-full flex-col p-3 sm:p-5">
       <div className="mb-3 flex flex-wrap items-center gap-3">
-        <h1 className="page-title flex items-center gap-2"><MessageCircle className="text-[#25d366]" />{tx('וואטסאפ')}</h1>
+        <h1 className="page-title flex items-center gap-2"><WaLogo size={28} />{tx('וואטסאפ')}</h1>
         {unreadTotal > 0 && <span className="rounded-full bg-[#25d366] px-2 py-0.5 text-xs font-bold text-white">{unreadTotal} {tx('לא נקראו')}</span>}
         <span className="text-sm text-muted">
           {status.data?.configured && status.data.state === 'authorized' ? <>{tx('מחובר')}{status.data.phone ? <> {tx('למספר')} <span dir="ltr" className="num">+{String(status.data.phone).replace(/^\+/, '')}</span></> : ''}</> : tx('לא מחובר')}

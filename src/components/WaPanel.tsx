@@ -2,7 +2,8 @@ import { tx } from '../lib/i18n'
 import { useEffect, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Link, useNavigate } from 'react-router-dom'
-import { Maximize2, MessageCircle, Pin, PinOff, X } from 'lucide-react'
+import { Maximize2, Pin, PinOff, X } from 'lucide-react'
+import { WaLogo } from './icons'
 import { api } from '../lib/api'
 import { useApp } from '../lib/store'
 import WhatsAppChat from './WhatsAppChat'
@@ -37,7 +38,7 @@ export default function WaPanel({ pinned, onPin, onClose }: { pinned: boolean; o
     <aside aria-label={tx('וואטסאפ')}
       className={`flex w-full flex-col border-s border-line bg-white sm:w-[400px] ${pinned ? 'relative shrink-0' : 'absolute inset-y-0 end-0 z-30 shadow-[0_0_24px_rgb(0_0_0/0.18)]'}`}>
       <div className="flex items-center gap-1 border-b border-line px-3 py-2">
-        <MessageCircle size={20} className="text-[#25d366]" strokeWidth={2.2} />
+        <WaLogo size={24} />
         <h2 className="text-[18px] font-semibold text-ink">{tx('וואטסאפ')}</h2>
         <div className="ms-auto flex items-center">
           <button className={`${icon} hidden lg:block`} onClick={() => pin(!pinned)} aria-pressed={pinned}
