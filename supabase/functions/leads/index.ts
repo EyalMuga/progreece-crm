@@ -48,6 +48,40 @@ export function flatten(input: Record<string, unknown>): Record<string, unknown>
     Object.assign(out, { media: 'Google', campaign_id: input.campaign_id, adgroup_id: input.adgroup_id, ad_id: input.creative_id, gclid: input.gcl_id, idempotency_key: input.lead_id ? `gads_${input.lead_id}` : undefined })
     return out
   }
+  // Zapier / Make ששולחים את כל השדות של ליד מפייסבוק כמו שהם (בלי מיפוי ידני):
+  // full_name, phone_number, email, campaign_name, adset_name, ad_name, form_name, platform, id, raw... ושאלות הטופס.
+  const lower = new Set(Object.keys(input).map((k) => k.toLowerCase().trim().replace(/\s+/g, '_')))
+  if (lower.has('form_id') && (lower.has('page_id') || lower.has('platform') || lower.has('adset_name') || lower.has('campaign_name'))) {
+    const meta: Record<string, string> = { campaign_name: 'campaign', adset_name: 'ad_group', ad_name: 'ad', adset_id: 'adgroup_id', campaign_id: 'campaign_id', ad_id: 'ad_id' }
+    const drop = new Set(['page_id', 'page_name', 'created_time', 'partner_name', 'retailer_item_id', 'vehicle', 'custom_disclaimer_responses', 'is_organic', 'inbox_url', 'home_listing', 'post', 'form_id'])
+    let platform = ''
+    for (const [k, v] of Object.entries(input)) {
+      const lk = k.toLowerCase().trim().replace(/\s+/g, '_')
+      if (v == null || v === '' || typeof v === 'object' || lk === 'raw' || lk.startsWith('raw__') || lk.startsWith('raw[') || lk.startsWith('raw_') || drop.has(lk)) continue
+      if (meta[lk]) out[meta[lk]] = v
+      else if (lk === 'id' || lk === 'lead_id' || lk === 'leadgen_id') out.idempotency_key ??= `fb_${v}`
+      else if (lk === 'platform') { platform = String(v).toLowerCase(); out.platform = v }
+      else if (lk === 'form_name') out.form_name = v
+      else if (lk === 'media' || lk === 'project' || lk === 'rep_id') out[lk] = v
+      // פרטי קשר: כל טופס קורא להם אחרת ("FULL NAME", "שם מלא (Full name)", "Phone Number")
+      else if (/full_?name|שם_מלא|^name$|^שם$/.test(lk)) out.name ??= v
+      else if (/first_?name|שם_פרטי/.test(lk)) out.first_name ??= v
+      else if (/last_?name|שם_משפחה/.test(lk)) out.last_name ??= v
+      else if (/phone|טלפון|נייד/.test(lk)) out.phone ??= v
+      else if (/e-?mail|מייל/.test(lk)) out.email ??= v
+      else if (/^city$|^עיר/.test(lk)) out.city ??= v
+      else {
+        // שאלות הטופס: נוסח נקי לשאלה ולתשובה (בלי קו תחתון ונקודתיים בקצוות)
+        const label = k.replace(/_/g, ' ').replace(/^[\s:?]+|[\s:]+$/g, '').replace(/\s+/g, ' ')
+        const s = String(v)
+        out[label || k] = /[@/]/.test(s) || /\s/.test(s) ? s : s.replace(/_/g, ' ')
+      }
+    }
+    // המדיה תמיד facebook (כמו בהיסטוריה); אינסטגרם מול פייסבוק נשמר ב-utm_source וב-platform
+    out.media ??= 'facebook'
+    out.utm_source ??= platform === 'ig' || platform === 'instagram' ? 'instagram' : 'facebook'
+    return out
+  }
   for (const [k, v] of Object.entries(input)) {
     // Elementor: fields[name][value]=..., fields[name][title]=...
     const m = k.match(/^fields\[([^\]]+)\]\[(value|raw_value|title)\]$/)
