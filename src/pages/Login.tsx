@@ -1,11 +1,11 @@
 import { tx, lang, langName, setLang, type Lang } from '../lib/i18n'
 import { useState, type FormEvent } from 'react'
-import { CalendarCheck, Eye, EyeOff, Megaphone, TrendingUp } from 'lucide-react'
+import { CalendarCheck, Eye, EyeOff, KeyRound, Megaphone } from 'lucide-react'
 import { Mark } from '../components/Brand'
 import { useQueryClient } from '@tanstack/react-query'
 import { api } from '../lib/api'
 import type { Session } from '../lib/types'
-import { Btn, ErrorNote, Field } from '../components/ui'
+import { Btn, ErrorNote } from '../components/ui'
 
 /** הודעות השגיאה של שרת ההזדהות מגיעות באנגלית; מתרגמים את הנפוצות */
 function authError(err: unknown): unknown {
@@ -35,65 +35,73 @@ export default function Login({ session }: { session: Exclude<Session, { state: 
       await qc.invalidateQueries({ queryKey: ['session'] })
     } catch (err) { setError(authError(err)) } finally { setBusy(false) }
   }
-  const points: [typeof Megaphone, string][] = [
-    [Megaphone, tx('כל ליד נכנס לבד, עם המקור והמודעה שלו')],
-    [CalendarCheck, tx('משימות ופגישות, כך שאף מתעניין לא נשכח')],
-    [TrendingUp, tx('מכירות, מלאי ודוחות במקום אחד')],
+  // סיפור של ליד אחד, מהכניסה ועד החוזה: זה מה שהמערכת עושה, בלי רשימת יתרונות
+  const story: { Icon: typeof Megaphone; tone: string; title: string; detail: string; when: string }[] = [
+    { Icon: Megaphone, tone: 'bg-brand', title: tx('ליד חדש נכנס'), detail: tx('דנה לוי · פייסבוק · דירה בסלוניקי'), when: tx('לפני 3 שבועות') },
+    { Icon: CalendarCheck, tone: 'bg-violet', title: tx('נקבעה פגישה במשרד'), detail: tx('יום ראשון 10:00 · עם איש המכירות'), when: tx('לפני שבועיים') },
+    { Icon: KeyRound, tone: 'bg-ok', title: tx('נחתם חוזה'), detail: tx('דירה B12 · €154,000'), when: tx('היום') },
   ]
+  const label = 'mb-1.5 block text-[13px] font-semibold text-ink'
+  const input = 'field !h-12 !rounded-md !px-3.5 !text-[15px]'
 
   return (
     <div className="flex min-h-full flex-col lg:flex-row">
       {/* צד המותג: אותו משטח כהה של תפריט המערכת, כך שהכניסה מרגישה כמו הדלת של אותו מקום */}
-      <aside className="relative flex shrink-0 flex-col justify-between overflow-hidden bg-rail px-6 py-5 text-white lg:w-[42%] lg:max-w-[560px] lg:px-12 lg:py-10">
-        <img src="/avelon-mark-white.png" alt="" aria-hidden="true" className="pointer-events-none absolute -bottom-16 -end-20 hidden w-[420px] max-w-none opacity-[0.06] lg:block" />
+      <aside className="relative flex shrink-0 flex-col justify-between overflow-hidden bg-rail px-6 py-5 text-white lg:w-[46%] lg:max-w-[680px] lg:px-14 lg:py-11">
+        <img src="/avelon-mark-white.png" alt="" aria-hidden="true" className="pointer-events-none absolute -bottom-24 -end-24 hidden w-[460px] max-w-none opacity-[0.05] lg:block" />
         <div dir="ltr" className="relative flex items-center gap-3">
           <Mark size={30} />
           <span className="text-[20px] font-bold tracking-[0.02em]" style={{ fontFamily: 'var(--font-brand)' }}>Avelon <span className="font-medium text-white/60">CRM</span></span>
         </div>
         <div className="relative hidden lg:block">
-          <h2 className="text-[36px] font-normal leading-[1.15]">{tx('מהליד הראשון עד החוזה')}</h2>
-          <p className="mt-4 max-w-[38ch] text-[16px] leading-[1.5] text-white/70">{tx('מערכת ניהול לידים ומכירות לחברות נדל"ן.')}</p>
-          <ul className="mt-8 space-y-3.5">
-            {points.map(([Icon, text]) => <li key={text} className="flex items-center gap-3 text-[15px] text-white/85"><Icon size={20} strokeWidth={1.5} className="shrink-0 text-white/60" />{text}</li>)}
-          </ul>
+          <h2 className="text-[42px] font-semibold leading-[1.1]">{tx('מהליד הראשון עד החוזה')}</h2>
+          <p className="mt-3 max-w-[40ch] text-[17px] leading-[1.55] text-white/70">{tx('מערכת ניהול לידים ומכירות לחברות נדל"ן.')}</p>
+          <ol className="relative mt-10 max-w-[440px] space-y-4" aria-label={tx('הדרך של ליד במערכת')}>
+            <span aria-hidden className="absolute bottom-8 start-[31px] top-8 w-0.5 rounded bg-white/25" />
+            {story.map(({ Icon, tone, title, detail, when }, i) => (
+              <li key={title} className="login-rise relative flex items-center gap-3.5 rounded-xl bg-white px-3.5 py-3 text-ink shadow-[0_12px_30px_-14px_rgb(0_0_0/0.45)]" style={{ animationDelay: `${150 + i * 260}ms` }}>
+                <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-white ${tone}`}><Icon size={17} strokeWidth={2} /></span>
+                <span className="min-w-0 flex-1"><span className="block text-[14.5px] font-bold leading-tight">{title}</span><span className="mt-0.5 block truncate text-[13px] text-muted">{detail}</span></span>
+                <span className="shrink-0 self-start text-[11.5px] text-slate-400">{when}</span>
+              </li>
+            ))}
+          </ol>
         </div>
         <p className="relative hidden text-[12px] text-white/40 lg:block">© {new Date().getFullYear()} Avelon CRM</p>
       </aside>
 
-      <main className="flex flex-1 items-center justify-center px-4 py-8 lg:py-10">
-        <form onSubmit={submit} className="card w-full max-w-[400px] space-y-4 p-6 shadow-[0_10px_40px_-12px_rgb(67_81_84/0.35)] sm:p-8">
-          <div>
-            <h1 className="text-[26px] font-normal leading-7 text-ink">{needsAccount ? tx('הקמת חשבון חברה') : mode === 'in' ? tx('כניסה למערכת') : tx('פתיחת חשבון לחברה חדשה')}</h1>
-            <p className="mt-1.5 text-[14px] leading-5 text-muted">{needsAccount ? tx('מחובר כ-{0}. נשאר להגדיר את החברה.', session.email) : mode === 'in' ? tx('הזינו את המייל והסיסמה שקיבלתם ממנהל המערכת.') : tx('ניהול לידים ומכירות לחברות נדל"ן')}</p>
+      <main className="relative flex flex-1 flex-col items-center justify-center px-4 py-10">
+        <div className="seg absolute end-4 top-4 lg:end-8 lg:top-7" role="group" aria-label={tx('שפת הממשק')}>{(['he', 'en'] as Lang[]).map((l) => <button key={l} type="button" data-on={lang === l} onClick={() => setLang(l, true)}>{langName[l]}</button>)}</div>
+        <form onSubmit={submit} className="w-full max-w-[420px] space-y-5 rounded-2xl border border-line/70 bg-white p-7 shadow-[0_24px_60px_-28px_rgb(67_81_84/0.45)] sm:p-9">
+          <div className="pb-1">
+            <h1 className="text-[30px] font-semibold leading-tight text-ink">{needsAccount ? tx('הקמת חשבון חברה') : mode === 'in' ? tx('ברוכים השבים') : tx('פתיחת חשבון לחברה חדשה')}</h1>
+            <p className="mt-2 text-[15px] leading-6 text-muted">{needsAccount ? tx('מחובר כ-{0}. נשאר להגדיר את החברה.', session.email) : mode === 'in' ? tx('נכנסים עם המייל והסיסמה שקיבלתם ממנהל המערכת.') : tx('ניהול לידים ומכירות לחברות נדל"ן')}</p>
           </div>
           {needsAccount ? (
             <>
-              <Field label={tx('שם החברה')}><input className="field !h-11 !text-[15px]" required value={company} onChange={(e) => setCompany(e.target.value)} /></Field>
-              <Field label={tx('השם שלך')}><input className="field !h-11 !text-[15px]" required value={fullName} onChange={(e) => setFullName(e.target.value)} /></Field>
+              <label className="block"><span className={label}>{tx('שם החברה')}</span><input className={input} required value={company} onChange={(e) => setCompany(e.target.value)} /></label>
+              <label className="block"><span className={label}>{tx('השם שלך')}</span><input className={input} required value={fullName} onChange={(e) => setFullName(e.target.value)} /></label>
             </>
           ) : (
             <>
-              <Field label={tx('מייל')}><input className="field !h-11 !text-[15px]" type="email" dir="ltr" required autoFocus autoComplete="email" placeholder="name@company.com" value={email} onChange={(e) => setEmail(e.target.value)} /></Field>
-              <Field label={tx('סיסמה')}>
-                <div className="relative">
-                  <input className="field !h-11 !pe-11 !text-[15px]" type={showPw ? 'text' : 'password'} dir="ltr" required minLength={8} autoComplete={mode === 'in' ? 'current-password' : 'new-password'} value={password} onChange={(e) => setPassword(e.target.value)} />
-                  <button type="button" onClick={() => setShowPw(!showPw)} aria-label={showPw ? tx('הסתרת הסיסמה') : tx('הצגת הסיסמה')} title={showPw ? tx('הסתרת הסיסמה') : tx('הצגת הסיסמה')} className="absolute end-1 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded text-muted hover:bg-sand">{showPw ? <EyeOff size={18} /> : <Eye size={18} />}</button>
-                </div>
-              </Field>
+              <label className="block"><span className={label}>{tx('מייל')}</span><input className={input} type="email" dir="ltr" required autoFocus autoComplete="email" placeholder="name@company.com" value={email} onChange={(e) => setEmail(e.target.value)} /></label>
+              <label className="block"><span className={label}>{tx('סיסמה')}</span>
+                <span className="relative block">
+                  <input className={`${input} !pe-12`} type={showPw ? 'text' : 'password'} dir="ltr" required minLength={8} autoComplete={mode === 'in' ? 'current-password' : 'new-password'} value={password} onChange={(e) => setPassword(e.target.value)} />
+                  <button type="button" onClick={() => setShowPw(!showPw)} aria-label={showPw ? tx('הסתרת הסיסמה') : tx('הצגת הסיסמה')} title={showPw ? tx('הסתרת הסיסמה') : tx('הצגת הסיסמה')} className="absolute end-1.5 top-1/2 flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-md text-muted hover:bg-sand">{showPw ? <EyeOff size={18} /> : <Eye size={18} />}</button>
+                </span>
+              </label>
             </>
           )}
           {error != null && <ErrorNote error={error} />}
           {info && <p className="rounded-lg bg-emerald-50 px-3 py-2 text-sm text-emerald-700">{info}</p>}
-          <Btn type="submit" variant="primary" className="!h-11 w-full !text-[15px]" disabled={busy}>{busy ? tx('רגע…') : needsAccount ? tx('הקמת החשבון') : mode === 'in' ? tx('כניסה') : tx('הרשמה')}</Btn>
+          <Btn type="submit" variant="primary" className="!h-12 w-full !rounded-md !text-[16px] !font-semibold" disabled={busy}>{busy ? tx('רגע…') : needsAccount ? tx('הקמת החשבון') : mode === 'in' ? tx('כניסה') : tx('הרשמה')}</Btn>
           {needsAccount
-            ? <button type="button" className="w-full text-center text-xs text-muted hover:underline" onClick={() => api.signOut()}>{tx('יציאה')}</button>
-            : mode === 'up' ? <a href="./" className="block text-center text-xs text-muted hover:underline">{tx('כבר יש לי משתמש: כניסה')}</a>
-            : <p className="text-center text-xs leading-5 text-muted">{tx('שכחת סיסמה או אין לך משתמש? מנהל המערכת מגדיר אותם בהגדרות ← משתמשים.')}</p>}
-          <div className="flex items-center justify-between border-t border-line pt-4">
-            <a href="?demo=1" className="text-xs text-brand hover:underline">{tx('לצפייה בהדגמה עם נתוני דוגמה')}</a>
-            <div className="seg" role="group" aria-label={tx('שפת הממשק')}>{(['he', 'en'] as Lang[]).map((l) => <button key={l} type="button" data-on={lang === l} onClick={() => setLang(l, true)}>{langName[l]}</button>)}</div>
-          </div>
+            ? <button type="button" className="w-full text-center text-sm text-muted hover:underline" onClick={() => api.signOut()}>{tx('יציאה')}</button>
+            : mode === 'up' ? <a href="./" className="block text-center text-sm text-muted hover:underline">{tx('כבר יש לי משתמש: כניסה')}</a>
+            : <p className="text-center text-[13px] leading-5 text-muted">{tx('שכחתם סיסמה או שאין לכם משתמש? מנהל המערכת מגדיר אותם בהגדרות, תחת משתמשים.')}</p>}
         </form>
+        <a href="?demo=1" className="mt-6 text-sm text-ink-2 hover:underline">{tx('לצפייה בהדגמה עם נתוני דוגמה')}</a>
       </main>
     </div>
   )

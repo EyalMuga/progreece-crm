@@ -79,7 +79,10 @@ html[dir="ltr"] .anim-drawer { animation-name: slide-in; }
 html[dir="ltr"] .pg-start { text-align: left !important; }
 .anim-pop { animation: pop .14s ease-out; }
 .row-new td, li.row-new { animation: flash 2.4s ease-out; }
-@media (prefers-reduced-motion: reduce) { .anim-drawer, .anim-pop, .row-new td, li.row-new { animation: none; } }
+/* מסך הכניסה: שלושת הרגעים של הליד עולים אחד אחרי השני, פעם אחת */
+@keyframes login-rise { from { transform: translateY(14px); opacity: 0 } to { transform: none; opacity: 1 } }
+.login-rise { animation: login-rise .55s cubic-bezier(.2,.8,.2,1) both; }
+@media (prefers-reduced-motion: reduce) { .login-rise, .anim-drawer, .anim-pop, .row-new td, li.row-new { animation: none; } }
 @media print {
   body * { visibility: hidden; }
   #print-area, #print-area * { visibility: visible; }
