@@ -7,6 +7,8 @@ function check<T>(res: { data: T | null; error: { message: string } | null }): T
   return res.data as T
 }
 const esc = (s: string) => s.replace(/[%,()]/g, ' ').trim()
+/** מילות החיפוש, מנוקות מתווים שמשבשים את הסינון. עד 5 מילים */
+const words = (s?: string) => esc(s ?? '').replace(/["'.*\\:]/g, ' ').split(/\s+/).filter(Boolean).slice(0, 5)
 
 export function createSupabaseApi(url: string, anonKey: string): Api {
   const sb: SupabaseClient = createClient(url, anonKey)
@@ -25,8 +27,8 @@ export function createSupabaseApi(url: string, anonKey: string): Api {
     if (q.mediaId) qb = qb.eq('media_id', q.mediaId)
     if (q.projectId) qb = qb.eq('project_id', q.projectId)
     qb = inWs(qb, 'contact_workspace_id')
-    if (q.search?.trim()) {
-      const s = esc(q.search)
+    // כל מילה בחיפוש צריכה להופיע (באחד השדות), בכל סדר: "יואב אסא" מוצא גם את "אסא יואב"
+    for (const s of words(q.search)) {
       const digits = s.replace(/\D/g, '').replace(/^0+/, '')
       const parts = [`contact_name.ilike.%${s}%`, `contact_email.ilike.%${s}%`, `content.ilike.%${s}%`, `city.ilike.%${s}%`, `media_name.ilike.%${s}%`, `campaign.ilike.%${s}%`]
       if (digits.length >= 3) parts.push(`contact_phone_e164.ilike.%${digits}%`)
@@ -142,8 +144,7 @@ export function createSupabaseApi(url: string, anonKey: string): Api {
       if (q.activeOnly) qb = qb.eq('not_relevant', false)
       if (q.onlyNew) qb = qb.gte('created_at', new Date(Date.now() - 7 * 864e5).toISOString())
       if (q.needsCare) qb = qb.eq('not_relevant', false).or(`last_activity_at.is.null,last_activity_at.lt.${new Date(Date.now() - 14 * 864e5).toISOString()}`)
-      if (q.search?.trim()) {
-        const s = esc(q.search)
+      for (const s of words(q.search)) {
         const digits = s.replace(/\D/g, '').replace(/^0+/, '')
         const parts = [`full_name.ilike.%${s}%`, `email.ilike.%${s}%`, `company.ilike.%${s}%`]
         if (digits.length >= 3) parts.push(`phone_e164.ilike.%${digits}%`)

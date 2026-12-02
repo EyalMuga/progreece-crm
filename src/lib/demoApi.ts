@@ -255,7 +255,8 @@ function matchContact(c: Contact, s: string) {
   const q = s.trim().toLowerCase()
   if (!q) return true
   const d = digits(q)
-  return c.full_name.toLowerCase().includes(q) || (c.email ?? '').includes(q) || (d.length >= 3 && (c.phone_e164 ?? '').includes(d))
+  const hay = `${c.full_name} ${c.email ?? ''} ${c.company ?? ''}`.toLowerCase()
+  return q.split(/\s+/).every((t) => hay.includes(t)) || (d.length >= 3 && (c.phone_e164 ?? '').includes(d))
 }
 const toRow = (l: Lead): LeadRow => {
   const c = findC(l.contact_id)
@@ -385,7 +386,14 @@ export const demoApi: Api = {
       .sort((a, b) => (a.created_at < b.created_at ? 1 : -1))
     return wait({ rows: all.slice(q.page * q.pageSize, (q.page + 1) * q.pageSize), total: all.length })
   },
-  async searchContacts(q) { return q.trim().length < 2 ? [] : wait(contacts.filter((c) => matchContact(c, q)).slice(0, 8)) },
+  async searchContacts(q) {
+    if (q.trim().length < 2) return []
+    const hit = contacts.filter((c) => matchContact(c, q))
+    if (hit.length) return wait(hit.slice(0, 8))
+    // בלי התאמה מלאה: שמות שמתחילים כמו אחת המילים
+    const ts = q.toLowerCase().split(/\s+/).filter((t) => t.length >= 2)
+    return wait(contacts.filter((c) => ts.some((t) => c.full_name.toLowerCase().split(/\s+/).some((w) => w.startsWith(t.slice(0, 3))))).slice(0, 5))
+  },
   getContact: (id) => wait(findC(id)),
   async findDuplicates(phone, email) {
     const e164 = normPhone(phone), em = email.trim().toLowerCase()

@@ -233,3 +233,6 @@ set role authenticated;
 select 'translit', name_translit('דנה כהן', 'en'), name_translit('גולדברג', 'en'), name_translit('שטרן', 'en'), name_translit('רוזנפלד', 'en'), name_translit('אורן', 'en'), name_translit('מיכל', 'en'), name_translit('עידן', 'en'), name_translit('שרה', 'en');
 select 'translit he', name_translit('David Kotortsis', 'he'), name_translit('Blazevska Anita', 'he'), name_translit('Nick', 'he'), name_translit('Charitidou', 'he'), name_translit('Shalom Leder', 'he'), name_translit('Mickova Ksenija', 'he');
 select 'names on contact', name_he, name_en from contacts where phone_e164 = '+972509990001';
+
+-- חיפוש: סדר המילים לא משנה, ושגיאת הקלדה מחזירה את השם הקרוב
+select 'search any order', (select count(*) from search_contacts('לוי יוסי')) >= 1, (select count(*) from search_contacts('יוסי לוי')) >= 1, (select full_name from search_contacts('יוסי לווי') limit 1), (select count(*) from search_contacts('קקקקקק זזזזז'));

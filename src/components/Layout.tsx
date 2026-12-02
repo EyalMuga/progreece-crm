@@ -169,6 +169,10 @@ function GlobalSearch() {
   }, [])
   const searching = debounced.trim().length >= 2
   const rows = searching ? res.data ?? [] : []
+  // כשאין התאמה מלאה, השרת מחזיר את השמות הקרובים ביותר; מסמנים את זה כדי שלא ייראה כמו תוצאה מדויקת
+  const toks = debounced.toLowerCase().replace(/[(),."״׳']/g, ' ').split(/\s+/).filter(Boolean); const dg = debounced.replace(/\D/g, '').replace(/^0+/, '')
+  const exact = (c: { full_name: string; email?: string | null; company?: string | null; phone_e164?: string | null }) => { const hay = `${c.full_name} ${c.email ?? ''} ${c.company ?? ''}`.toLowerCase(); return toks.every((t) => hay.includes(t)) || (dg.length >= 3 && (c.phone_e164 ?? '').includes(dg)) }
+  const closest = rows.length > 0 && !res.isPlaceholderData && !rows.some(exact)
   const go = (id: string, name: string) => {
     openContact(id); setOpen(false); setQ(''); input.current?.blur()
     setRecent((r) => [{ id, name }, ...r.filter((x) => x.id !== id)].slice(0, 6))
@@ -194,6 +198,7 @@ function GlobalSearch() {
             {recent.map((r) => <button key={r.id} onClick={() => go(r.id, r.name)} className="block w-full px-4 py-2 text-start text-sm text-ink hover:bg-brand-soft">{r.name}</button>)}
           </>}
           {searching && rows.length === 0 && <div className="px-4 py-3 text-sm text-slate-500">{res.isFetching ? tx('מחפש…') : tx('לא נמצאו מתעניינים')}</div>}
+          {closest && <div className="bg-[#fdf6dc] px-4 py-1.5 text-[11.5px] text-[#7a5a10]">{tx('לא נמצאה התאמה מדויקת. השמות הקרובים ביותר:')}</div>}
           {rows.map((c, i) => {
             const st = lookups.statuses.find((s) => s.id === c.status_id)
             return (

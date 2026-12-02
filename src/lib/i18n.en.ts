@@ -596,6 +596,7 @@ const en: Record<string, string> = {
   "הסתרת הסיסמה": "Hide password",
   "הצגת הסיסמה": "Show password",
   "שכחת סיסמה או אין לך משתמש? מנהל המערכת מגדיר אותם בהגדרות ← משתמשים.": "Forgot your password or have no user? The system admin sets them under Settings → Users.",
+  "לא נמצאה התאמה מדויקת. השמות הקרובים ביותר:": "No exact match. The closest names:",
   "רושמים כאן את שם המסמך, כדי שיופיע בתיק הלקוח כ\"ממתין לחתימה\".": "Enter the document name here so it appears in the client's card as \"Awaiting signature\".",
   "כשהלקוח חותם, הסטטוס מתעדכן לבד (אם ה-Webhook של Sign-IL מחובר במרכז הממשקים). אחרת מסמנים \"נחתם\" ידנית.": "When the client signs, the status updates automatically (if the Sign-IL webhook is connected in the integrations center). Otherwise, mark it \"Signed\" manually.",
   "פתיחת Sign-IL": "Open Sign-IL",
