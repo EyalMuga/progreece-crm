@@ -133,7 +133,7 @@ const en: Record<string, string> = {
   "בוטל": "Cancelled",
   "קובץ": "File",
   "ללא SMS אוטומטי (יופעל עם חיבור ספק ה-SMS)": "No automatic SMS (available once an SMS provider is connected)",
-  "פתיחת כרטיס המתעניין": "Open the prospect card",
+  "פתיחת כרטיס המתעניין": "Open the contact card",
   "מתעניין": "Prospect",
   "החלפה": "Change",
   "חיפוש לפי שם או טלפון": "Search by name or phone",

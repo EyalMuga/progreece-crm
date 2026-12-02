@@ -87,8 +87,16 @@ export function WaChatHeader({ chat, onBack, backAlways = false }: { chat: WaCha
     <>
       <header className="flex items-center gap-2 border-b border-line bg-[#f0f2f5] px-3 py-2">
         <button className={`rounded p-1 text-slate-500 hover:bg-white ${backAlways ? '' : 'md:hidden'}`} aria-label={tx('חזרה לשיחות')} onClick={onBack}><ArrowRight size={18} className="ltr:-scale-x-100" /></button>
-        <Avatar name={chat.name} color={hue(chat.name)} size={36} />
-        <div className="min-w-0"><div className="truncate font-semibold text-[#111b21]">{chat.name}</div><div dir="ltr" className="num pg-start text-xs text-slate-500">{chat.phone_e164}</div></div>
+        {chat.contact_id ? (
+          <button type="button" onClick={() => openContact(chat.contact_id!)} title={tx('פתיחת כרטיס המתעניין')}
+            className="group flex min-w-0 items-center gap-2 rounded-md p-0.5 text-start hover:bg-white">
+            <Avatar name={chat.name} color={hue(chat.name)} size={36} />
+            <span className="min-w-0"><span className="block truncate font-semibold text-[#111b21] group-hover:text-brand group-hover:underline">{chat.name}</span><span dir="ltr" className="num pg-start block text-xs text-slate-500">{chat.phone_e164}</span></span>
+          </button>
+        ) : (<>
+          <Avatar name={chat.name} color={hue(chat.name)} size={36} />
+          <div className="min-w-0"><div className="truncate font-semibold text-[#111b21]">{chat.name}</div><div dir="ltr" className="num pg-start text-xs text-slate-500">{chat.phone_e164}</div></div>
+        </>)}
         <div className="ms-auto flex shrink-0 gap-2">
           {chat.contact_id
             ? <Btn size="sm" onClick={() => openContact(chat.contact_id!)}>{tx('כרטיס מתעניין')}</Btn>
