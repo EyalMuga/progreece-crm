@@ -111,7 +111,10 @@ export function createSupabaseApi(url: string, anonKey: string): Api {
         if (r.error) throw new Error(r.error.message)
         return r.count ?? 0
       }
-      let mq = sb.from('activities').select('id', { count: 'exact', head: true }).eq('kind', 'meeting').is('deleted_at', null)
+      // פגישות של מתעניינים בסביבה שנבחרה בלבד
+      let mq = sb.from('activities').select(ws ? 'id, contacts!inner(workspace_id)' : 'id', { count: 'exact', head: true }).eq('kind', 'meeting').is('deleted_at', null).neq('status', 'cancelled')
+      if (ws === 'main') mq = mq.is('contacts.workspace_id', null)
+      else if (ws) mq = mq.eq('contacts.workspace_id', ws)
       if (q.from) mq = mq.gte('start_at', q.from)
       if (q.to) mq = mq.lte('start_at', q.to)
       if (q.repIds?.length) mq = mq.in('owner_id', q.repIds)
@@ -246,10 +249,10 @@ export function createSupabaseApi(url: string, anonKey: string): Api {
       return (check(await sb.rpc('conversion_times', { p_from: from, p_to: to, p_workspace: ws || null, p_reps: repIds?.length ? repIds : null })) ?? []) as ConvRow[]
     },
     async summary(from, to, repIds) {
-      return check(await sb.rpc('dashboard_summary', { p_from: from, p_to: to, p_reps: repIds?.length ? repIds : null })) as Summary
+      return check(await sb.rpc('dashboard_summary', { p_from: from, p_to: to, p_reps: repIds?.length ? repIds : null, p_workspace: ws })) as Summary
     },
     async report(dim, from, to, repIds) {
-      return check(await sb.rpc('leads_report', { p_dim: dim, p_from: from, p_to: to, p_reps: repIds?.length ? repIds : null })) as ReportRow[]
+      return check(await sb.rpc('leads_report', { p_dim: dim, p_from: from, p_to: to, p_reps: repIds?.length ? repIds : null, p_workspace: ws })) as ReportRow[]
     },
     async listRows<T>(table: string, eq?: Record<string, string>) {
       let qb = sb.from(table).select('*').is('deleted_at', null)
@@ -330,7 +333,7 @@ export function createSupabaseApi(url: string, anonKey: string): Api {
     async segment(f) {
       const out: SegmentRow[] = []
       for (let from = 0; from < 10000; from += 1000) {   // ה-API מחזיר עד 1000 שורות בקריאה
-        const page = check(await sb.rpc('contact_segment', { p: f }).range(from, from + 999)) as SegmentRow[]
+        const page = check(await sb.rpc('contact_segment', { p: { ...f, workspace: ws } }).range(from, from + 999)) as SegmentRow[]
         out.push(...page); if (page.length < 1000) break
       }
       return out
