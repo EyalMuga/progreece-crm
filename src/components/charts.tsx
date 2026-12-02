@@ -1,4 +1,5 @@
 import { tx } from '../lib/i18n'
+import { useState } from 'react'
 // גרפים קלים ב-SVG, בלי ספרייה
 export function Donut({ parts, size = 132, label, sub, showPct = false }: { parts: { value: number; color: string; name: string }[]; size?: number; label: string; sub?: string; showPct?: boolean }) {
   const total = parts.reduce((s, p) => s + p.value, 0) || 1
@@ -94,27 +95,53 @@ export const money = (n: number | null | undefined, cur: string = defCur) => (n 
 /** סכום במטבע החברה */
 export const eur = (n: number | null | undefined) => money(n)
 
-/** גרף קווים: כמה סדרות על אותו ציר */
+/** גרף קווים: כמה סדרות על אותו ציר. מעבר עם העכבר (או נגיעה) מראה את הערכים של אותו יום */
 export function Lines({ labels, series, height = 190 }: { labels: string[]; series: { name: string; color: string; values: number[] }[]; height?: number }) {
+  const [hover, setHover] = useState<number | null>(null)
   const W = 700, H = height, L = 30, B = 22, T = 8
   const max = Math.max(1, ...series.flatMap((s) => s.values))
   const top = Math.ceil(max / 4) * 4 || 4
   const x = (i: number) => L + (labels.length <= 1 ? 0 : (i / (labels.length - 1)) * (W - L - 8))
   const y = (v: number) => T + (1 - v / top) * (H - T - B)
   const every = Math.ceil(labels.length / 10)
+  const pick = (e: React.PointerEvent<SVGSVGElement>) => {
+    const r = e.currentTarget.getBoundingClientRect()
+    const px = ((e.clientX - r.left) / r.width) * W
+    const n = labels.length
+    if (!n) return
+    setHover(Math.max(0, Math.min(n - 1, Math.round(n <= 1 ? 0 : ((px - L) / (W - L - 8)) * (n - 1)))))
+  }
+  const hx = hover != null ? x(hover) : 0
+  const hy = hover != null ? Math.min(...series.map((s) => y(s.values[hover] ?? 0))) : 0
   return (
-    <div dir="ltr">
+    <div dir="ltr" className="select-none">
       <div className="mb-1 flex flex-wrap gap-4 text-xs text-slate-600">{series.map((s) => <span key={s.name} className="flex items-center gap-1.5"><span className="h-2.5 w-2.5 rounded-full" style={{ background: s.color }} />{s.name}</span>)}</div>
-      <svg viewBox={`0 0 ${W} ${H}`} className="w-full" role="img" aria-label={series.map((s) => s.name).join(', ')}>
-        {[0, 1, 2, 3, 4].map((k) => { const v = (top / 4) * k; return <g key={k}><line x1={L} x2={W - 8} y1={y(v)} y2={y(v)} stroke="#e6eaef" /><text x={L - 6} y={y(v) + 3} textAnchor="end" fontSize="10" fill="#8795a1">{v}</text></g> })}
-        {series.map((s) => (
-          <g key={s.name}>
-            <polyline fill="none" stroke={s.color} strokeWidth="2.5" strokeLinejoin="round" points={s.values.map((v, i) => `${x(i)},${y(v)}`).join(' ')} />
-            {s.values.map((v, i) => <circle key={i} cx={x(i)} cy={y(v)} r="4.5" fill={s.color}><title>{`${labels[i]}: ${v} ${s.name}`}</title></circle>)}
-          </g>
-        ))}
-        {labels.map((l, i) => (i % every === 0 ? <text key={i} x={x(i)} y={H - 6} textAnchor="middle" fontSize="10" fill="#8795a1">{l}</text> : null))}
-      </svg>
+      <div className="relative">
+        <svg viewBox={`0 0 ${W} ${H}`} className="w-full touch-pan-y" role="img" aria-label={series.map((s) => s.name).join(', ')} onPointerMove={pick} onPointerDown={pick} onPointerLeave={() => setHover(null)}>
+          {[0, 1, 2, 3, 4].map((k) => { const v = (top / 4) * k; return <g key={k}><line x1={L} x2={W - 8} y1={y(v)} y2={y(v)} stroke="#e6eaef" /><text x={L - 6} y={y(v) + 3} textAnchor="end" fontSize="10" fill="#8795a1">{v}</text></g> })}
+          {hover != null && <line x1={hx} x2={hx} y1={T} y2={H - B} stroke="#94a3b8" strokeDasharray="3 3" />}
+          {series.map((s) => (
+            <g key={s.name}>
+              <polyline fill="none" stroke={s.color} strokeWidth="2.5" strokeLinejoin="round" points={s.values.map((v, i) => `${x(i)},${y(v)}`).join(' ')} />
+              {s.values.map((v, i) => <circle key={i} cx={x(i)} cy={y(v)} r={hover === i ? 6.5 : 4.5} fill={s.color} stroke={hover === i ? '#fff' : 'none'} strokeWidth="2" />)}
+            </g>
+          ))}
+          {labels.map((l, i) => (i % every === 0 || i === hover ? <text key={i} x={x(i)} y={H - 6} textAnchor="middle" fontSize="10" fontWeight={i === hover ? 700 : 400} fill={i === hover ? '#1f2937' : '#8795a1'}>{l}</text> : null))}
+        </svg>
+        {hover != null && (
+          <div className="pointer-events-none absolute z-10 min-w-[120px] rounded-lg bg-white px-3 py-2 text-xs shadow-[0_6px_24px_-6px_rgb(15_23_42/0.35)] ring-1 ring-black/5"
+            style={{ left: `${(hx / W) * 100}%`, top: `${(hy / H) * 100}%`, transform: `translate(${hx > W * 0.7 ? 'calc(-100% - 12px)' : '12px'}, -50%)` }}>
+            <div className="mb-1 font-bold text-ink">{labels[hover]}</div>
+            {series.map((s) => (
+              <div key={s.name} dir="rtl" className="flex items-center gap-2 py-0.5">
+                <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: s.color }} />
+                <span className="text-slate-600">{s.name}</span>
+                <b className="num ms-auto ps-3 text-[13px] text-ink">{(s.values[hover] ?? 0).toLocaleString()}</b>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
     </div>
   )
 }
