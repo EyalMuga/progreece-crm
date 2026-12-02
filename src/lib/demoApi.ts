@@ -31,8 +31,6 @@ const statuses = mk([
   { name: 'לא רלוונטי', color: '#94a3b8', sort_order: 100, is_default: false },
 ])
 const stages = mk([
-  { name: 'ליד חדש', color: '#2563eb', sort_order: 10, kind: 'open' as const },
-  { name: 'שיחת היכרות', color: '#0ea5e9', sort_order: 20, kind: 'open' as const },
   { name: 'פגישה', color: '#8b5cf6', sort_order: 30, kind: 'open' as const },
   { name: 'הצעת מחיר', color: '#f59e0b', sort_order: 40, kind: 'open' as const },
   { name: 'עסקה נסגרה', color: '#16a34a', sort_order: 60, kind: 'won' as const },
