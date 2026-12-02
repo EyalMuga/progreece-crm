@@ -225,3 +225,11 @@ select 'ws in views', (select count(*) from leads_view where contact_workspace_i
 -- זמני המרה: מחזיר מערך, ומתעניין עם פגישה בתקופה נכלל בו
 select set_config('request.jwt.claim.sub','00000000-0000-0000-0000-0000000000a1',false);
 select 'conversion_times', jsonb_typeof(conversion_times(now() - interval '10 years', now() + interval '1 day')), jsonb_array_length(conversion_times(now() - interval '10 years', now() + interval '1 day')) >= 0;
+
+-- שמות בשפת הממשק: תעתיק לפי כללים ולפי מילון
+reset role;
+insert into name_dict(tok, he, en) values ('כהן', null, 'Cohen'), ('david', 'דוד', null) on conflict do nothing;
+set role authenticated;
+select 'translit', name_translit('דנה כהן', 'en'), name_translit('גולדברג', 'en'), name_translit('שטרן', 'en'), name_translit('רוזנפלד', 'en'), name_translit('אורן', 'en'), name_translit('מיכל', 'en'), name_translit('עידן', 'en'), name_translit('שרה', 'en');
+select 'translit he', name_translit('David Kotortsis', 'he'), name_translit('Blazevska Anita', 'he'), name_translit('Nick', 'he'), name_translit('Charitidou', 'he'), name_translit('Shalom Leder', 'he'), name_translit('Mickova Ksenija', 'he');
+select 'names on contact', name_he, name_en from contacts where phone_e164 = '+972509990001';

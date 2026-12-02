@@ -7,7 +7,7 @@ import { useApp } from '../lib/store'
 import type { Activity } from '../lib/types'
 import { addDays, endOfDay, fmtTime, kindLabel, sameDay, startOfDay, startOfWeek } from '../lib/util'
 import { Btn, ErrorNote } from '../components/ui'
-import TaskLog from '../components/TaskLog'
+import TaskLog, { type LogShow, type LogSpan } from '../components/TaskLog'
 import CalendarSync from '../components/CalendarSync'
 
 type View = 'log' | 'day' | 'week' | 'month' | 'agenda'
@@ -22,23 +22,28 @@ export default function Calendar() {
   const [view, setView] = useState<View>(() => (window.innerWidth < 768 ? 'day' : 'log'))
   const [cursor, setCursor] = useState(() => startOfDay(new Date()))
   const [owners, setOwners] = useState<string[]>([user.id])
-  const [show, setShow] = useState<'open' | 'done' | 'all'>('all')
+  const [show, setShow] = useState<LogShow>('all')
+  const [span, setSpan] = useState<LogSpan>('week')   // ביומן המשימות: יומי, שבועי או חודשי
 
   const [from, to] = useMemo((): [Date, Date] => {
-    if (view === 'day') return [cursor, endOfDay(cursor)]
+    if (view === 'day' || (view === 'log' && span === 'day')) return [cursor, endOfDay(cursor)]
+    if (view === 'log' && span === 'month') return [new Date(cursor.getFullYear(), cursor.getMonth(), 1), endOfDay(new Date(cursor.getFullYear(), cursor.getMonth() + 1, 0))]
     if (view === 'week' || view === 'log') { const s = startOfWeek(cursor); return [s, endOfDay(addDays(s, 6))] }
     if (view === 'agenda') return [cursor, endOfDay(addDays(cursor, 13))]
     const first = new Date(cursor.getFullYear(), cursor.getMonth(), 1); const s = startOfWeek(first)
     return [s, endOfDay(addDays(s, 41))]
-  }, [view, cursor])
+  }, [view, cursor, span])
   const q = useQuery({
     queryKey: ['activities', 'cal', from.toISOString(), to.toISOString(), owners, show],
     queryFn: () => api.listActivities({ from: from.toISOString(), to: to.toISOString(), ownerIds: owners.length ? owners : undefined, kinds: ['task', 'meeting', 'service'], status: show }),
   })
   const events = q.data ?? []
   const color = (a: Activity) => lookups.users.find((u) => u.id === a.owner_id)?.color ?? '#64748b'
-  const step = (dir: number) => setCursor(view === 'month' ? new Date(cursor.getFullYear(), cursor.getMonth() + dir, 1) : addDays(cursor, dir * (view === 'day' ? 1 : view === 'week' ? 7 : 14)))
-  const days = view === 'day' ? [cursor] : Array.from({ length: 7 }, (_, i) => addDays(startOfWeek(cursor), i))
+  const logSpan = view === 'log' ? span : null
+  const step = (dir: number) => setCursor(view === 'month' || logSpan === 'month' ? new Date(cursor.getFullYear(), cursor.getMonth() + dir, 1) : addDays(cursor, dir * (view === 'day' || logSpan === 'day' ? 1 : view === 'week' || logSpan === 'week' ? 7 : 14)))
+  const days = view === 'day' || (view === 'log' && span === 'day') ? [cursor]
+    : view === 'log' && span === 'month' ? Array.from({ length: new Date(cursor.getFullYear(), cursor.getMonth() + 1, 0).getDate() }, (_, i) => new Date(cursor.getFullYear(), cursor.getMonth(), i + 1))
+    : Array.from({ length: 7 }, (_, i) => addDays(startOfWeek(cursor), i))
   const title = view === 'month' ? monthFmt.format(cursor) : view === 'day' ? tx('יום {0}, {1}', dayNames[cursor.getDay()], shortFmt.format(cursor)) : `${shortFmt.format(from)} – ${shortFmt.format(to)}`
   const today = new Date()
 
@@ -81,13 +86,13 @@ export default function Calendar() {
             <span className="h-2 w-2 rounded-full" style={{ background: on ? '#fff' : u.color }} />{u.full_name}</button>
         })}
         <select aria-label={tx('סינון לפי מצב')} className="field ms-auto !w-auto !py-1 text-xs" value={show} onChange={(e) => setShow(e.target.value as typeof show)}>
-          <option value="all">{tx('הכול')}</option><option value="open">{tx('פתוחים')}</option><option value="done">{tx('בוצעו')}</option>
+          <option value="all">{tx('הכול')}</option><option value="open">{tx('פתוחים')}</option><option value="done">{tx('בוצעו')}</option><option value="cancelled">{tx('בוטלו')}</option>
         </select>
       </div>
       {(q.error ?? move.error) != null && <ErrorNote error={q.error ?? move.error} />}
 
       {sync && <CalendarSync onClose={() => setSync(false)} />}
-      {view === 'log' && <TaskLog events={events} days={days} loading={q.isLoading} cursor={cursor} onWeek={(d) => setCursor(startOfDay(d))} />}
+      {view === 'log' && <TaskLog events={events} days={days} loading={q.isLoading} cursor={cursor} onWeek={(d) => setCursor(startOfDay(d))} span={span} onSpan={setSpan} show={show} onShow={setShow} />}
 
       {(view === 'week' || view === 'day') && (
         <div className="card min-h-0 flex-1 overflow-auto">

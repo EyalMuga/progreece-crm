@@ -1,5 +1,5 @@
 import { tx, LOCALE, txData } from '../lib/i18n'
-import { Fragment, useState } from 'react'
+import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react'
 import { checkNextStep } from '../lib/nextStep'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { CalendarClock, Printer, Search } from 'lucide-react'
@@ -15,7 +15,7 @@ const daysWord = (n: number) => (n === 1 ? tx('יום אחד') : n === 2 ? tx('�
 
 /** יומן משימות במבנה של Bmby: רשימה לפי ימים, סימון "בוצע" בלחיצה, ודחייה מהירה בכמה ימים */
 /** לוח חודש קטן: לחיצה על שורה בוחרת את השבוע שלה, כמו ביומן של Bmby */
-function WeekPicker({ cursor, onPick }: { cursor: Date; onPick: (d: Date) => void }) {
+function WeekPicker({ cursor, onPick, span, children }: { cursor: Date; onPick: (d: Date) => void; span: LogSpan; children?: ReactNode }) {
   const [m, setM] = useState(() => new Date(cursor.getFullYear(), cursor.getMonth(), 1))
   const first = addDays(m, -m.getDay()); const today = new Date()
   const wk = (d: Date) => addDays(d, -d.getDay()).toDateString()
@@ -29,7 +29,13 @@ function WeekPicker({ cursor, onPick }: { cursor: Date; onPick: (d: Date) => voi
       </div>
       <div className="grid grid-cols-7 text-center text-[11px] text-slate-500">{dayNames.map((n) => <span key={n}>{n}</span>)}</div>
       {Array.from({ length: 6 }, (_, w) => {
-        const start = addDays(first, w * 7); const on = wk(start) === wk(cursor)
+        const start = addDays(first, w * 7); const on = span === 'week' && wk(start) === wk(cursor)
+        // בתצוגה יומית בוחרים יום, בשבועית שבוע שלם
+        if (span === 'day') return (
+          <div key={w} className="mt-0.5 grid w-full grid-cols-7 text-center text-[12px] leading-6 [font-variant-numeric:tabular-nums]">
+            {Array.from({ length: 7 }, (_, i) => { const d = addDays(start, i); const sel = sameDay(d, cursor); return <button key={i} onClick={() => onPick(d)} className={`rounded ${sel ? 'bg-brand font-semibold text-white' : 'hover:bg-white'} ${!sel && d.getMonth() !== m.getMonth() ? 'text-slate-300' : ''} ${!sel && sameDay(d, today) ? 'font-bold text-brand' : ''}`}>{d.getDate()}</button> })}
+          </div>
+        )
         return (
           <button key={w} onClick={() => onPick(start)} title={tx('בחירת השבוע')} className={`mt-0.5 grid w-full grid-cols-7 rounded text-center text-[12px] leading-6 [font-variant-numeric:tabular-nums] ${on ? 'bg-brand font-semibold text-white' : 'hover:bg-white'}`}>
             {Array.from({ length: 7 }, (_, i) => { const d = addDays(start, i); return <span key={i} className={`${!on && d.getMonth() !== m.getMonth() ? 'text-slate-300' : ''} ${!on && sameDay(d, today) ? 'font-bold text-brand' : ''}`}>{d.getDate()}</span> })}
@@ -41,14 +47,50 @@ function WeekPicker({ cursor, onPick }: { cursor: Date; onPick: (d: Date) => voi
         <button className="flex-1 rounded border border-line bg-white py-1 hover:border-brand" onClick={() => { onPick(today); setM(new Date(today.getFullYear(), today.getMonth(), 1)) }}>{tx('השבוע')}</button>
         <button className="flex-1 rounded border border-line bg-white py-1 hover:border-brand" onClick={() => { const t = addDays(cursor, 7); onPick(t); setM(new Date(t.getFullYear(), t.getMonth(), 1)) }}>{tx('שבוע הבא')}</button>
       </div>
+      {children}
     </div>
   )
 }
 
-export default function TaskLog({ events, days, loading, cursor, onWeek }: { events: Activity[]; days: Date[]; loading: boolean; cursor: Date; onWeek: (d: Date) => void }) {
+export type LogSpan = 'day' | 'week' | 'month'
+export type LogShow = 'all' | 'open' | 'done' | 'cancelled'
+
+/** בחירה מרובה של סטטוסי מתעניין, כמו ביומן של Bmby: תיבות סימון, "הכל" ואישור */
+function StatusPicker({ value, onChange }: { value: string[]; onChange: (v: string[]) => void }) {
+  const { lookups } = useApp()
+  const [open, setOpen] = useState(false); const [draft, setDraft] = useState<string[]>(value)
+  const ref = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (!open) return
+    const h = (e: MouseEvent) => { if (!ref.current?.contains(e.target as Node)) setOpen(false) }
+    document.addEventListener('mousedown', h); return () => document.removeEventListener('mousedown', h)
+  }, [open])
+  const list = [...lookups.statuses.filter((s) => s.is_active !== false), { id: NO_STATUS, name: tx('ללא סטטוס') }]
+  const label = value.length === 0 ? tx('הכל') : value.length === 1 ? list.find((s) => s.id === value[0])?.name ?? '1' : tx('{0} סטטוסים', value.length)
+  return (
+    <div ref={ref} className="relative">
+      <button type="button" aria-haspopup="listbox" aria-expanded={open} onClick={() => { setDraft(value); setOpen(!open) }} className="field flex w-full items-center justify-between !py-1 text-start text-xs"><span className="truncate">{label}</span><span className="text-slate-400">▾</span></button>
+      {open && (
+        <div className="anim-pop absolute start-0 top-full z-20 mt-1 w-[19rem] max-w-[86vw] rounded-lg border border-line bg-white p-2 shadow-pop">
+          <div className="mb-1 flex items-center justify-between border-b border-line pb-1.5 text-xs">
+            <label className="flex items-center gap-1.5"><input type="checkbox" checked={draft.length === 0} onChange={() => setDraft([])} />{tx('הכל')}</label>
+            <button type="button" className="rounded bg-brand px-2.5 py-1 font-semibold text-white" onClick={() => { onChange(draft); setOpen(false) }}>{tx('אישור')}</button>
+          </div>
+          <div className="grid max-h-64 grid-cols-2 gap-x-3 gap-y-1 overflow-y-auto text-xs">
+            {list.map((s) => <label key={s.id} className="flex items-center gap-1.5 py-0.5"><input type="checkbox" checked={draft.includes(s.id)} onChange={() => setDraft(draft.includes(s.id) ? draft.filter((x) => x !== s.id) : [...draft, s.id])} /><span className="truncate" title={s.name}>{s.name}</span></label>)}
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}
+const NO_STATUS = '-'
+
+export default function TaskLog({ events, days, loading, cursor, onWeek, span, onSpan, show, onShow }: { events: Activity[]; days: Date[]; loading: boolean; cursor: Date; onWeek: (d: Date) => void; span: LogSpan; onSpan: (s: LogSpan) => void; show: LogShow; onShow: (s: LogShow) => void }) {
   const { userName, lookups, user, openActivity, openContact } = useApp()
   const qc = useQueryClient()
-  const [q, setQ] = useState(''); const [kind, setKind] = useState<'' | 'task' | 'meeting'>('')
+  const [q, setQ] = useState(''); const [kind, setKind] = useState<'' | 'task' | 'meeting' | 'service'>('')
+  const [statuses, setStatuses] = useState<string[]>([])   // סטטוסי מתעניין שנבחרו; ריק = הכל
   const [menu, setMenu] = useState<string | null>(null); const [custom, setCustom] = useState('')
   const refresh = () => { for (const k of ['activities', 'contacts', 'summary']) void qc.invalidateQueries({ queryKey: [k] }) }
   const done = useMutation({
@@ -71,7 +113,7 @@ export default function TaskLog({ events, days, loading, cursor, onWeek }: { eve
     onSuccess: () => { setMenu(null); setCustom(''); refresh() },
   })
   const s = q.trim().toLowerCase()
-  const list = events.filter((a) => (!kind || a.kind === kind) && (!s || [a.contact_name, a.contact_phone, a.subject, a.body, userName(a.owner_id)].some((x) => (x ?? '').toLowerCase().includes(s))))
+  const list = events.filter((a) => (!kind || a.kind === kind) && (statuses.length === 0 || statuses.includes(a.contact_status_id ?? NO_STATUS)) && (!s || [a.contact_name, a.contact_phone, a.subject, a.body, userName(a.owner_id)].some((x) => (x ?? '').toLowerCase().includes(s))))
   const now = new Date()
   const count = (k: string) => list.filter((a) => a.kind === k).length
   return (
@@ -80,14 +122,24 @@ export default function TaskLog({ events, days, loading, cursor, onWeek }: { eve
         <b className="text-ink">{tx('יומן משימות')}</b>
         <span className="text-slate-600">{tx('פגישות:')} <b>{count('meeting')}</b> {tx('/ משימות:')} <b>{count('task')}</b> {tx('/ פתוחות:')} <b>{list.filter((a) => a.status === 'open').length}</b></span>
         <button onClick={() => window.print()} aria-label={tx('הדפסה')} title={tx('הדפסה')} className="rounded p-1 text-[#9aa5ae] hover:bg-slate-100"><Printer size={16} /></button>
-        <div className="seg ms-auto text-xs">{([['', tx('הכל')], ['task', tx('משימות')], ['meeting', tx('פגישות')]] as const).map(([k, l]) => <button key={k} data-on={kind === k} onClick={() => setKind(k)}>{l}</button>)}</div>
-        <label className="relative"><Search size={14} className="absolute start-2.5 top-1/2 -translate-y-1/2 text-slate-400" /><input className="field !w-52 !py-1.5 !ps-8 text-xs" placeholder={tx('חיפוש בשבוע המסומן')} value={q} onChange={(e) => setQ(e.target.value)} /></label>
+        <label className="relative ms-auto"><Search size={14} className="absolute start-2.5 top-1/2 -translate-y-1/2 text-slate-400" /><input className="field !w-52 !py-1.5 !ps-8 text-xs" placeholder={span === 'week' ? tx('חיפוש בשבוע המסומן') : tx('חיפוש בתקופה המוצגת')} value={q} onChange={(e) => setQ(e.target.value)} /></label>
       </div>
       {(done.error ?? postpone.error) != null && <div className="px-4 pt-2"><ErrorNote error={done.error ?? postpone.error} /></div>}
       <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
-      <WeekPicker cursor={cursor} onPick={onWeek} />
+      <WeekPicker cursor={cursor} onPick={onWeek} span={span}>
+        <div className="mt-3 space-y-2 border-t border-line pt-3 text-[12px]">
+          <label className="block"><span className="mb-0.5 block font-semibold text-slate-600">{tx('תצוגה:')}</span>
+            <select className="field !py-1 text-xs" value={span} onChange={(e) => onSpan(e.target.value as LogSpan)}><option value="week">{tx('שבועי')}</option><option value="day">{tx('יומי')}</option><option value="month">{tx('חודשי')}</option></select></label>
+          <label className="block"><span className="mb-0.5 block font-semibold text-slate-600">{tx('סטטוס משימות:')}</span>
+            <select className="field !py-1 text-xs" value={show} onChange={(e) => onShow(e.target.value as LogShow)}><option value="all">{tx('הכל')}</option><option value="open">{tx('פתוחות')}</option><option value="done">{tx('בוצעו')}</option><option value="cancelled">{tx('בוטלו')}</option></select></label>
+          <label className="block"><span className="mb-0.5 block font-semibold text-slate-600">{tx('פעילות:')}</span>
+            <select className="field !py-1 text-xs" value={kind} onChange={(e) => setKind(e.target.value as typeof kind)}><option value="">{tx('הכל')}</option><option value="task">{tx('משימות')}</option><option value="meeting">{tx('פגישות')}</option><option value="service">{tx('קריאות שירות')}</option></select></label>
+          <div><span className="mb-0.5 block font-semibold text-slate-600">{tx('סטטוס מתעניין:')}</span><StatusPicker value={statuses} onChange={setStatuses} /></div>
+          {(kind || statuses.length > 0 || show !== 'all') && <button type="button" className="text-[11.5px] text-brand hover:underline" onClick={() => { setKind(''); setStatuses([]); onShow('all') }}>{tx('ניקוי הסינונים')}</button>}
+        </div>
+      </WeekPicker>
       <div id="print-area" className="min-h-0 min-w-0 flex-1 overflow-auto">
-        {!loading && list.length === 0 && <Empty title={tx('אין משימות או פגישות בשבוע הזה')} hint={tx('בוחרים שבוע אחר בלוח שמימין.')} />}
+        {!loading && list.length === 0 && <Empty title={kind || statuses.length > 0 || show !== 'all' || s ? tx('אין משימות או פגישות שמתאימות לסינון') : tx('אין משימות או פגישות בשבוע הזה')} hint={tx('בוחרים שבוע אחר בלוח שמימין.')} />}
         <table className="tasklog w-full table-fixed border-collapse text-[12px] leading-[1.35]">
           <colgroup><col className="w-8" /><col className="w-[92px]" /><col className="w-7" /><col className="w-[112px]" /><col className="w-[150px]" /><col className="w-[128px]" /><col /><col className="w-[66px]" /></colgroup>
           <thead className="sticky top-0 z-[2]"><tr className="bg-white text-[11px] text-slate-500 shadow-[0_1px_0_#dfe3ea]">{['', tx('שעה'), '', tx('נציג'), tx('שם המתעניין'), tx('סטטוס'), tx('תוכן'), ''].map((h, k) => <th key={k} className="px-2 py-1.5 text-start font-semibold">{h}</th>)}</tr></thead>
