@@ -27,7 +27,7 @@ export default function NotificationCenter() {
   const meets = useQuery({ queryKey: ['activities', 'notes', since, isManager], queryFn: () => api.listActivities({ ownerIds: mine, kinds: ['meeting'], from: since, to: endOfDay(addDays(new Date(), 30)).toISOString(), status: 'all' }) })
   const late = useQuery({ queryKey: ['activities', 'overdue', user.id, today], queryFn: () => api.listActivities({ ownerIds: [user.id], kinds: ['task', 'meeting'], overdueBefore: today, status: 'open' }) })
   // לקוח פתח קישור אישי לדף הזמינות / להצעת המחיר
-  const views = useQuery({ queryKey: ['activities', 'share-views', since, isManager], queryFn: () => api.listActivities({ ownerIds: mine, kinds: ['note'], from: since, status: 'all' }), refetchInterval: 120_000 })
+  const views = useQuery({ queryKey: ['activities', 'share-views', since, isManager], queryFn: () => api.listActivities({ ownerIds: mine, kinds: ['note'], from: since, status: 'all' }), refetchInterval: 60_000, staleTime: 0 })
   const chats = useQuery({ queryKey: ['messages', 'chats', 'notes'], queryFn: () => api.listChats(), refetchInterval: 60_000 })
   const alertOn = account.settings?.lead_alert?.on === true; const alertMin = account.settings?.lead_alert?.minutes ?? 15
 
