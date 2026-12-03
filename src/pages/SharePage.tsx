@@ -48,6 +48,7 @@ export default function SharePage({ token }: { token: string }) {
   const areas = plan ? (plan.areas.map((a) => ({ a, u: byId.get(a.units[String(cur)] ?? '') })).filter((x) => x.u) as { a: FloorArea; u: Unit }[]) : []
   const unit = sel ? byId.get(sel) : undefined
   const free = d.units.filter((u) => u.status === 'available').length
+  const picked = (d.picked ?? []).map((id) => byId.get(id)).filter((u): u is Unit => !!u)
   const count = (s: Unit['status']) => d.units.filter((u) => u.status === s).length
   const wa = waNumber(d.agent?.phone)
   const waLink = (text: string) => `https://wa.me/${wa}?text=${encodeURIComponent(text)}`
@@ -71,6 +72,26 @@ export default function SharePage({ token }: { token: string }) {
           {wa && <a href={waLink(tx('היי, ראיתי את דף הזמינות של {0} ואשמח לפרטים', d.project.name))} target="_blank" rel="noreferrer" className="hidden items-center gap-2 rounded-full bg-[#25d366] px-4 py-2 text-sm font-semibold text-white hover:bg-[#1ebe5a] lg:flex"><MessageCircle size={16} />{tx('דברו איתנו בוואטסאפ')}</a>}
         </div>
       </header>
+
+      {(d.client?.first_name || picked.length > 0) && (
+        <section className="mx-auto max-w-7xl px-3 pt-4 sm:px-5">
+          {d.client?.first_name && <div className="text-lg font-semibold text-ink">{picked.length ? tx('{0}, אלה הדירות שבחרנו עבורך', d.client.first_name) : tx('שלום {0}', d.client.first_name)}</div>}
+          {picked.length > 0 && (
+            <div className="mt-2 flex gap-3 overflow-x-auto pb-1">
+              {picked.map((u) => { const r = quote(u, calc), y = (r.scenarios.find((x) => x.key === 'mid') ?? r.scenarios[0])?.netYield ?? r.long?.netYield
+                return (
+                  <button key={u.id} type="button" onClick={() => { setBuilding(u.building ?? ''); setFloor(u.floor ?? 0); setSel(u.id) }}
+                    className={`min-w-[190px] shrink-0 rounded-2xl border-2 bg-white p-4 text-start shadow-sm transition hover:-translate-y-0.5 ${sel === u.id ? 'border-ink' : 'border-transparent'}`}>
+                    <div className="flex items-center justify-between gap-2"><b className="text-lg text-ink">{tx('דירה {0}', u.unit_number)}</b><span className="h-2.5 w-2.5 rounded-full" style={{ background: statusColor[u.status][0] }} /></div>
+                    <div className="text-xs text-slate-500">{[u.floor != null ? floorName(u.floor) : '', unitLine(u)].filter(Boolean).join(', ')}</div>
+                    {u.status === 'available' ? <div className="mt-2 flex items-baseline justify-between gap-2">{u.list_price ? <span className="num font-bold text-ink">{eur(u.list_price)}</span> : <span />}{y != null && <span className="num text-sm font-semibold text-[#1d4ed8]">{tx('{0}% נטו', y)}</span>}</div>
+                      : <div className="mt-2 text-sm text-slate-400">{statusColor[u.status][1]}</div>}
+                  </button>
+                ) })}
+            </div>
+          )}
+        </section>
+      )}
 
       <main className="mx-auto flex max-w-7xl flex-col gap-3 p-3 sm:p-5 lg:flex-row lg:items-start lg:gap-4">
         <div className="flex shrink-0 flex-col gap-2 lg:sticky lg:top-4 lg:w-52">
@@ -192,6 +213,25 @@ function UnitDetails({ u, calc, showPrices, cta, onClose }: { u: Unit; calc: Ret
       {ok && showPrices && !q.scenarios.length && q.long && (
         <div className="mt-4 rounded-xl border border-line px-4 py-3"><div className="text-xs text-slate-500">{tx('השכרה ארוכה')}</div><div className="num text-[1.25rem] font-bold text-[#1d4ed8]">{tx('{0}% נטו', q.long.netYield)}</div></div>
       )}
+      {ok && showPrices && u.list_price ? (
+        <details className="mt-4 rounded-xl border border-line px-4 py-2.5 text-sm">
+          <summary className="cursor-pointer font-medium text-ink">{tx('פירוט מלא: עלויות והכנסות')}</summary>
+          <table className="mt-3 w-full">
+            <tbody>
+              {q.lines.map((l) => <tr key={l.id} className="border-b border-line/60 last:border-0"><td className="py-1.5 text-slate-600">{l.label}{l.kind === 'pct' && l.id !== 'net' ? ` (${l.value}%)` : ''}</td><td className="num py-1.5 text-end text-ink">{eur(Math.round(l.amount))}</td></tr>)}
+              <tr className="font-bold text-ink"><td className="pt-2">{tx('עלות עסקה כוללת')}</td><td className="num pt-2 text-end">{eur(Math.round(q.total))}</td></tr>
+            </tbody>
+          </table>
+          {q.scenarios.map((s) => (
+            <div key={s.key} className="mt-3 border-t border-line pt-2">
+              <div className="mb-1 font-medium" style={{ color: scColor[s.key] }}>{tx('תרחיש {0}: €{1} ללילה, {2}% תפוסה', scName[s.key], s.night, s.occ)}</div>
+              <div className="flex justify-between text-slate-600"><span>{tx('הכנסה שנתית ברוטו')}</span><span className="num">{eur(Math.round(s.gross))}</span></div>
+              {s.expenses.map((x) => <div key={x.id} className="flex justify-between text-slate-600"><span>{x.label}</span><span className="num text-[#e11d48]">-{eur(Math.round(x.amount))}</span></div>)}
+              <div className="flex justify-between font-semibold text-ink"><span>{tx('הכנסה שנתית נטו')}</span><span className="num">{eur(Math.round(s.net))}</span></div>
+            </div>
+          ))}
+        </details>
+      ) : null}
       {u.plan_url && !/\.pdf($|\?)/i.test(u.plan_url) && <a href={u.plan_url} target="_blank" rel="noreferrer"><img src={u.plan_url} alt={tx('תוכנית הדירה')} className="mt-4 max-h-72 w-full rounded-lg border border-line object-contain" /></a>}
       {cta && <a href={cta} target="_blank" rel="noreferrer" className="mt-4 flex w-full items-center justify-center gap-2 rounded-full bg-[#25d366] px-4 py-3 font-semibold text-white hover:bg-[#1ebe5a]"><MessageCircle size={17} />{ok ? tx('אני רוצה לשמוע על הדירה הזו') : tx('יש דירות דומות פנויות?')}</a>}
       {ok && showPrices && <p className="mt-3 text-[11px] leading-relaxed text-slate-400">{tx('התשואות הן הערכה לפי צפי שכירות ואינן התחייבות.')}</p>}

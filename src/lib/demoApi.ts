@@ -698,13 +698,22 @@ export const demoApi: Api = {
   async revokeShareLink(id) { const i = shareLinks.findIndex((l) => l.id === id); if (i >= 0) shareLinks.splice(i, 1) },
   async shareView(token) {
     // בהדגמה גם "demo" פותח את הדף של הפרויקט הראשון
-    const l = shareLinks.find((x) => x.token === token) ?? (token === 'demo' ? { project_id: projects[0].id, show_prices: true, contact_id: null } as ShareLink : null)
+    // בהדגמה: "demo" = קישור כללי, "demo-client" = קישור אישי עם שתי דירות שנבחרו ומחיר שסוכם
+    const free = units.filter((u) => u.project_id === projects[0].id && u.status === 'available').slice(0, 2)
+    const l = shareLinks.find((x) => x.token === token) ?? (token === 'demo' ? { project_id: projects[0].id, show_prices: true, contact_id: null } as ShareLink
+      : token === 'demo-client' ? { project_id: projects[0].id, show_prices: true, contact_id: contacts[0].id, unit_ids: free.map((u) => u.id), overrides: free[0] ? { [free[0].id]: { list_price: Math.round((free[0].list_price ?? 0) * 0.96) } } : {} } as ShareLink : null)
     if (!l) return wait(null)
-    if ('id' in l && l.id) { l.views++; l.last_viewed_at = iso(new Date()) }
     const p = projects.find((x) => x.id === l.project_id)!
+    const c = contacts.find((x) => x.id === l.contact_id)
+    if ('id' in l && l.id) {
+      if (c && (!l.last_viewed_at || Date.now() - new Date(l.last_viewed_at).getTime() > 6 * 36e5))
+        activities.push(act({ kind: 'note', contact_id: c.id, owner_id: users[0].id, status: 'done', subject: 'צפה בדף הזמינות', body: `פתח את דף הזמינות של ${p.name}`, start_at: iso(new Date()), created_at: iso(new Date()), custom: { auto: 'true', share_link: l.id } }))
+      l.views++; l.last_viewed_at = iso(new Date())
+    }
+    const ov = l.overrides ?? {}
     return wait({ project: { name: p.name, city: p.city, description: p.description }, company: { name: account.name, logo_url: account.logo_url }, agent: { name: users[0].full_name, phone: users[0].phone ?? '0501234567' },
-      show_prices: l.show_prices, calc: p.calc ?? account.settings?.calc ?? null,
-      units: units.filter((u) => u.project_id === p.id).map((u) => (l.show_prices ? u : { ...u, list_price: null, rent: {} })), plans: floorPlans.filter((f) => f.project_id === p.id) })
+      show_prices: l.show_prices, calc: l.calc ?? p.calc ?? account.settings?.calc ?? null, client: c ? { first_name: c.first_name } : null, picked: l.unit_ids ?? [],
+      units: units.filter((u) => u.project_id === p.id).map((u) => (l.show_prices ? { ...u, ...ov[u.id] } : { ...u, list_price: null, rent: {} })), plans: floorPlans.filter((f) => f.project_id === p.id) })
   },
   listInvites: () => wait(invites),
   async createInvite(i) { invites.push({ id: uid(), accepted_at: null, ...i }) },

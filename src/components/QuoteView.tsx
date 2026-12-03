@@ -1,12 +1,14 @@
 import { tx } from '../lib/i18n'
 import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { Check, FileText, Printer, RotateCcw, SlidersHorizontal, UserRound, X } from 'lucide-react'
+import { Check, FileText, Link2, Printer, RotateCcw, SlidersHorizontal, UserRound, X } from 'lucide-react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { api } from '../lib/api'
 import ClientPicker from './ClientPicker'
 import { logQuote, type ClientRef } from '../lib/dealActions'
 import { useApp } from '../lib/store'
-import type { CalcModel, Project, Unit } from '../lib/types'
+import type { CalcModel, Project, ShareLink, Unit } from '../lib/types'
+import { sendShareLink, shareUrl } from './ShareLinks'
 import { lineValue, quote, type LineResult, type ScenarioResult } from '../lib/quote'
 import { Btn, ErrorNote, Modal } from './ui'
 import CalcModelEditor from './CalcModelEditor'
@@ -22,12 +24,16 @@ const tone = {
 
 /** הצעת מחיר למשקיע, כמו קובץ ה-PDF: עמוד חישוב, עמוד תרחישים ועמוד תוכנית לכל דירה.
  *  במסך עוברים בין הדירות; בהדפסה (או שמירה כ-PDF) יוצאות כל הדירות שנבחרו, אחת אחרי השנייה. */
-export default function QuoteView({ project, units, calc, client: initClient, onClose }: { project: Project; units: Unit[]; calc: CalcModel; client?: ClientRef | null; onClose: () => void }) {
+export default function QuoteView({ project, units, calc, overrides, customCalc, client: initClient, onClient, onClose }: {
+  project: Project; units: Unit[]; calc: CalcModel; overrides?: ShareLink['overrides']; customCalc?: CalcModel | null; client?: ClientRef | null; onClient?: (c: ClientRef) => void; onClose: () => void
+}) {
   const { account, lookups, user } = useApp()
   const qc = useQueryClient()
   // כרטיס הלקוח שההצעה נרשמת אצלו (הזדמנות בשלב "הצעת מחיר" + הערה עם הדירות והמספרים)
   const [card, setCard] = useState<ClientRef | null>(initClient ?? null)
-  const [picking, setPicking] = useState(false)
+  const [picking, setPicking] = useState<{ then?: (c: ClientRef) => void } | null>(null)
+  const [ready, setReady] = useState<{ url: string; wa: string } | null>(null)
+  const [copied, setCopied] = useState(false)
   const [logged, setLogged] = useState(false)
   // אפשר להתאים את הפרמטרים ללקוח (למשל מס רכישה אחר) רק בהצעה הזו
   const [model, setModel] = useState<CalcModel>(calc)
@@ -47,6 +53,16 @@ export default function QuoteView({ project, units, calc, client: initClient, on
     mutationFn: (c: ClientRef) => logQuote({ client: c, units: sorted, project, calc: model, stages: lookups.stages, userId: user.id }),
     onSuccess: () => { setLogged(true); for (const k of ['opportunities', 'activities', 'contacts', 'summary']) void qc.invalidateQueries({ queryKey: [k] }) },
   })
+  // שליחה כקישור: דף אישי ללקוח עם הדירות שבהצעה והמחירים שסוכמו. נוח יותר מ-PDF בטלפון, ורואים מתי פתח
+  const asLink = useMutation({
+    mutationFn: async (c: ClientRef) => {
+      if (!logged) await logQuote({ client: c, units: sorted, project, calc: model, stages: lookups.stages, userId: user.id })
+      const l = await api.createShareLink({ project_id: project.id, contact_id: c.id, show_prices: true, unit_ids: sorted.map((u) => u.id), overrides: overrides ?? {}, calc: custom ? model : customCalc ?? null })
+      return { url: shareUrl(l.token), wa: await sendShareLink({ ...l, contact_name: c.name }, project.name) }
+    },
+    onSuccess: (r) => { setLogged(true); setReady(r); for (const k of ['opportunities', 'activities', 'contacts', 'summary', 'share_links']) void qc.invalidateQueries({ queryKey: [k] }) },
+  })
+  const pickClient = (c: ClientRef) => { setCard(c); onClient?.(c); if (!client) setClient(c.name) }
   const print = async () => {
     // הפקת ההצעה ללקוח שנבחר נרשמת בכרטיס שלו (פעם אחת)
     if (card && !logged) { try { await log.mutateAsync(card) } catch { return } }
@@ -71,7 +87,8 @@ export default function QuoteView({ project, units, calc, client: initClient, on
                 : <button type="button" disabled={log.isPending} onClick={() => log.mutate(card)} className="rounded-full bg-brand px-2 py-0.5 text-xs text-white hover:bg-ink-2">{log.isPending ? tx('שומר…') : tx('שמירה בכרטיס')}</button>}
               {!logged && <button type="button" onClick={() => setCard(null)} className="rounded p-0.5 text-slate-500 hover:text-ink" aria-label={tx('הסרת הלקוח')}><X size={13} /></button>}
             </span>
-          : <Btn onClick={() => setPicking(true)}><UserRound size={15} />{tx('שיוך לכרטיס לקוח')}</Btn>}
+          : <Btn onClick={() => setPicking({})}><UserRound size={15} />{tx('שיוך לכרטיס לקוח')}</Btn>}
+        <Btn disabled={asLink.isPending} onClick={() => (card ? asLink.mutate(card) : setPicking({ then: (c) => asLink.mutate(c) }))}><Link2 size={15} />{asLink.isPending ? tx('יוצר…') : tx('שליחה כקישור')}</Btn>
         <Btn onClick={() => setDraft(model)} className={custom ? '!border-[#f5d9a8] !bg-[#fff7e6] !text-[#9a5b00]' : ''}><SlidersHorizontal size={15} />{custom ? tx('חישוב מותאם ללקוח') : tx('פרמטרי חישוב')}</Btn>
         <Btn variant="primary" disabled={log.isPending} onClick={() => void print()}><Printer size={15} />{sorted.length > 1 ? tx('הדפסה / PDF ({0} דירות)', sorted.length) : tx('הדפסה / PDF')}</Btn>
         <button onClick={onClose} className="rounded-md p-2 text-slate-500 hover:bg-sand" aria-label={tx('סגירה')}><X size={18} /></button>
@@ -79,11 +96,22 @@ export default function QuoteView({ project, units, calc, client: initClient, on
       <div className="quote-scroll flex-1 overflow-y-auto py-6">
         {sorted.map((u) => <UnitQuote key={u.id} u={u} c={model} project={project} client={client} logo={account.logo_url} company={account.name} hidden={u.id !== active} />)}
       </div>
-      {log.error != null && <div className="mx-auto mt-2 w-full max-w-xl"><ErrorNote error={log.error} /></div>}
+      {(log.error ?? asLink.error) != null && <div className="mx-auto mt-2 w-full max-w-xl"><ErrorNote error={log.error ?? asLink.error} /></div>}
+      {ready && (
+        <Modal title={tx('הקישור מוכן')} onClose={() => setReady(null)}>
+          <p className="mb-3 text-sm text-slate-600">{tx('דף אישי ל{0} עם הדירות שבהצעה והמחירים שסוכמו. ההצעה נרשמה בכרטיס, וכל פתיחה של הדף תירשם שם ותופיע לך בהתראות.', card?.name ?? '')}</p>
+          <div dir="ltr" className="mb-3 truncate rounded-lg bg-sand px-3 py-2 text-xs text-slate-600">{ready.url}</div>
+          <div className="flex flex-wrap gap-2">
+            <a href={ready.wa} target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 rounded-full bg-[#25d366] px-4 py-2 text-sm font-semibold text-white hover:bg-[#1ebe5a]">{tx('שליחה בוואטסאפ')}</a>
+            <Btn onClick={() => { void navigator.clipboard.writeText(ready.url).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1500) }) }}>{copied ? <><Check size={14} />{tx('הועתק')}</> : tx('העתקת הקישור')}</Btn>
+            <a href={ready.url} target="_blank" rel="noreferrer" className="inline-flex items-center px-2 text-sm text-brand hover:underline">{tx('תצוגה')}</a>
+          </div>
+        </Modal>
+      )}
       {picking && (
-        <Modal title={tx('שיוך לכרטיס לקוח')} onClose={() => setPicking(false)}>
+        <Modal title={tx('שיוך לכרטיס לקוח')} onClose={() => setPicking(null)}>
           <p className="mb-3 text-sm text-slate-600">{tx('ההצעה תירשם בכרטיס הלקוח: הזדמנות מכירה בשלב "הצעת מחיר" עם הדירות, והערה עם המחירים והתשואות. הדירות לא משוריינות.')}</p>
-          <ClientPicker autoFocus onPick={(c) => { setCard(c); if (!client) setClient(c.name); setPicking(false) }} />
+          <ClientPicker autoFocus onPick={(c) => { pickClient(c); const t = picking.then; setPicking(null); t?.(c) }} />
           <div className="h-56" />
         </Modal>
       )}

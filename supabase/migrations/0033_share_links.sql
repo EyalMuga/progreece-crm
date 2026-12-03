@@ -7,6 +7,10 @@ create table if not exists share_links (
   contact_id uuid references contacts(id),
   token text not null unique default (replace(gen_random_uuid()::text, '-', '') || replace(gen_random_uuid()::text, '-', '')),
   show_prices boolean not null default true,
+  -- קישור אישי מפגישה או מהצעת מחיר: הדירות שנבחרו ללקוח, מחיר/צפי שכירות שסוכמו לכל דירה, ופרמטרי חישוב שהותאמו לו
+  unit_ids uuid[] not null default '{}',
+  overrides jsonb not null default '{}'::jsonb,
+  calc jsonb,
   views int not null default 0,
   last_viewed_at timestamptz,
   created_at timestamptz not null default now(),
@@ -26,7 +30,7 @@ create policy share_links_update on share_links for update to authenticated usin
 -- כל פתיחה סופרת צפייה; בקישור אישי נרשמת הערה בכרטיס הלקוח (לכל היותר פעם ב-6 שעות).
 create or replace function share_view(p_token text) returns jsonb
 language plpgsql security definer set search_path = public as $$
-declare l share_links; p projects; a accounts; u users; v jsonb;
+declare l share_links; p projects; a accounts; u users; c contacts; v jsonb;
 begin
   if p_token is null or length(p_token) < 32 then return null; end if;
   select * into l from share_links where token = p_token and deleted_at is null;
@@ -35,10 +39,11 @@ begin
   if p.id is null then return null; end if;
   select * into a from accounts where id = l.account_id;
   select * into u from users where id = l.created_by;
+  select * into c from contacts where id = l.contact_id;
 
   if l.contact_id is not null and (l.last_viewed_at is null or l.last_viewed_at < now() - interval '6 hours') then
-    insert into activities(account_id, contact_id, kind, subject, body, owner_id, status, created_by, custom)
-    values (l.account_id, l.contact_id, 'note', 'צפה בדף הזמינות', 'פתח את דף הזמינות של ' || p.name, l.created_by, 'done', l.created_by,
+    insert into activities(account_id, contact_id, kind, subject, body, owner_id, status, created_by, start_at, custom)
+    values (l.account_id, l.contact_id, 'note', 'צפה בדף הזמינות', 'פתח את דף הזמינות של ' || p.name, l.created_by, 'done', l.created_by, now(),
             jsonb_build_object('auto', 'true', 'share_link', l.id));
   end if;
   update share_links set views = views + 1, last_viewed_at = now() where id = l.id;
@@ -49,12 +54,15 @@ begin
     -- הוואטסאפ של איש המכירות; אם לא הוגדר לו טלפון, המספר של החברה
     'agent', jsonb_build_object('name', coalesce(u.full_name, a.name), 'phone', coalesce(nullif(u.phone, ''), (select w.phone from wa_connections w where w.account_id = l.account_id))),
     'show_prices', l.show_prices,
-    'calc', coalesce(nullif(p.calc, '{}'::jsonb), a.settings -> 'calc'),
+    'client', case when c.id is null then null else jsonb_build_object('first_name', c.first_name) end,
+    'picked', to_jsonb(l.unit_ids),
+    'calc', coalesce(l.calc, nullif(p.calc, '{}'::jsonb), a.settings -> 'calc'),
     'units', coalesce((select jsonb_agg(jsonb_build_object(
         'id', x.id, 'unit_number', x.unit_number, 'building', x.building, 'floor', x.floor, 'unit_type', x.unit_type, 'rooms', x.rooms,
         'sqm', x.sqm, 'net_sqm', x.net_sqm, 'balcony_sqm', x.balcony_sqm, 'status', x.status, 'plan_url', x.plan_url,
-        'list_price', case when l.show_prices then x.list_price end,
-        'rent', case when l.show_prices then x.rent else '{}'::jsonb end) order by x.building, x.floor, x.unit_number)
+        -- מחיר וצפי שכירות: מה שסוכם עם הלקוח הזה, אחרת מהמלאי
+        'list_price', case when l.show_prices then coalesce((l.overrides -> x.id::text ->> 'list_price')::numeric, x.list_price) end,
+        'rent', case when l.show_prices then coalesce(l.overrides -> x.id::text -> 'rent', x.rent) else '{}'::jsonb end) order by x.building, x.floor, x.unit_number)
       from units x where x.project_id = p.id and x.account_id = l.account_id and x.deleted_at is null), '[]'::jsonb),
     'plans', coalesce((select jsonb_agg(jsonb_build_object('id', f.id, 'building', f.building, 'name', f.name, 'image_url', f.image_url, 'floors', f.floors, 'areas', f.areas))
       from floor_plans f where f.project_id = p.id and f.account_id = l.account_id and f.deleted_at is null), '[]'::jsonb)

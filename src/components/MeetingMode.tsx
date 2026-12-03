@@ -68,7 +68,7 @@ export default function MeetingMode({ initialProjectId, initialClient, onClose }
         plan={cur != null ? byFloor.get(cur) : undefined} floorName={floorName} units={units} client={client} setClient={setClient}
         picked={picked} onToggle={(id) => setPicked((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p, id]))}
         onQuote={(ov, c) => setQuoteOf({ ov, calc: c })} onClose={onClose} />
-      {quoteOf && <QuoteView project={project} units={units.filter((u) => picked.includes(u.id)).map((u) => ({ ...u, ...quoteOf.ov[u.id] }))} calc={quoteOf.calc ?? calc} client={client} onClose={() => setQuoteOf(null)} />}
+      {quoteOf && <QuoteView project={project} units={units.filter((u) => picked.includes(u.id)).map((u) => ({ ...u, ...quoteOf.ov[u.id] }))} overrides={quoteOf.ov} customCalc={quoteOf.calc} calc={quoteOf.calc ?? calc} client={client} onClient={setClient} onClose={() => setQuoteOf(null)} />}
     </>
   )
 }
@@ -255,7 +255,7 @@ function MeetingScreen({ project, projects, onProject, loading, buildings, build
             )}
         </aside>
       </div>
-      {shareOpen && <ShareLinks project={project} preset={client} onClose={() => setShareOpen(false)} />}
+      {shareOpen && <ShareLinks project={project} preset={client} context={{ unit_ids: picked, overrides: ov, calc: mCalc }} onClose={() => setShareOpen(false)} />}
       {picker && (
         <Modal title={tx('בחירת לקוח לפגישה')} onClose={() => setPicker(null)}>
           <p className="mb-3 text-sm text-slate-600">{tx('שריון דירה והצעת מחיר יירשמו בכרטיס של הלקוח שנבחר.')}</p>
@@ -440,9 +440,9 @@ function UnitCard({ u, ov, setOv, project, calc, client, holder, needClient, flo
                     )}
                   </div>
                 )}
-                {holder?.status === 'open' && holder.expected_close && (reveal || holder.contact_id === client?.id) && (
-                  <div className="mt-1 text-xs text-slate-500">{tx('שמורה עד {0}', new Date(holder.expected_close).toLocaleDateString('he-IL'))}</div>
-                )}
+                {holder?.status === 'open' && holder.expected_close && (holder.expected_close.slice(0, 10) < new Date().toISOString().slice(0, 10)
+                  ? <div className="mt-1 text-xs font-semibold text-[#be123c]">{tx('השריון פג ב-{0}: לחדש, לסגור או לשחרר', new Date(holder.expected_close).toLocaleDateString('he-IL'))}</div>
+                  : (reveal || holder.contact_id === client?.id) && <div className="mt-1 text-xs text-slate-500">{tx('שמורה עד {0}', new Date(holder.expected_close).toLocaleDateString('he-IL'))}</div>)}
               </div>
             )}
             {(reserve.error ?? release.error ?? sold.error) != null && <ErrorNote error={reserve.error ?? release.error ?? sold.error} />}

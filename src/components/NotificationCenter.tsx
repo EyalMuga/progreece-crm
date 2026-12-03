@@ -1,16 +1,16 @@
 import { tx } from '../lib/i18n'
 import { useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { Bell, CalendarDays, Check, Crown, Flag, MessageCircle, Search, X } from 'lucide-react'
+import { Bell, CalendarDays, Check, Crown, Eye, Flag, MessageCircle, Search, X } from 'lucide-react'
 import { api } from '../lib/api'
 import { useApp } from '../lib/store'
 import { addDays, endOfDay, fmtDate, fmtTime, startOfDay } from '../lib/util'
 
-type Kind = 'wa' | 'meeting' | 'lead' | 'task'
+type Kind = 'wa' | 'meeting' | 'lead' | 'task' | 'view'
 interface Note { id: string; kind: Kind; at: string; title: string; lines: string[]; contactId: string | null; urgent?: boolean; tab?: 'whatsapp' }
 const KEY = 'crm.notes.read'
 const loadRead = (): Record<string, number> => { try { return JSON.parse(localStorage.getItem(KEY) ?? '{}') as Record<string, number> } catch { return {} } }
-const icons = { wa: MessageCircle, meeting: CalendarDays, lead: Crown, task: Flag }
+const icons = { wa: MessageCircle, meeting: CalendarDays, lead: Crown, task: Flag, view: Eye }
 const when = (iso: string) => { const d = new Date(iso); return d.toDateString() === new Date().toDateString() ? fmtTime(iso) : `${fmtTime(iso)} ${fmtDate(iso)}` }
 
 /** מרכז התראות: הודעות וואטסאפ נכנסות, פגישות חדשות, לידים חדשים וחוזרים ומשימות באיחור. לחיצה פותחת את תיק הלקוח */
@@ -26,6 +26,8 @@ export default function NotificationCenter() {
   const leads = useQuery({ queryKey: ['leads', 'notes', since, isManager], queryFn: () => api.listLeads({ page: 0, pageSize: 40, from: since, repIds: mine }), refetchInterval: 60_000 })
   const meets = useQuery({ queryKey: ['activities', 'notes', since, isManager], queryFn: () => api.listActivities({ ownerIds: mine, kinds: ['meeting'], from: since, to: endOfDay(addDays(new Date(), 30)).toISOString(), status: 'all' }) })
   const late = useQuery({ queryKey: ['activities', 'overdue', user.id, today], queryFn: () => api.listActivities({ ownerIds: [user.id], kinds: ['task', 'meeting'], overdueBefore: today, status: 'open' }) })
+  // לקוח פתח קישור אישי לדף הזמינות / להצעת המחיר
+  const views = useQuery({ queryKey: ['activities', 'share-views', since, isManager], queryFn: () => api.listActivities({ ownerIds: mine, kinds: ['note'], from: since, status: 'all' }), refetchInterval: 120_000 })
   const chats = useQuery({ queryKey: ['messages', 'chats', 'notes'], queryFn: () => api.listChats(), refetchInterval: 60_000 })
   const alertOn = account.settings?.lead_alert?.on === true; const alertMin = account.settings?.lead_alert?.minutes ?? 15
 
@@ -42,8 +44,10 @@ export default function NotificationCenter() {
     }
     for (const a of late.data ?? [])
       out.push({ id: `t:${a.id}`, kind: 'task', at: a.start_at ?? a.created_at, title: a.kind === 'meeting' ? tx('פגישה שלא עודכנה') : tx('משימה באיחור'), lines: [`${a.subject ?? a.body ?? ''}`, a.contact_name ? tx('מתעניין: {0}', a.contact_name) : ''], contactId: a.contact_id, urgent: true })
+    for (const v of views.data ?? []) if (v.custom?.share_link)
+      out.push({ id: `v:${v.id}`, kind: 'view', at: v.start_at ?? v.created_at, title: tx('לקוח פתח את הקישור ששלחת'), lines: [v.contact_name ?? '', v.body ?? ''].filter(Boolean), contactId: v.contact_id })
     return out.sort((a, b) => (a.at < b.at ? 1 : -1))
-  }, [chats.data, meets.data, leads.data, late.data, since, isManager, user.id, lookups.media, userName, alertOn, alertMin])
+  }, [views.data, chats.data, meets.data, leads.data, late.data, since, isManager, user.id, lookups.media, userName, alertOn, alertMin])
 
   const isRead = (n: Note) => !!read[n.id]
   const save = (r: Record<string, number>) => { setRead(r); try { localStorage.setItem(KEY, JSON.stringify(Object.fromEntries(Object.entries(r).slice(-600)))) } catch { /* אין אחסון */ } }
@@ -51,7 +55,7 @@ export default function NotificationCenter() {
   const s = q.trim().toLowerCase()
   const shown = notes.filter((n) => (tab === 'all' || n.kind === tab) && (!unreadOnly || !isRead(n)) && (!s || [n.title, ...n.lines].join(' ').toLowerCase().includes(s)))
   const go = (n: Note) => { save({ ...read, [n.id]: Date.now() }); if (n.contactId) { setOpen(false); openContact(n.contactId) } }
-  const tabs: ['all' | Kind, string][] = [['all', tx('הכל')], ['wa', 'WhatsApp'], ['meeting', tx('פגישות')], ['lead', tx('לידים')], ['task', tx('משימות')]]
+  const tabs: ['all' | Kind, string][] = [['all', tx('הכל')], ['wa', 'WhatsApp'], ['meeting', tx('פגישות')], ['lead', tx('לידים')], ['task', tx('משימות')], ['view', tx('צפיות')]]
   return (
     <>
       <button onClick={() => setOpen(true)} aria-label={tx('התראות: {0} שלא נקראו', unread)} title={tx('מרכז התראות')} className="relative rounded-full p-1.5 text-[#222] hover:bg-slate-100">

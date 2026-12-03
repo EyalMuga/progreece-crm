@@ -171,13 +171,18 @@ export interface FloorArea { id: string; points: [number, number][]; units: Reco
 /** תוכנית קומה (שרטוט) שעליה מסמנים את הדירות; floors: הקומות שבנויות לפיה */
 export interface FloorPlan { id: string; project_id: string; building: string | null; name: string; image_url: string; floors: number[]; areas: FloorArea[] }
 /** קישור לדף זמינות למשקיעים: כללי לפרויקט או אישי ללקוח (אז הצפיות נרשמות בכרטיס שלו) */
-export interface ShareLink { id: string; project_id: string; contact_id: string | null; contact_name?: string | null; token: string; show_prices: boolean; views: number; last_viewed_at: string | null; created_at: string }
+export interface ShareLink {
+  id: string; project_id: string; contact_id: string | null; contact_name?: string | null; token: string; show_prices: boolean; views: number; last_viewed_at: string | null; created_at: string
+  /** קישור אישי מפגישה/הצעה: הדירות שנבחרו, מחיר וצפי שכירות שסוכמו, פרמטרי חישוב שהותאמו */
+  unit_ids?: string[]; overrides?: Record<string, { list_price?: number | null; rent?: UnitRent }>; calc?: CalcModel | null
+}
 /** מה שהדף הציבורי מקבל */
 export interface SharePayload {
   project: { name: string; city?: string | null; description?: string | null }
   company: { name: string; logo_url?: string | null }
   agent: { name: string; phone?: string | null } | null
   show_prices: boolean; calc: unknown
+  client?: { first_name?: string | null } | null; picked?: string[]
   units: Unit[]; plans: FloorPlan[]
 }
 export interface RentScenario { night?: number | null; occ?: number | null }
@@ -332,7 +337,7 @@ export interface Api {
   auditLog(from: string, to: string): Promise<(AuditEntry & { contact_id: string | null })[]>
   listOpportunities(q: { status?: Opportunity['status']; ownerIds?: string[]; contactId?: string; unitIds?: string[] }): Promise<Opportunity[]>
   listShareLinks(projectId: string): Promise<ShareLink[]>
-  createShareLink(l: { project_id: string; contact_id: string | null; show_prices: boolean }): Promise<ShareLink>
+  createShareLink(l: { project_id: string; contact_id: string | null; show_prices: boolean; unit_ids?: string[]; overrides?: ShareLink['overrides']; calc?: CalcModel | null }): Promise<ShareLink>
   revokeShareLink(id: string): Promise<void>
   /** הדף הציבורי (בלי כניסה): null אם הקישור לא קיים או בוטל */
   shareView(token: string): Promise<SharePayload | null>

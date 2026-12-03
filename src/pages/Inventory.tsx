@@ -7,7 +7,8 @@ import MeetingMode from '../components/MeetingMode'
 import ShareLinks from '../components/ShareLinks'
 import { api } from '../lib/api'
 import { useApp } from '../lib/store'
-import type { CalcModel, Unit, UnitRent } from '../lib/types'
+import type { CalcModel, Opportunity, Unit, UnitRent } from '../lib/types'
+import { contactHref } from '../lib/util'
 import { Btn, Empty, ErrorNote, Field, Modal, Spinner } from '../components/ui'
 import { eur } from '../components/charts'
 import { cleanRent, normalizeCalc, quote, scenarioKeys } from '../lib/quote'
@@ -63,6 +64,11 @@ export default function Inventory() {
   const toggle = (id: string) => setPicked((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p, id]))
   const open = (u: Unit) => (picking ? toggle(u.id) : setEdit({ ...u, rent: u.rent ?? { mode: 'short', short: {} } }))
   const calc = useCalc(project)
+  // מי מחזיק כל דירה (הזדמנות פתוחה = שמורה, נסגרה = נמכרה), כדי לנעול את הסטטוס ולסמן שריון שפג
+  const holdersQ = useQuery({ queryKey: ['opportunities', 'units', pid, units.length], queryFn: () => api.listOpportunities({ unitIds: units.map((u) => u.id) }), enabled: units.length > 0 })
+  const holderOf = (id?: string) => (holdersQ.data ?? []).find((o) => o.unit_id === id && (o.status === 'open' || o.status === 'won'))
+  const today = new Date().toISOString().slice(0, 10)
+  const expired = (id: string) => { const h = holderOf(id); return !!h && h.status === 'open' && !!h.expected_close && h.expected_close.slice(0, 10) < today }
   const midYield = (u: Unit) => { const q = quote(u, calc); const r = q.scenarios.find((s) => s.key === 'mid') ?? q.scenarios[0]; return r ? r.netYield : q.long?.netYield ?? null }
   const del = useMutation({ mutationFn: (id: string) => api.deleteSetting('units', id), onSuccess: () => { setEdit(null); void qc.invalidateQueries({ queryKey: ['units'] }) } })
 
@@ -116,6 +122,7 @@ export default function Inventory() {
                               className={`relative min-w-0 flex-1 rounded-lg border px-2 py-2 text-start transition-transform hover:-translate-y-0.5 ${on ? 'ring-2 ring-brand ring-offset-1' : ''}`} style={{ background: st[u.status][2], borderColor: st[u.status][1] + '55' }}>
                               <div className="flex items-center justify-between gap-1"><span className="text-[1.05rem] font-normal text-ink">{u.unit_number}</span>{picking ? <input type="checkbox" readOnly checked={on} className="pointer-events-none" /> : <span className="h-2 w-2 rounded-full" style={{ background: st[u.status][1] }} />}</div>
                               <div className="truncate text-[11px] text-slate-600">{u.unit_type}{u.sqm ? tx(' · {0} מ"ר', u.sqm) : ''}</div>
+                              {expired(u.id) && <div className="mt-0.5 rounded bg-[#fde8ec] px-1 text-[10px] font-semibold text-[#be123c]">{tx('השריון פג')}</div>}
                               <div className="flex items-center justify-between gap-1 text-[11px]"><span className="font-medium text-slate-700">{eur(u.list_price)}</span>{y != null && <span className="text-[#4f8212]">{y}%</span>}</div>
                             </button>
                           )
@@ -139,12 +146,12 @@ export default function Inventory() {
                 </tr>) })}</tbody></table>
           </div>
         )}
-      {edit && <UnitEditor edit={edit} setEdit={setEdit} onSave={() => save.mutate()} saving={save.isPending || del.isPending} error={save.error ?? del.error} calc={calc}
+      {edit && <UnitEditor edit={edit} setEdit={setEdit} holder={holderOf(edit.id)} onSave={() => save.mutate()} saving={save.isPending || del.isPending} error={save.error ?? del.error} calc={calc}
         onDelete={edit.id ? () => { if (window.confirm(tx('למחוק את יחידה {0} מהמלאי?', edit.unit_number ?? ''))) del.mutate(edit.id!) } : undefined} />}
       {meeting && <MeetingMode initialProjectId={meeting.projectId} initialClient={meeting.client ?? null} onClose={() => setMeeting(null)} />}
       {shareOpen && project && <ShareLinks project={project} onClose={() => setShareOpen(false)} />}
       {calcOpen && project && <CalcEditor projectId={project.id} projectName={project.name} calc={project.calc ?? null} onClose={() => setCalcOpen(false)} />}
-      {quoteIds && project && <QuoteView project={project} units={units.filter((u) => quoteIds.includes(u.id)).map((u) => ({ ...u, ...quoteOv[u.id] }))} calc={quoteCalc ?? calc} client={quoteClient} onClose={() => { setQuoteIds(null); setQuoteOv({}); setQuoteCalc(null); setQuoteClient(null) }} />}
+      {quoteIds && project && <QuoteView project={project} units={units.filter((u) => quoteIds.includes(u.id)).map((u) => ({ ...u, ...quoteOv[u.id] }))} overrides={quoteOv} customCalc={quoteCalc} calc={quoteCalc ?? calc} client={quoteClient} onClose={() => { setQuoteIds(null); setQuoteOv({}); setQuoteCalc(null); setQuoteClient(null) }} />}
     </div>
   )
 }
@@ -152,7 +159,7 @@ export default function Inventory() {
 /** רק מה שמולא נשמר בצפי השכירות */
 
 /** עריכת דירה: פרטים, שטחים, מחיר, תוכנית הדירה וצפי שכירות, עם תצוגה מקדימה של התשואה */
-function UnitEditor({ edit, setEdit, onSave, onDelete, saving, error, calc }: { edit: Partial<Unit>; setEdit: (u: Partial<Unit> | null) => void; onSave: () => void; onDelete?: () => void; saving: boolean; error: unknown; calc: CalcModel }) {
+function UnitEditor({ edit, setEdit, holder, onSave, onDelete, saving, error, calc }: { edit: Partial<Unit>; holder?: Opportunity; setEdit: (u: Partial<Unit> | null) => void; onSave: () => void; onDelete?: () => void; saving: boolean; error: unknown; calc: CalcModel }) {
   const { isManager, account } = useApp()
   const [uploading, setUploading] = useState(false)
   const [upErr, setUpErr] = useState<unknown>(null)
@@ -177,7 +184,11 @@ function UnitEditor({ edit, setEdit, onSave, onDelete, saving, error, calc }: { 
           <Field key={k} label={l}><input className="field" value={String(edit[k] ?? '')} onChange={(e) => setEdit({ ...edit, [k]: e.target.value })} /></Field>
         ))}
         {num('floor', tx('קומה'))}{num('rooms', tx('חדרים'))}
-        <Field label={tx('סטטוס')}><select className="field" value={edit.status} onChange={(e) => setEdit({ ...edit, status: e.target.value as Unit['status'] })}>{(Object.keys(st) as Unit['status'][]).map((k) => <option key={k} value={k}>{st[k][0]}</option>)}</select></Field>
+        <Field label={tx('סטטוס')}>
+          {/* כשיש לקוח שמחזיק בדירה, הסטטוס נקבע לפי ההזדמנות שלו ולא נערך כאן */}
+          <select className="field" disabled={!!holder} title={holder ? tx('נקבע לפי ההזדמנות של {0}', holder.contact_name ?? '') : undefined} value={edit.status} onChange={(e) => setEdit({ ...edit, status: e.target.value as Unit['status'] })}>{(Object.keys(st) as Unit['status'][]).map((k) => <option key={k} value={k}>{st[k][0]}</option>)}</select>
+          {holder && <a href={contactHref(holder.contact_id)} target="_blank" rel="noreferrer" className="mt-1 block truncate text-[11px] text-brand hover:underline">{holder.status === 'won' ? tx('נמכרה ל{0}', holder.contact_name ?? '') : tx('שמורה ל{0}{1}', holder.contact_name ?? '', holder.expected_close ? ` ${tx('עד {0}', new Date(holder.expected_close).toLocaleDateString('he-IL'))}` : '')}</a>}
+        </Field>
         {num('list_price', calc.price_includes_costs ? tx('מחיר סופי (כולל הוצאות)') : tx('מחיר הנכס (נטו)'), '€')}
 
         <div className={sec}>{tx('שטחים')}</div>
