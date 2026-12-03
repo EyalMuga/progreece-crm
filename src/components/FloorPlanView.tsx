@@ -1,7 +1,7 @@
 import { tx } from '../lib/i18n'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Check, Pencil, Plus, Trash2, Upload } from 'lucide-react'
+import { Check, ChevronDown, ChevronUp, Pencil, Plus, Trash2, Upload } from 'lucide-react'
 import { api } from '../lib/api'
 import { useApp } from '../lib/store'
 import type { FloorArea, FloorPlan, Project, Unit } from '../lib/types'
@@ -16,44 +16,78 @@ const centroid = (pts: [number, number][]) => pts.reduce(([x, y], [a, b]) => [x 
 /** "1-4, 6" => [1,2,3,4,6] */
 const parseFloors = (s: string) => [...new Set(s.split(/[,\s]+/).flatMap((p) => { const m = p.match(/^(-?\d+)\s*-\s*(-?\d+)$/); if (m) { const a = +m[1], b = +m[2]; return Array.from({ length: Math.abs(b - a) + 1 }, (_, i) => Math.min(a, b) + i) } return /^-?\d+$/.test(p) ? [+p] : [] }))].sort((a, b) => a - b)
 
-/** בחירת דירה מתוך שרטוט הקומה: הדירות צבועות לפי סטטוס, מעבר עכבר מראה פרטים, לחיצה פותחת או בוחרת להצעת מחיר.
- *  מנהל מעלה תוכנית קומה ומסמן עליה את הדירות פעם אחת; קומה טיפוסית משמשת כמה קומות. */
+/** בחירת דירה מתוך שרטוט הקומה. ניווט כמו בבניין: רשימת הקומות מהגבוהה לנמוכה בצד, חיצים וקיצורי מקלדת (↑ ↓).
+ *  כל קומה מקבלת שרטוט משלה, או שקומה טיפוסית אחת משמשת כמה קומות. מנהל מסמן נקודה על כל דירה פעם אחת. */
 export default function FloorPlanView({ project, units, picked, onUnit }: { project: Project; units: Unit[]; picked: string[]; onUnit: (u: Unit) => void }) {
   const { isManager } = useApp()
   const qc = useQueryClient()
   const plans = useQuery({ queryKey: ['floor_plans', project.id], queryFn: () => api.listRows<FloorPlan>('floor_plans', { project_id: project.id }) })
-  const [planId, setPlanId] = useState<string | null>(null)
+  const [building, setBuilding] = useState<string | null>(null)
   const [floor, setFloor] = useState<number | null>(null)
   const [adding, setAdding] = useState(false)
   const [editing, setEditing] = useState(false)
   const list = plans.data ?? []
-  const plan = list.find((p) => p.id === planId) ?? list[0]
-  useEffect(() => { if (plan && (floor == null || !plan.floors.includes(floor))) setFloor(plan.floors[0] ?? null) }, [plan, floor])
+  const buildings = [...new Set(list.map((p) => p.building ?? ''))].sort()
+  const b = building ?? buildings[0] ?? ''
+  // קומה => התוכנית שלה (בבניין הנבחר)
+  const byFloor = new Map<number, FloorPlan>()
+  for (const p of list.filter((x) => (x.building ?? '') === b)) for (const f of p.floors) if (!byFloor.has(f)) byFloor.set(f, p)
+  const floors = [...byFloor.keys()].sort((x, y) => y - x)
+  const cur = floor != null && byFloor.has(floor) ? floor : floors[floors.length - 1] ?? null
+  const plan = cur != null ? byFloor.get(cur) : undefined
+  const idx = cur == null ? -1 : floors.indexOf(cur)
+  const up = idx > 0 ? floors[idx - 1] : null, down = idx >= 0 && idx < floors.length - 1 ? floors[idx + 1] : null
   const byId = useMemo(() => new Map(units.map((u) => [u.id, u])), [units])
+  const free = (f: number) => units.filter((u) => (u.floor ?? 0) === f && (!b || (u.building ?? '') === b) && u.status === 'available').length
   const save = useMutation({ mutationFn: (p: Partial<FloorPlan> & { id?: string }) => api.saveSetting('floor_plans', p as Record<string, unknown>), onSuccess: () => qc.invalidateQueries({ queryKey: ['floor_plans', project.id] }) })
+  // מעבר קומה במקלדת
+  useEffect(() => {
+    const h = (e: KeyboardEvent) => {
+      if (editing || /input|select|textarea/i.test((e.target as HTMLElement)?.tagName ?? '')) return
+      if (e.key === 'ArrowUp' && up != null) { e.preventDefault(); setFloor(up) }
+      if (e.key === 'ArrowDown' && down != null) { e.preventDefault(); setFloor(down) }
+    }
+    window.addEventListener('keydown', h)
+    return () => window.removeEventListener('keydown', h)
+  }, [up, down, editing])
 
   if (plans.isLoading) return <Spinner />
+  const floorName = (f: number) => (f === 0 ? tx('קומת קרקע') : f < 0 ? tx('קומה {0}', f) : tx('קומה {0}', f))
   return (
     <div className="card p-4">
       <div className="mb-3 flex flex-wrap items-center gap-2">
-        {list.map((p) => <button key={p.id} onClick={() => { setPlanId(p.id); setEditing(false) }} className={`rounded-full border px-3 py-1 text-sm ${plan?.id === p.id ? 'border-ink bg-rail text-white' : 'border-line bg-white text-ink'}`}>{p.name}{p.building ? ` · ${tx('בניין {0}', p.building)}` : ''}</button>)}
-        {plan && plan.floors.length > 1 && (
-          <div className="seg ms-2">{plan.floors.map((f) => <button key={f} data-on={floor === f} onClick={() => setFloor(f)}>{tx('קומה {0}', f)}</button>)}</div>
-        )}
+        {buildings.length > 1 && buildings.map((x) => <button key={x} onClick={() => { setBuilding(x); setFloor(null); setEditing(false) }} className={`rounded-full border px-3 py-1 text-sm ${b === x ? 'border-ink bg-rail text-white' : 'border-line bg-white text-ink'}`}>{x ? tx('בניין {0}', x) : tx('ללא בניין')}</button>)}
+        {plan && <span className="text-sm text-slate-500">{plan.name}{plan.floors.length > 1 ? ` · ${tx('משמשת קומות {0}', plan.floors.join(', '))}` : ''}</span>}
         <div className="ms-auto flex gap-2">
           {isManager && plan && <Btn size="sm" variant={editing ? 'primary' : undefined} onClick={() => setEditing(!editing)}>{editing ? <><Check size={14} />{tx('סיום סימון')}</> : <><Pencil size={14} />{tx('סימון דירות')}</>}</Btn>}
-          {isManager && <Btn size="sm" onClick={() => setAdding(true)}><Plus size={14} />{tx('תוכנית קומה')}</Btn>}
+          {isManager && <Btn size="sm" onClick={() => setAdding(true)}><Plus size={14} />{tx('העלאת שרטוטים')}</Btn>}
         </div>
       </div>
       {!plan ? (
-        <Empty title={tx('אין עדיין תוכנית קומה לפרויקט')} hint={tx('מעלים שרטוט של הקומה, מסמנים עליו את הדירות פעם אחת, ומאז בוחרים דירות ישר מהשרטוט.')} action={isManager ? <Btn size="sm" variant="primary" onClick={() => setAdding(true)}>{tx('העלאת תוכנית קומה')}</Btn> : undefined} />
-      ) : editing ? (
-        <PlanEditor plan={plan} units={units} onSave={(areas) => save.mutate({ id: plan.id, areas })} onDelete={() => { if (window.confirm(tx('למחוק את תוכנית הקומה "{0}"?', plan.name))) { void api.deleteSetting('floor_plans', plan.id).then(() => { setEditing(false); setPlanId(null); void qc.invalidateQueries({ queryKey: ['floor_plans', project.id] }) }) } }} saving={save.isPending} />
+        <Empty title={tx('אין עדיין תוכנית קומה לפרויקט')} hint={tx('מעלים שרטוט לכל קומה (או קומה טיפוסית אחת), מסמנים נקודה על כל דירה פעם אחת, ומאז בוחרים דירות ישר מהשרטוט.')} action={isManager ? <Btn size="sm" variant="primary" onClick={() => setAdding(true)}>{tx('העלאת שרטוטים')}</Btn> : undefined} />
       ) : (
-        <LivePlan plan={plan} floor={floor} byId={byId} picked={picked} onUnit={onUnit} calc={project.calc} />
+        <div className="flex flex-col gap-4 md:flex-row">
+          {/* הבניין: הקומות מהגבוהה לנמוכה, כמו במעלית */}
+          <nav aria-label={tx('קומות')} className="flex shrink-0 gap-1.5 overflow-x-auto md:w-36 md:flex-col md:overflow-visible">
+            <button type="button" disabled={up == null} onClick={() => up != null && setFloor(up)} className="hidden items-center justify-center rounded-lg border border-line bg-white py-1 text-slate-500 hover:border-brand hover:text-brand disabled:opacity-30 md:flex" aria-label={tx('קומה למעלה')}><ChevronUp size={18} /></button>
+            {floors.map((f) => { const n = free(f); return (
+              <button key={f} type="button" onClick={() => { setFloor(f); setEditing(false) }} aria-current={f === cur}
+                className={`flex shrink-0 items-center justify-between gap-3 rounded-lg border px-3 py-2 text-start text-sm transition ${f === cur ? 'border-rail bg-rail text-white shadow' : 'border-line bg-white text-ink hover:border-brand'}`}>
+                <span className="font-semibold">{floorName(f)}</span>
+                <span className={`rounded-full px-1.5 text-[11px] ${f === cur ? 'bg-white/15 text-white' : n ? 'bg-[#eff8e2] text-[#4f8212]' : 'bg-slate-100 text-slate-400'}`} title={tx('דירות פנויות')}>{n}</span>
+              </button>) })}
+            <button type="button" disabled={down == null} onClick={() => down != null && setFloor(down)} className="hidden items-center justify-center rounded-lg border border-line bg-white py-1 text-slate-500 hover:border-brand hover:text-brand disabled:opacity-30 md:flex" aria-label={tx('קומה למטה')}><ChevronDown size={18} /></button>
+            <p className="hidden text-center text-[11px] text-slate-400 md:block">{tx('אפשר גם בחיצים ↑ ↓ במקלדת')}</p>
+          </nav>
+          <div className="min-w-0 flex-1">
+            {editing
+              ? <PlanEditor key={plan.id} plan={plan} units={units} onSave={(areas) => save.mutate({ id: plan.id, areas })} onDelete={() => { if (window.confirm(tx('למחוק את השרטוט "{0}"?', plan.name))) { void api.deleteSetting('floor_plans', plan.id).then(() => { setEditing(false); setFloor(null); void qc.invalidateQueries({ queryKey: ['floor_plans', project.id] }) }) } }} saving={save.isPending} />
+              : <LivePlan key={`${plan.id}-${cur}`} plan={plan} floor={cur} byId={byId} picked={picked} onUnit={onUnit} calc={project.calc} />}
+          </div>
+        </div>
       )}
       {save.error != null && <div className="mt-2"><ErrorNote error={save.error} /></div>}
-      {adding && <AddPlan projectId={project.id} onClose={() => setAdding(false)} onDone={(id) => { setAdding(false); setPlanId(id ?? null); setEditing(true); void qc.invalidateQueries({ queryKey: ['floor_plans', project.id] }) }} />}
+      {adding && <AddPlans projectId={project.id} building={b} taken={floors} onClose={() => setAdding(false)} onDone={(firstFloor) => { setAdding(false); if (firstFloor != null) setFloor(firstFloor); setEditing(true); void qc.invalidateQueries({ queryKey: ['floor_plans', project.id] }) }} />}
     </div>
   )
 }
@@ -171,41 +205,67 @@ function PlanEditor({ plan, units, onSave, onDelete, saving }: { plan: FloorPlan
   )
 }
 
-/** העלאת תוכנית קומה: שם, בניין, קומות ושרטוט */
-function AddPlan({ projectId, onClose, onDone }: { projectId: string; onClose: () => void; onDone: (id?: string) => void }) {
+/** העלאת שרטוטים: אפשר כמה קבצים בבת אחת, קובץ לכל קומה. מספר הקומה נלקח משם הקובץ ("floor 2", "קומה 3") או לפי הסדר.
+ *  לקומה טיפוסית מעלים קובץ אחד ומסמנים את כל הקומות שהיא משמשת (למשל 1-4). */
+function AddPlans({ projectId, building, taken, onClose, onDone }: { projectId: string; building: string; taken: number[]; onClose: () => void; onDone: (firstFloor?: number) => void }) {
   const { account } = useApp()
-  const [name, setName] = useState(tx('קומה טיפוסית'))
-  const [building, setBuilding] = useState('')
-  const [floors, setFloors] = useState('1')
-  const [url, setUrl] = useState('')
+  const [bld, setBld] = useState(building)
+  const [rows, setRows] = useState<{ key: string; file: File; floors: string; preview: string }[]>([])
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState<unknown>(null)
-  const fl = parseFloors(floors)
-  const upload = async (f?: File) => { if (!f) return; setBusy(true); setErr(null); try { setUrl(await api.uploadUnitPlan(account.id, isPdfFile(f) ? await pdfToImage(f) : f)) } catch (e) { setErr(e) } finally { setBusy(false) } }
+  const next = () => { const used = new Set([...taken, ...rows.flatMap((r) => parseFloors(r.floors))]); let f = 1; while (used.has(f)) f++; return f }
+  const pick = (files: FileList | null) => {
+    if (!files?.length) return
+    const add: typeof rows = []
+    const used = new Set([...taken, ...rows.flatMap((r) => parseFloors(r.floors))])
+    for (const file of Array.from(files)) {
+      const m = file.name.match(/(?:floor|קומה|fl|level)[\s_-]*(-?\d+)/i) ?? file.name.match(/(-?\d+)/)
+      let f = m ? Number(m[1]) : NaN
+      if (Number.isNaN(f) || used.has(f)) { f = 1; while (used.has(f)) f++ }
+      used.add(f)
+      add.push({ key: uid(), file, floors: String(f), preview: isPdfFile(file) ? '' : URL.createObjectURL(file) })
+    }
+    setRows([...rows, ...add])
+  }
   const create = async () => {
     setBusy(true); setErr(null)
     try {
-      await api.saveSetting('floor_plans', { project_id: projectId, name: name.trim(), building: building.trim() || null, floors: fl, image_url: url, areas: [] })
-      const all = await api.listRows<FloorPlan>('floor_plans', { project_id: projectId })
-      onDone(all.filter((p) => p.image_url === url).pop()?.id)
+      for (const r of rows) {
+        const fl = parseFloors(r.floors)
+        const url = await api.uploadUnitPlan(account.id, isPdfFile(r.file) ? await pdfToImage(r.file) : r.file)
+        await api.saveSetting('floor_plans', { project_id: projectId, name: fl.length > 1 ? tx('קומה טיפוסית') : tx('קומה {0}', fl[0]), building: bld.trim() || null, floors: fl, image_url: url, areas: [] })
+      }
+      onDone(Math.min(...rows.flatMap((r) => parseFloors(r.floors))))
     } catch (e) { setErr(e); setBusy(false) }
   }
+  const ok = rows.length > 0 && rows.every((r) => parseFloors(r.floors).length > 0)
   return (
-    <Modal title={tx('תוכנית קומה חדשה')} onClose={onClose}
-      footer={<><Btn onClick={onClose}>{tx('ביטול')}</Btn><Btn variant="primary" disabled={!name.trim() || !url || !fl.length || busy} onClick={() => void create()}>{tx('המשך לסימון הדירות')}</Btn></>}>
-      <div className="grid grid-cols-2 gap-3">
-        <Field label={tx('שם')}><input className="field" value={name} onChange={(e) => setName(e.target.value)} /></Field>
-        <Field label={tx('בניין (לא חובה)')}><input className="field" value={building} onChange={(e) => setBuilding(e.target.value)} /></Field>
-        <Field label={tx('קומות שבנויות לפי התוכנית')} className="col-span-2"><input className="field" dir="ltr" placeholder="1-4" value={floors} onChange={(e) => setFloors(e.target.value)} /><span className="mt-1 block text-xs text-slate-400">{fl.length ? tx('קומות: {0}', fl.join(', ')) : tx('למשל 1-4, או 1,2,5')}</span></Field>
-        <div className="col-span-2">
-          {url ? <img src={url} alt="" className="max-h-64 w-full rounded-lg border border-line object-contain" /> : null}
-          <label className={`mt-2 inline-flex cursor-pointer items-center gap-2 rounded-md border border-line bg-white px-3 py-1.5 text-sm hover:border-brand ${busy ? 'opacity-50' : ''}`}>
-            <Upload size={15} />{busy ? tx('מעלה…') : url ? tx('החלפת השרטוט') : tx('העלאת שרטוט הקומה (תמונה או PDF)')}
-            <input type="file" accept="image/png,image/jpeg,image/webp,application/pdf" className="hidden" disabled={busy} onChange={(e) => void upload(e.target.files?.[0])} />
-          </label>
-          <p className="mt-1 text-xs text-slate-400">{tx('תמונה (PNG או JPG) או PDF. מ-PDF נלקח העמוד הראשון ומוצג כתמונה.')}</p>
-        </div>
-        {err != null && <div className="col-span-2"><ErrorNote error={err} /></div>}
+    <Modal wide title={tx('העלאת שרטוטי קומות')} onClose={onClose}
+      footer={<><Btn onClick={onClose}>{tx('ביטול')}</Btn><Btn variant="primary" disabled={!ok || busy} onClick={() => void create()}>{busy ? tx('מעלה…') : tx('העלאה וסימון הדירות')}</Btn></>}>
+      <div className="space-y-3">
+        <Field label={tx('בניין (לא חובה)')}><input className="field !w-48" value={bld} onChange={(e) => setBld(e.target.value)} /></Field>
+        <label className={`flex cursor-pointer flex-col items-center gap-1 rounded-xl border-2 border-dashed border-line bg-[#fafbfd] px-4 py-6 text-sm text-slate-600 hover:border-brand ${busy ? 'opacity-50' : ''}`}>
+          <Upload size={22} className="text-brand" />
+          <b className="text-ink">{tx('בחירת קבצים: שרטוט לכל קומה (תמונה או PDF)')}</b>
+          <span className="text-xs text-slate-400">{tx('אפשר לבחור כמה קבצים יחד. מספר הקומה נלקח משם הקובץ, ואפשר לתקן.')}</span>
+          <input type="file" multiple accept="image/png,image/jpeg,image/webp,application/pdf" className="hidden" disabled={busy} onChange={(e) => { pick(e.target.files); e.target.value = '' }} />
+        </label>
+        {rows.length > 0 && (
+          <div className="divide-y divide-line rounded-lg border border-line">
+            {rows.map((r) => (
+              <div key={r.key} className="flex items-center gap-3 p-2">
+                {r.preview ? <img src={r.preview} alt="" className="h-14 w-20 rounded border border-line object-contain" /> : <span className="flex h-14 w-20 items-center justify-center rounded border border-line text-xs text-slate-400">PDF</span>}
+                <span className="min-w-0 flex-1 truncate text-sm text-ink" dir="ltr">{r.file.name}</span>
+                <label className="flex items-center gap-1.5 text-sm text-slate-600">{tx('קומות')}
+                  <input className="field !h-8 !w-24" dir="ltr" value={r.floors} placeholder="1 / 1-4" onChange={(e) => setRows(rows.map((x) => (x.key === r.key ? { ...x, floors: e.target.value } : x)))} />
+                </label>
+                <button className="text-slate-400 hover:text-[#e5245e]" aria-label={tx('הסרה')} onClick={() => setRows(rows.filter((x) => x.key !== r.key))}><Trash2 size={15} /></button>
+              </div>
+            ))}
+          </div>
+        )}
+        <p className="text-xs text-slate-400">{tx('קומה טיפוסית: מעלים קובץ אחד וכותבים את כל הקומות שהוא משמש, למשל 1-4. מ-PDF נלקח העמוד הראשון.')}{rows.length === 0 && taken.length ? ` ${tx('הקומה הבאה שעוד אין לה שרטוט: {0}', next())}` : ''}</p>
+        {err != null && <ErrorNote error={err} />}
       </div>
     </Modal>
   )
