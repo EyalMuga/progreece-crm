@@ -1,7 +1,7 @@
 import { tx } from '../lib/i18n'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Check, Pencil, Plus, Trash2, Undo2, Upload, X } from 'lucide-react'
+import { Check, Pencil, Plus, Trash2, Upload } from 'lucide-react'
 import { api } from '../lib/api'
 import { useApp } from '../lib/store'
 import type { FloorArea, FloorPlan, Project, Unit } from '../lib/types'
@@ -58,7 +58,7 @@ export default function FloorPlanView({ project, units, picked, onUnit }: { proj
   )
 }
 
-/** השרטוט עם הדירות הצבועות. הכיתובים ב-HTML כדי שלא יימתחו עם התמונה */
+/** השרטוט עם נקודה צבעונית על כל דירה (לפי סטטוס). מעבר עכבר מראה פרטים, לחיצה פותחת או בוחרת */
 function LivePlan({ plan, floor, byId, picked, onUnit, calc }: { plan: FloorPlan; floor: number | null; byId: Map<string, Unit>; picked: string[]; onUnit: (u: Unit) => void; calc?: Project['calc'] }) {
   const [hover, setHover] = useState<{ u: Unit; x: number; y: number } | null>(null)
   const box = useRef<HTMLDivElement>(null)
@@ -68,22 +68,16 @@ function LivePlan({ plan, floor, byId, picked, onUnit, calc }: { plan: FloorPlan
     <div>
       <div ref={box} className="relative mx-auto w-fit max-w-full select-none" onMouseLeave={() => setHover(null)}>
         <img src={plan.image_url} alt={plan.name} className="block max-h-[72vh] max-w-full rounded-lg border border-line" draggable={false} />
-        <svg viewBox="0 0 1 1" preserveAspectRatio="none" className="absolute inset-0 h-full w-full">
-          {areas.map(({ a, u }) => {
-            const on = picked.includes(u.id), c = statusColor[u.status][0]
-            return (
-              <polygon key={a.id} points={a.points.map((p) => p.join(',')).join(' ')} fill={c} fillOpacity={on ? 0.55 : hover?.u.id === u.id ? 0.42 : 0.25}
-                stroke={on ? '#29abe2' : c} strokeWidth={on ? 3 : 2} vectorEffect="non-scaling-stroke" className="cursor-pointer transition-[fill-opacity]"
-                onMouseMove={(e) => { const r = box.current!.getBoundingClientRect(); setHover({ u, x: e.clientX - r.left, y: e.clientY - r.top }) }}
-                onClick={() => onUnit(u)} />
-            )
-          })}
-        </svg>
-        {areas.map(({ a, u }) => { const [cx, cy] = centroid(a.points); return (
-          <div key={a.id} className="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 rounded-md bg-white/90 px-2 py-0.5 text-center shadow-sm" style={{ left: `${cx * 100}%`, top: `${cy * 100}%` }}>
-            <div className="text-[13px] font-bold text-ink">{u.unit_number}</div>
-            <div className="text-[10.5px] text-slate-600">{u.sqm ? tx('{0} מ"ר', u.sqm) : ''}{u.list_price ? ` · ${eur(u.list_price)}` : ''}</div>
-          </div>) })}
+        {areas.map(({ a, u }) => {
+          const [cx, cy] = centroid(a.points), on = picked.includes(u.id), c = statusColor[u.status][0]
+          return (
+            <button key={a.id} type="button" onClick={() => onUnit(u)} aria-label={tx('דירה {0}', u.unit_number)}
+              onMouseMove={(e) => { const r = box.current!.getBoundingClientRect(); setHover({ u, x: e.clientX - r.left, y: e.clientY - r.top }) }}
+              className="group absolute flex -translate-x-1/2 -translate-y-1/2 flex-col items-center" style={{ left: `${cx * 100}%`, top: `${cy * 100}%` }}>
+              <span className={`flex h-9 min-w-9 items-center justify-center rounded-full border-[3px] border-white px-1.5 text-[12px] font-bold text-white shadow-[0_2px_8px_rgb(15_23_42/0.35)] transition-transform group-hover:scale-110 ${on ? 'ring-4 ring-brand' : ''}`} style={{ background: c }}>{u.unit_number}</span>
+            </button>
+          )
+        })}
         {hover && (() => { const u = hover.u, y = info(u); const right = hover.x > (box.current?.clientWidth ?? 0) * 0.65; return (
           <div className="pointer-events-none absolute z-10 w-56 rounded-lg bg-white p-3 text-xs shadow-[0_8px_28px_-8px_rgb(15_23_42/0.4)] ring-1 ring-black/5" style={{ left: hover.x + (right ? -236 : 16), top: hover.y + 12 }}>
             <div className="mb-1 flex items-center justify-between"><b className="text-[14px] text-ink">{tx('דירה {0}', u.unit_number)}</b><span className="rounded-full px-2 py-0.5 text-[11px] font-medium text-white" style={{ background: statusColor[u.status][0] }}>{statusColor[u.status][1]}</span></div>
@@ -96,34 +90,38 @@ function LivePlan({ plan, floor, byId, picked, onUnit, calc }: { plan: FloorPlan
           </div>) })()}
       </div>
       <div className="mt-3 flex flex-wrap justify-center gap-4 text-xs text-slate-600">
-        {(Object.keys(statusColor) as Unit['status'][]).map((k) => <span key={k} className="flex items-center gap-1.5"><span className="h-3 w-3 rounded" style={{ background: statusColor[k][0], opacity: 0.6 }} />{statusColor[k][1]}</span>)}
+        {(Object.keys(statusColor) as Unit['status'][]).map((k) => <span key={k} className="flex items-center gap-1.5"><span className="h-3 w-3 rounded-full" style={{ background: statusColor[k][0] }} />{statusColor[k][1]}</span>)}
         {plan.areas.length === 0 && <span className="text-slate-400">{tx('עוד לא סומנו דירות על התוכנית. לוחצים "סימון דירות".')}</span>}
       </div>
     </div>
   )
 }
 
-/** סימון הדירות: לוחצים על הפינות של דירה, "סיום אזור", ובוחרים איזו דירה זו בכל קומה */
+/** סימון הדירות: לחיצה במרכז של דירה מוסיפה נקודה, ובוחרים איזו דירה זו בכל קומה. גוררים נקודה כדי להזיז אותה */
 function PlanEditor({ plan, units, onSave, onDelete, saving }: { plan: FloorPlan; units: Unit[]; onSave: (areas: FloorArea[]) => void; onDelete: () => void; saving: boolean }) {
   const [areas, setAreas] = useState<FloorArea[]>(plan.areas)
-  const [draft, setDraft] = useState<[number, number][]>([])
   const [sel, setSel] = useState<string | null>(null)
+  const drag = useRef<{ id: string; moved: boolean } | null>(null)
   const img = useRef<HTMLDivElement>(null)
   const dirty = JSON.stringify(areas) !== JSON.stringify(plan.areas)
   const pool = units.filter((u) => !plan.building || (u.building ?? '') === plan.building)
   const onFloor = (f: number) => pool.filter((u) => (u.floor ?? 0) === f).sort((a, b) => a.unit_number.localeCompare(b.unit_number, undefined, { numeric: true }))
-  const click = (e: React.MouseEvent) => {
-    if (sel && !draft.length && (e.target as Element).tagName === 'polygon') return
+  const at = (e: { clientX: number; clientY: number }): [number, number] => {
     const r = img.current!.getBoundingClientRect()
-    const p: [number, number] = [Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)), Math.min(1, Math.max(0, (e.clientY - r.top) / r.height))]
-    // לחיצה ליד הנקודה הראשונה סוגרת את האזור
-    if (draft.length >= 3 && Math.hypot((p[0] - draft[0][0]) * r.width, (p[1] - draft[0][1]) * r.height) < 12) return close()
-    setSel(null); setDraft([...draft, p])
+    const q = (v: number) => Math.round(Math.min(1, Math.max(0, v)) * 10000) / 10000
+    return [q((e.clientX - r.left) / r.width), q((e.clientY - r.top) / r.height)]
   }
-  const close = () => {
-    if (draft.length < 3) return
-    const a: FloorArea = { id: uid(), points: draft.map(([x, y]) => [Math.round(x * 10000) / 10000, Math.round(y * 10000) / 10000]), units: {} }
-    setAreas([...areas, a]); setDraft([]); setSel(a.id)
+  const add = (e: React.MouseEvent) => {
+    if (drag.current) return
+    const a: FloorArea = { id: uid(), points: [at(e)], units: {} }
+    setAreas([...areas, a]); setSel(a.id)
+  }
+  const move = (e: React.PointerEvent) => {
+    const d = drag.current
+    if (!d) return
+    d.moved = true
+    const p = at(e)
+    setAreas((all) => all.map((x) => (x.id === d.id ? { ...x, points: [p] } : x)))
   }
   // בחירת דירה בקומה אחת ממלאת אוטומטית את שאר הקומות לפי אותו מיקום ברשימה (אפשר לשנות)
   const assign = (a: FloorArea, f: number, unitId: string) => {
@@ -134,29 +132,25 @@ function PlanEditor({ plan, units, onSave, onDelete, saving }: { plan: FloorPlan
   }
   const cur = areas.find((a) => a.id === sel)
   const used = (f: number, except: string) => new Set(areas.filter((a) => a.id !== except).map((a) => a.units[String(f)]).filter(Boolean))
+  const firstUnit = (a: FloorArea) => units.find((u) => u.id === a.units[String(plan.floors[0])])?.unit_number
   return (
     <div className="grid gap-4 lg:grid-cols-[1fr_300px]">
       <div>
-        <p className="mb-2 text-xs text-slate-500">{tx('לוחצים על הפינות של דירה על השרטוט, ובסוף לוחצים על הנקודה הראשונה או על "סיום אזור". לחיצה על אזור קיים בוחרת אותו.')}</p>
-        <div ref={img} className="relative mx-auto w-fit max-w-full cursor-crosshair select-none" onClick={click}>
+        <p className="mb-2 text-xs text-slate-500">{tx('לוחצים באמצע כל דירה על השרטוט כדי לשים עליה נקודה, ובוחרים מימין איזו דירה זו. גוררים נקודה כדי להזיז אותה.')}</p>
+        <div ref={img} className="relative mx-auto w-fit max-w-full cursor-crosshair select-none touch-none" onClick={add} onPointerMove={move} onPointerUp={() => { setTimeout(() => { drag.current = null }, 0) }}>
           <img src={plan.image_url} alt={plan.name} className="block max-h-[72vh] max-w-full rounded-lg border border-line" draggable={false} />
-          <svg viewBox="0 0 1 1" preserveAspectRatio="none" className="absolute inset-0 h-full w-full">
-            {areas.map((a) => <polygon key={a.id} points={a.points.map((p) => p.join(',')).join(' ')} fill={a.id === sel ? '#29abe2' : '#5d5ff1'} fillOpacity={a.id === sel ? 0.35 : 0.18} stroke={a.id === sel ? '#29abe2' : '#5d5ff1'} strokeWidth={2} vectorEffect="non-scaling-stroke" className="cursor-pointer" onClick={(e) => { if (!draft.length) { e.stopPropagation(); setSel(a.id) } }} />)}
-            {draft.length > 0 && <polyline points={draft.map((p) => p.join(',')).join(' ')} fill="#29abe2" fillOpacity={0.15} stroke="#29abe2" strokeWidth={2} strokeDasharray="6 4" vectorEffect="non-scaling-stroke" />}
-          </svg>
-          {draft.map(([x, y], i) => <span key={i} className={`pointer-events-none absolute h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white ${i === 0 ? 'bg-[#e5245e]' : 'bg-brand'}`} style={{ left: `${x * 100}%`, top: `${y * 100}%` }} />)}
-          {areas.map((a) => { const [cx, cy] = centroid(a.points); const n = Object.values(a.units).filter(Boolean).length; return <span key={a.id} className="pointer-events-none absolute -translate-x-1/2 -translate-y-1/2 rounded bg-white/90 px-1.5 text-[11px] font-semibold text-ink" style={{ left: `${cx * 100}%`, top: `${cy * 100}%` }}>{n ? tx('{0} דירות', n) : tx('לא שויך')}</span> })}
-        </div>
-        <div className="mt-2 flex flex-wrap gap-2">
-          <Btn size="sm" variant="primary" disabled={draft.length < 3} onClick={close}><Check size={14} />{tx('סיום אזור')}</Btn>
-          <Btn size="sm" disabled={!draft.length} onClick={() => setDraft(draft.slice(0, -1))}><Undo2 size={14} />{tx('ביטול נקודה')}</Btn>
-          {draft.length > 0 && <Btn size="sm" onClick={() => setDraft([])}><X size={14} />{tx('ביטול האזור')}</Btn>}
+          {areas.map((a) => { const [cx, cy] = centroid(a.points); const label = firstUnit(a); return (
+            <span key={a.id} role="button" tabIndex={0} aria-label={label ? tx('דירה {0}', label) : tx('לא שויך')}
+              onPointerDown={(e) => { e.stopPropagation(); (e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId); drag.current = { id: a.id, moved: false }; setSel(a.id) }}
+              onClick={(e) => e.stopPropagation()}
+              className={`absolute flex h-9 min-w-9 -translate-x-1/2 -translate-y-1/2 cursor-grab items-center justify-center rounded-full border-[3px] px-1.5 text-[12px] font-bold shadow-[0_2px_8px_rgb(15_23_42/0.35)] active:cursor-grabbing ${a.id === sel ? 'border-white bg-brand text-white ring-4 ring-brand/30' : label ? 'border-white bg-[#5d5ff1] text-white' : 'border-[#5d5ff1] bg-white text-[#5d5ff1]'}`}
+              style={{ left: `${cx * 100}%`, top: `${cy * 100}%` }}>{label ?? '?'}</span>) })}
         </div>
       </div>
       <aside className="space-y-3 rounded-lg border border-line bg-[#fafbfd] p-3 text-sm">
         {cur ? (
           <>
-            <div className="flex items-center justify-between"><b className="text-ink">{tx('איזו דירה זו בכל קומה?')}</b><button className="text-[#e5245e] hover:underline" onClick={() => { setAreas(areas.filter((a) => a.id !== cur.id)); setSel(null) }}><Trash2 size={15} /></button></div>
+            <div className="flex items-center justify-between"><b className="text-ink">{tx('איזו דירה זו בכל קומה?')}</b><button className="text-[#e5245e] hover:underline" aria-label={tx('מחיקת הנקודה')} onClick={() => { setAreas(areas.filter((a) => a.id !== cur.id)); setSel(null) }}><Trash2 size={15} /></button></div>
             {plan.floors.map((f) => (
               <Field key={f} label={tx('קומה {0}', f)}>
                 <select className="field" value={cur.units[String(f)] ?? ''} onChange={(e) => assign(cur, f, e.target.value)}>
@@ -167,7 +161,7 @@ function PlanEditor({ plan, units, onSave, onDelete, saving }: { plan: FloorPlan
             ))}
             {plan.floors.some((f) => !onFloor(f).length) && <p className="text-xs text-slate-400">{tx('בקומות שאין בהן דירות במלאי, מוסיפים קודם את הדירות.')}</p>}
           </>
-        ) : <p className="text-slate-500">{tx('מסמנים דירה על השרטוט, או לוחצים על אזור קיים כדי לשייך אותו לדירות.')}</p>}
+        ) : <p className="text-slate-500">{tx('לוחצים באמצע דירה על השרטוט, או על נקודה קיימת כדי לשייך אותה.')}</p>}
         <div className="border-t border-line pt-3">
           <Btn variant="primary" className="w-full" disabled={!dirty || saving} onClick={() => onSave(areas)}>{saving ? tx('שומר…') : tx('שמירת הסימונים')}</Btn>
           <button className="mt-3 w-full text-center text-xs text-[#e5245e] hover:underline" onClick={onDelete}>{tx('מחיקת תוכנית הקומה')}</button>

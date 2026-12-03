@@ -165,7 +165,7 @@ export interface Unit {
   net_sqm?: number | null
   rent?: UnitRent
 }
-/** אזור של דירה על תוכנית קומה: נקודות יחסיות (0..1) ולכל קומה הדירה שבמקום הזה */
+/** דירה על תוכנית קומה: נקודה במרכז הדירה (יחסית לתמונה, 0..1) ולכל קומה הדירה שבמקום הזה */
 export interface FloorArea { id: string; points: [number, number][]; units: Record<string, string> }
 /** תוכנית קומה (שרטוט) שעליה מסמנים את הדירות; floors: הקומות שבנויות לפיה */
 export interface FloorPlan { id: string; project_id: string; building: string | null; name: string; image_url: string; floors: number[]; areas: FloorArea[] }
