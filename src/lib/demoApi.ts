@@ -62,17 +62,29 @@ for (const p of projects) for (const b of ['A', 'B']) for (let f = 1; f <= 4; f+
     net_sqm: Math.round(sqm * 0.86 * 10) / 10,
     rent: (() => { const night = Math.round(30 + sqm * 0.7); return { mode: 'short' as const, short: { low: { night: night - 10, occ: 75 }, mid: { night, occ: 85 }, high: { night: night + 10, occ: 95 } } } })() })
 }
+// ב-Porfira 5 הדירות תואמות לשרטוטים שב-public/demo/plans: בכל קומה 2 חדרים, סטודיו ו-3 חדרים; בקומה 4 מרפסות גג
+const planBase = `${import.meta.env.BASE_URL}demo/plans/`
+for (const u of units.filter((x) => x.project_id === projects[0].id)) {
+  const n = Number(u.unit_number.slice(-1)), top = u.floor === 4, mir = u.building === 'B'
+  const t = ([[70, 2, '2 חדרים', 9.6, 16.3], [50, 1, 'סטודיו', 8.8, 15], [80, 3, '3 חדרים', 12, 20.4]] as const)[n - 1]
+  u.sqm = t[0]; u.rooms = t[1]; u.unit_type = t[2]; u.balcony_sqm = top ? t[4] : t[3]; u.net_sqm = Math.round(t[0] * 0.86 * 10) / 10
+  u.list_price = Math.round((t[0] * 2350 + (u.floor ?? 1) * 3500 + (top ? 18000 : 0) + (mir ? -2000 : 0)) / 500) * 500
+  u.plan_url = `${planBase}porfira5-${u.building}-apt${n}.svg`
+  const night = [72, 58, 88][n - 1] + (top ? 12 : 0)
+  u.rent = { mode: 'short', short: { low: { night: night - 12, occ: 72 }, mid: { night, occ: 82 }, high: { night: night + 12, occ: 90 } } }
+}
 const opportunities: Opportunity[] = []
-// תוכנית קומה לדוגמה (בניין A, קומות 1-4): שלוש דירות לאורך מסדרון
-const demoFloorSvg = `<svg xmlns='http://www.w3.org/2000/svg' width='1000' height='600' viewBox='0 0 1000 600'><rect width='1000' height='600' fill='#fff'/><g fill='none' stroke='#222' stroke-width='8'><rect x='40' y='40' width='920' height='520'/><line x1='360' y1='40' x2='360' y2='420'/><line x1='680' y1='40' x2='680' y2='420'/><line x1='40' y1='420' x2='960' y2='420'/></g><g fill='none' stroke='#555' stroke-width='3'><line x1='200' y1='40' x2='200' y2='250'/><line x1='40' y1='250' x2='200' y2='250'/><line x1='520' y1='40' x2='520' y2='230'/><line x1='520' y1='230' x2='680' y2='230'/><line x1='820' y1='40' x2='820' y2='260'/><line x1='680' y1='260' x2='820' y2='260'/><rect x='450' y='450' width='100' height='80'/></g><g fill='#9aa5b1' font-family='Arial' font-size='22'><text x='60' y='80'>BED</text><text x='230' y='330'>LIVING</text><text x='380' y='80'>BED</text><text x='560' y='330'>LIVING</text><text x='700' y='80'>BED</text><text x='850' y='330'>LIVING</text><text x='465' y='497'>STAIRS</text><text x='120' y='497'>CORRIDOR</text></g></svg>`
 const shareLinks: ShareLink[] = []
-const floorPlans: FloorPlan[] = projects.slice(0, 1).map((p) => {
-  const pos: [number, number][] = [[40 / 1000, 360 / 1000], [360 / 1000, 680 / 1000], [680 / 1000, 960 / 1000]]
+// ארבעה שרטוטים: קומה טיפוסית (1-3) וקומת גג (4) לכל בניין; B הוא תמונת מראה של A. הנקודות במרכז הסלון של כל דירה
+const floorPlans: FloorPlan[] = (['A', 'B'] as const).flatMap((b) => ([[false, [1, 2, 3]], [true, [4]]] as const).map(([top, floors]) => {
+  const p = projects[0]
+  const pts: [number, number][] = [[405, 600], [620, 600], [1185, 625]]
   return {
-    id: uid(), project_id: p.id, building: 'A', name: 'קומה טיפוסית', image_url: `data:image/svg+xml;utf8,${encodeURIComponent(demoFloorSvg)}`, floors: [1, 2, 3, 4],
-    areas: pos.map(([a, b], i) => ({ id: uid(), points: [[(a + b) / 2, 230 / 600]] as [number, number][], units: Object.fromEntries([1, 2, 3, 4].map((f) => [String(f), units.find((u) => u.project_id === p.id && u.unit_number === `A${f}${i + 1}`)?.id ?? ''])) })),
+    id: uid(), project_id: p.id, building: b, name: top ? 'קומה 4 (גג)' : 'קומה טיפוסית', image_url: `${planBase}porfira5-${b}-${top ? 'top' : 'typical'}.svg`, floors: [...floors],
+    areas: pts.map(([x, y], i) => ({ id: uid(), points: [[(b === 'B' ? 1400 - x : x) / 1400, y / 1000]] as [number, number][],
+      units: Object.fromEntries(floors.map((f) => [String(f), units.find((u) => u.project_id === p.id && u.unit_number === `${b}${f}${i + 1}`)?.id ?? ''])) })),
   }
-})
+}))
 const interfaces: Interface[] = [
   { id: uid(), name: 'טופס אתר פרו גריס', kind: 'form', default_media_id: media[3].id, default_rep_id: null, project_id: null, landing_url: 'https://example.com/contact', is_active: true, last_lead_at: iso(daysAgo(0, 9)) },
   { id: uid(), name: 'Facebook Lead Ads', kind: 'webhook', default_media_id: media[0].id, default_rep_id: 'u2', project_id: null, landing_url: null, is_active: true, last_lead_at: iso(daysAgo(0, 11)) },
@@ -218,6 +230,51 @@ for (let d = -6; d <= 9; d++) {
       created_at: iso(created), updated_at: iso(i % 5 === 0 ? daysAgo(20) : daysAgo(Math.floor(rnd() * 6))),
     })
   })
+}
+// תרחיש מכירה מלא ב-Porfira 5, כדי לראות את כל המסלול בלי לבנות אותו ביד:
+// דנה כהן: פגישה אתמול, הצעת מחיר שנשלחה כקישור אישי (שתי דירות, מחיר שסוכם), צפתה בה פעמיים ושריינה את A13 לשבוע.
+// לקוח נוסף עם שריון שפג (B22), ודירה שנמכרה (A41). ועוד קישור כללי לפרויקט שנפתח 14 פעמים.
+{
+  const p5 = projects[0]
+  const U = (n: string) => units.find((u) => u.project_id === p5.id && u.unit_number === n)!
+  const mine = ['A12', 'A13', 'B22', 'A41'].map(U)
+  for (let i = opportunities.length - 1; i >= 0; i--) if (mine.some((u) => u.id === opportunities[i].unit_id)) opportunities.splice(i, 1)
+  for (const u of mine) u.status = 'available'
+  const dana = contacts.find((c) => c.full_name === 'דנה כהן') ?? contacts[0]
+  Object.assign(dana, { not_relevant: false, status_id: (statuses.find((x) => x.name.includes('טיפול')) ?? statuses[1]).id, owner_id: 'u1',
+    notes: 'משקיעה. תקציב עד 220 אלף אירו, מחפשת דירה מניבה בהשכרה קצרה בסלוניקי.', objections: 'חוששת מניהול מרחוק' })
+  const quoteStage = stages.find((x) => x.name === 'הצעת מחיר') ?? stages[0]
+  const at = (d: number, h: number, m = 0) => iso(daysAgo(d, h, m))
+  const until = iso(daysAgo(-5)).slice(0, 10)
+  const a12 = U('A12'), a13 = U('A13'), agreed = Math.round(((a12.list_price ?? 0) * 0.96) / 500) * 500
+  const eurS = (n: number) => `€${Math.round(n).toLocaleString('en-US')}`
+  activities.push(
+    act({ contact_id: dana.id, kind: 'meeting', subject: 'פגישה במשרד: הצגת Porfira 5', body: 'הצגנו במצב פגישה. התעניינה ב-A12 וב-A13, ביקשה הנחה על A12.', status: 'done', owner_id: 'u1', start_at: at(1, 11), end_at: at(1, 12), created_at: at(4, 9) }),
+    act({ contact_id: dana.id, kind: 'note', subject: 'הצעת מחיר: Porfira 5', body: `דירה A12: ${eurS(agreed)} · תשואה נטו 10.4%\nדירה A13: ${eurS(a13.list_price ?? 0)} · תשואה נטו 10.1%`, status: 'done', owner_id: 'u1', created_at: at(1, 12, 10) }),
+    act({ contact_id: dana.id, kind: 'note', subject: 'צפה בדף הזמינות', body: `פתח את דף הזמינות של ${p5.name}`, status: 'done', owner_id: 'u1', start_at: at(1, 21, 40), created_at: at(1, 21, 40), custom: { auto: 'true', share_link: 'demo-client' } }),
+    act({ contact_id: dana.id, kind: 'note', subject: 'צפה בדף הזמינות', body: `פתח את דף הזמינות של ${p5.name}`, status: 'done', owner_id: 'u1', start_at: at(0, 8, 55), created_at: at(0, 8, 55), custom: { auto: 'true', share_link: 'demo-client' } }),
+    act({ contact_id: dana.id, kind: 'whatsapp', subject: 'בקשת שריון מדף הזמינות', body: 'היי, אני רוצה לשריין את דירה A13 ב-Porfira 5', status: 'done', owner_id: 'u1', start_at: at(0, 9, 5), created_at: at(0, 9, 5) }),
+    act({ contact_id: dana.id, kind: 'note', subject: 'שריון דירה', body: `שוריינה דירה A13 בפרויקט ${p5.name}, ${eurS(a13.list_price ?? 0)}, עד ${new Date(until).toLocaleDateString('he-IL')}`, status: 'done', owner_id: 'u1', unit_id: a13.id, created_at: at(0, 9, 20) }),
+    act({ contact_id: dana.id, kind: 'task', subject: 'השריון על דירה A13 מסתיים היום: להתקדם לחוזה או לשחרר', status: 'open', owner_id: 'u1', unit_id: a13.id, start_at: iso(daysAgo(-5, 10)), end_at: iso(daysAgo(-5, 10, 30)), created_at: at(0, 9, 20) }),
+  )
+  dana.last_activity_at = at(0, 9, 20)
+  opportunities.push({ id: uid(), contact_id: dana.id, project_id: p5.id, unit_id: a13.id, stage_id: quoteStage.id, owner_id: 'u1', price: a13.list_price, discount: 0, currency: 'EUR', status: 'open',
+    expected_close: until, closed_at: null, lost_reason: null, created_at: at(1, 12, 10), updated_at: at(0, 9, 20), custom: { notes: 'הצעת מחיר מהמלאי\nשוריין בפגישה' } })
+  a13.status = 'reserved'
+  shareLinks.push({ id: uid(), project_id: p5.id, contact_id: dana.id, token: 'demo-client', show_prices: true, views: 2, last_viewed_at: at(0, 8, 55), created_at: at(1, 12, 10),
+    unit_ids: [a12.id, a13.id], overrides: { [a12.id]: { list_price: agreed } }, calc: null })
+  shareLinks.push({ id: uid(), project_id: p5.id, contact_id: null, token: 'demo', show_prices: true, views: 14, last_viewed_at: at(0, 7, 30), created_at: at(9, 10), unit_ids: [], overrides: {}, calc: null })
+  // שריון שפג אצל לקוח אחר, ועסקה שנסגרה
+  const others = contacts.filter((c) => c.id !== dana.id && !c.not_relevant).slice(3, 5)
+  const b22 = U('B22'), a41 = U('A41')
+  opportunities.push({ id: uid(), contact_id: others[0].id, project_id: p5.id, unit_id: b22.id, stage_id: quoteStage.id, owner_id: others[0].owner_id, price: b22.list_price, discount: 0, currency: 'EUR', status: 'open',
+    expected_close: iso(daysAgo(2)).slice(0, 10), closed_at: null, lost_reason: null, created_at: at(10, 12), updated_at: at(9, 12), custom: { notes: 'שוריין בפגישה' } })
+  b22.status = 'reserved'
+  activities.push(act({ contact_id: others[0].id, kind: 'task', subject: 'השריון על דירה B22 מסתיים היום: להתקדם לחוזה או לשחרר', status: 'open', owner_id: others[0].owner_id ?? 'u1', unit_id: b22.id, start_at: iso(daysAgo(2, 10)), end_at: iso(daysAgo(2, 10, 30)), created_at: at(9, 12) }))
+  const won = stages.find((x) => x.kind === 'won')!
+  opportunities.push({ id: uid(), contact_id: others[1].id, project_id: p5.id, unit_id: a41.id, stage_id: won.id, owner_id: others[1].owner_id, price: a41.list_price, discount: 3000, currency: 'EUR', status: 'won',
+    expected_close: null, closed_at: at(6, 15), lost_reason: null, created_at: at(20, 12), updated_at: at(6, 15) })
+  a41.status = 'sold'
 }
 const oppView = (o: Opportunity): Opportunity => {
   const c = contacts.find((x) => x.id === o.contact_id); const u = units.find((x) => x.id === o.unit_id)
@@ -712,8 +769,17 @@ export const demoApi: Api = {
     }
     const ov = l.overrides ?? {}
     return wait({ project: { name: p.name, city: p.city, description: p.description }, company: { name: account.name, logo_url: account.logo_url }, agent: { name: users[0].full_name, phone: users[0].phone ?? '0501234567' },
-      show_prices: l.show_prices, calc: l.calc ?? p.calc ?? account.settings?.calc ?? null, client: c ? { first_name: c.first_name } : null, picked: l.unit_ids ?? [],
+      show_prices: l.show_prices, calc: l.calc ?? p.calc ?? account.settings?.calc ?? null, client: c ? { first_name: c.first_name } : null, picked: l.unit_ids ?? [], mine: c ? opportunities.filter((o) => o.contact_id === c.id && o.unit_id && (o.status === 'open' || o.status === 'won')).map((o) => o.unit_id!) : [],
       units: units.filter((u) => u.project_id === p.id).map((u) => (l.show_prices ? { ...u, ...ov[u.id] } : { ...u, list_price: null, rent: {} })), plans: floorPlans.filter((f) => f.project_id === p.id) })
+  },
+  async shareRequest(token, unitId, note) {
+    const l = shareLinks.find((x) => x.token === token), u = units.find((x) => x.id === unitId)
+    if (!l?.contact_id || !u) return wait(false)
+    if (activities.some((a) => a.contact_id === l.contact_id && a.custom?.share_request === u.id && Date.now() - new Date(a.created_at).getTime() < 36e5)) return wait(true)
+    const now = new Date()
+    activities.push(act({ kind: 'task', contact_id: l.contact_id, owner_id: users[0].id, status: 'open', priority: 'high', unit_id: u.id, subject: `הלקוח ביקש לשריין את דירה ${u.unit_number}`,
+      body: `בקשה מדף הזמינות של ${projects.find((p) => p.id === l.project_id)?.name ?? ''}${note?.trim() ? `: ${note.trim()}` : ''}`, start_at: iso(now), end_at: iso(new Date(now.getTime() + 30 * 6e4)), created_at: iso(now), custom: { share_request: u.id, share_link: l.id } }))
+    return wait(true)
   },
   listInvites: () => wait(invites),
   async createInvite(i) { invites.push({ id: uid(), accepted_at: null, ...i }) },

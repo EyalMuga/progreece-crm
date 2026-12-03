@@ -2,7 +2,7 @@ import { tx } from '../lib/i18n'
 import { useEffect, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { ArrowRight, Check, ExternalLink, FileText, Lock, Pencil, RotateCcw, Share2, SlidersHorizontal, UserRound, X } from 'lucide-react'
-import ShareLinks from './ShareLinks'
+import ShareLinks, { sendShareLink, shareUrl } from './ShareLinks'
 import { api } from '../lib/api'
 import { useApp } from '../lib/store'
 import type { CalcModel, FloorArea, FloorPlan, Opportunity, Project, Unit, UnitRent } from '../lib/types'
@@ -94,17 +94,21 @@ function MeetingScreen({ project, projects, onProject, loading, buildings, build
   const [prices, setPrices] = useState(true)
   const [onlyFree, setOnlyFree] = useState(false)
   const [ov, setOv] = useState<MeetingOverrides>({})
+  // דירות שהוצגו בפגישה, לסיכום בסוף
+  const [seen, setSeen] = useState<string[]>([])
+  const [wrap, setWrap] = useState(false)
+  const finish = () => (client && (seen.length || picked.length) ? setWrap(true) : onClose())
   useEffect(() => {
     const h = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return
-      if (calcOpen || picker || shareOpen || document.querySelector('.quote-root')) return
+      if (calcOpen || picker || shareOpen || wrap || document.querySelector('.quote-root')) return
       if (editing) setEditing(false)
       else if (cardId) setCardId(null)
-      else onClose()
+      else finish()
     }
     window.addEventListener('keydown', h)
     return () => window.removeEventListener('keydown', h)
-  }, [cardId, editing, calcOpen, picker, shareOpen, onClose])
+  }, [cardId, editing, calcOpen, picker, shareOpen, wrap, onClose, client, seen, picked]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { setCardId(null); setEditing(false) }, [floor, building])
 
   const eff = (u: Unit): Unit => ({ ...u, ...ov[u.id] })
@@ -116,7 +120,7 @@ function MeetingScreen({ project, projects, onProject, loading, buildings, build
   const byId = new Map(units.map((u) => [u.id, u]))
   const areas = (plan?.areas ?? []).map((a) => ({ a, u: byId.get(a.units[String(floor)] ?? '') })).filter((x) => x.u) as { a: FloorArea; u: Unit }[]
   const card = cardId ? byId.get(cardId) : undefined
-  const open = (u: Unit) => { setCardId(u.id); setEditing(false) }
+  const open = (u: Unit) => { setCardId(u.id); setEditing(false); setSeen((x) => (x.includes(u.id) ? x : [...x, u.id])) }
 
   return (
     <div className="fixed inset-0 z-[60] flex flex-col bg-[#eceff1]" role="dialog" aria-modal="true" aria-label={tx('מצב פגישה')}>
@@ -153,7 +157,8 @@ function MeetingScreen({ project, projects, onProject, loading, buildings, build
           <Switch on={onlyFree} set={setOnlyFree} label={tx('רק פנויות')} />
           <Switch on={prices} set={setPrices} label={tx('מחירים')} />
           {picked.length > 0 && <Btn variant="primary" onClick={() => onQuote(ov, mCalc)}><FileText size={15} />{tx('הצעת מחיר ({0})', picked.length)}</Btn>}
-          <button onClick={onClose} className="rounded-md p-2 text-slate-500 hover:bg-sand" aria-label={tx('סגירה')}><X size={20} /></button>
+          {client && (seen.length > 0 || picked.length > 0) && <Btn onClick={finish}><Check size={15} />{tx('סיום פגישה')}</Btn>}
+          <button onClick={finish} className="rounded-md p-2 text-slate-500 hover:bg-sand" aria-label={tx('סגירה')}><X size={20} /></button>
         </div>
       </header>
 
@@ -256,6 +261,7 @@ function MeetingScreen({ project, projects, onProject, loading, buildings, build
         </aside>
       </div>
       {shareOpen && <ShareLinks project={project} preset={client} context={{ unit_ids: picked, overrides: ov, calc: mCalc }} onClose={() => setShareOpen(false)} />}
+      {wrap && client && <WrapUp project={project} client={client} units={units} seen={seen} picked={picked} ov={ov} calc={mCalc} onBack={() => setWrap(false)} onDone={onClose} />}
       {picker && (
         <Modal title={tx('בחירת לקוח לפגישה')} onClose={() => setPicker(null)}>
           <p className="mb-3 text-sm text-slate-600">{tx('שריון דירה והצעת מחיר יירשמו בכרטיס של הלקוח שנבחר.')}</p>
@@ -462,5 +468,64 @@ function UnitCard({ u, ov, setOv, project, calc, client, holder, needClient, flo
         </a>
       )}
     </div>
+  )
+}
+
+/** סיום פגישה בלחיצה אחת: הערת סיכום בכרטיס (מה הוצג, מה נבחר ובאיזה מחיר), הפגישה של היום מסומנת כבוצעה,
+ *  משימת המשך לנציג, וקישור אישי ללקוח עם הדירות שבחרו (נשלח בוואטסאפ) */
+function WrapUp({ project, client, units, seen, picked, ov, calc, onBack, onDone }: {
+  project: Project; client: ClientRef; units: Unit[]; seen: string[]; picked: string[]; ov: MeetingOverrides; calc: CalcModel | null; onBack: () => void; onDone: () => void
+}) {
+  const { user } = useApp()
+  const qc = useQueryClient()
+  const name = (id: string) => units.find((u) => u.id === id)?.unit_number ?? ''
+  const plus = (n: number) => { const d = new Date(); d.setDate(d.getDate() + n); while (d.getDay() === 5 || d.getDay() === 6) d.setDate(d.getDate() + 1); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` }
+  const [text, setText] = useState('')
+  const [task, setTask] = useState(true)
+  const [due, setDue] = useState(plus(2))
+  const [link, setLink] = useState(picked.length > 0)
+  const [sent, setSent] = useState<{ url: string; wa: string } | null>(null)
+  const lines = [
+    seen.length ? tx('הוצגו: {0}', seen.map(name).join(', ')) : '',
+    picked.length ? tx('נבחרו: {0}', picked.map((id) => { const u = units.find((x) => x.id === id); const p = ov[id]?.list_price ?? u?.list_price; return `${name(id)}${p ? ` (€${Math.round(p).toLocaleString('en-US')}${ov[id]?.list_price != null ? `, ${tx('מחיר שסוכם')}` : ''})` : ''}` }).join(', ')) : '',
+    calc ? tx('פרמטרי החישוב הותאמו ללקוח') : '',
+    text.trim(),
+  ].filter(Boolean)
+  const save = useMutation({
+    mutationFn: async () => {
+      await api.createActivity({ kind: 'note', contact_id: client.id, owner_id: user.id, status: 'done', subject: tx('סיכום פגישה: {0}', project.name), body: lines.join('\n') })
+      // הפגישה של היום עם הלקוח (אם נקבעה ביומן) מסומנת כבוצעה
+      const today = new Date().toDateString()
+      for (const m of await api.listActivities({ contactId: client.id })) if (m.kind === 'meeting' && m.status === 'open' && m.start_at && new Date(m.start_at).toDateString() === today) await api.updateActivity(m.id, { status: 'done' })
+      if (task) { const at = new Date(`${due}T10:00:00`); await api.createActivity({ kind: 'task', contact_id: client.id, owner_id: user.id, status: 'open', subject: tx('פולואפ אחרי פגישה: {0}', project.name), body: null, start_at: at.toISOString(), end_at: new Date(at.getTime() + 30 * 6e4).toISOString() }) }
+      if (!link) return null
+      const l = await api.createShareLink({ project_id: project.id, contact_id: client.id, show_prices: true, unit_ids: picked, overrides: ov, calc })
+      return { url: shareUrl(l.token), wa: await sendShareLink({ ...l, contact_name: client.name }, project.name) }
+    },
+    onSuccess: (r) => { for (const k of ['activities', 'contacts', 'summary', 'share_links']) void qc.invalidateQueries({ queryKey: [k] }); if (r) setSent(r); else onDone() },
+  })
+  return (
+    <Modal title={tx('סיום הפגישה עם {0}', client.name)} onClose={sent ? onDone : onBack}
+      footer={sent ? <Btn variant="primary" onClick={onDone}>{tx('סיום')}</Btn> : <><Btn onClick={onDone}>{tx('לצאת בלי לשמור')}</Btn><Btn onClick={onBack}>{tx('חזרה לפגישה')}</Btn><Btn variant="primary" disabled={save.isPending} onClick={() => save.mutate()}>{save.isPending ? tx('שומר…') : tx('שמירה וסיום')}</Btn></>}>
+      {sent ? (
+        <div className="space-y-3 text-sm">
+          <p className="text-ink">{tx('נשמר בכרטיס של {0}. נשאר רק לשלוח את הקישור:', client.name)}</p>
+          <a href={sent.wa} target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 rounded-full bg-[#25d366] px-4 py-2 font-semibold text-white hover:bg-[#1ebe5a]">{tx('שליחה בוואטסאפ')}</a>
+          <div dir="ltr" className="truncate rounded-lg bg-sand px-3 py-2 text-xs text-slate-600">{sent.url}</div>
+        </div>
+      ) : (
+        <div className="space-y-4 text-sm">
+          <div className="rounded-xl bg-[#f4f7f9] px-4 py-3">
+            <div className="mb-1 text-xs text-slate-500">{tx('ייכתב בכרטיס הלקוח')}</div>
+            {lines.filter((l) => l !== text.trim()).map((l) => <div key={l} className="text-ink">{l}</div>)}
+          </div>
+          <label className="block"><span className="label">{tx('מה עוד חשוב לזכור (לא חובה)')}</span><textarea className="field" rows={3} value={text} onChange={(e) => setText(e.target.value)} placeholder={tx('למשל: צריכה לדבר עם בן הזוג, מעדיפה קומה גבוהה')} /></label>
+          <label className="flex flex-wrap items-center gap-2"><input type="checkbox" checked={task} onChange={(e) => setTask(e.target.checked)} />{tx('משימת פולואפ ב-')}<input type="date" className="field !w-auto" disabled={!task} value={due} onChange={(e) => setDue(e.target.value)} /></label>
+          <label className="flex items-start gap-2"><input type="checkbox" className="mt-1" checked={link} onChange={(e) => setLink(e.target.checked)} />
+            <span>{tx('לשלוח ל{0} קישור אישי', client.name.split(' ')[0])}<br /><span className="text-xs text-slate-500">{picked.length === 1 ? tx('עם הדירה שנבחרה והמחיר שסוכם') : picked.length ? tx('עם {0} הדירות שנבחרו והמחירים שסוכמו', picked.length) : tx('עם דף הזמינות של הפרויקט')}</span></span></label>
+          {save.error != null && <ErrorNote error={save.error} />}
+        </div>
+      )}
+    </Modal>
   )
 }

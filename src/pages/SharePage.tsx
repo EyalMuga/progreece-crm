@@ -1,7 +1,7 @@
 import { tx } from '../lib/i18n'
 import { useEffect, useMemo, useState } from 'react'
-import { useQuery } from '@tanstack/react-query'
-import { MessageCircle, Phone, X } from 'lucide-react'
+import { useMutation, useQuery } from '@tanstack/react-query'
+import { Check, Lock, MessageCircle, Phone, X } from 'lucide-react'
 import { api } from '../lib/api'
 import type { FloorArea, FloorPlan, Unit } from '../lib/types'
 import { quote, resolveCalc } from '../lib/quote'
@@ -49,6 +49,8 @@ export default function SharePage({ token }: { token: string }) {
   const unit = sel ? byId.get(sel) : undefined
   const free = d.units.filter((u) => u.status === 'available').length
   const picked = (d.picked ?? []).map((id) => byId.get(id)).filter((u): u is Unit => !!u)
+  const mine = new Set(d.mine ?? [])
+  const label = (u: Unit) => (mine.has(u.id) ? (u.status === 'sold' ? tx('שלך') : tx('שמורה עבורך')) : statusColor[u.status][1])
   const count = (s: Unit['status']) => d.units.filter((u) => u.status === s).length
   const wa = waNumber(d.agent?.phone)
   const waLink = (text: string) => `https://wa.me/${wa}?text=${encodeURIComponent(text)}`
@@ -85,7 +87,7 @@ export default function SharePage({ token }: { token: string }) {
                     <div className="flex items-center justify-between gap-2"><b className="text-lg text-ink">{tx('דירה {0}', u.unit_number)}</b><span className="h-2.5 w-2.5 rounded-full" style={{ background: statusColor[u.status][0] }} /></div>
                     <div className="text-xs text-slate-500">{[u.floor != null ? floorName(u.floor) : '', unitLine(u)].filter(Boolean).join(', ')}</div>
                     {u.status === 'available' ? <div className="mt-2 flex items-baseline justify-between gap-2">{u.list_price ? <span className="num font-bold text-ink">{eur(u.list_price)}</span> : <span />}{y != null && <span className="num text-sm font-semibold text-[#1d4ed8]">{tx('{0}% נטו', y)}</span>}</div>
-                      : <div className="mt-2 text-sm text-slate-400">{statusColor[u.status][1]}</div>}
+                      : <div className={`mt-2 text-sm ${mine.has(u.id) ? 'font-semibold text-brand' : 'text-slate-400'}`}>{label(u)}</div>}
                   </button>
                 ) })}
             </div>
@@ -127,7 +129,7 @@ export default function SharePage({ token }: { token: string }) {
                       className={`group absolute -translate-x-1/2 -translate-y-1/2 transition-opacity ${onlyFree && !ok ? 'opacity-30' : ''}`} style={{ left: `${cx * 100}%`, top: `${cy * 100}%` }}>
                       <span className={`flex h-11 min-w-11 items-center justify-center rounded-full border-[3px] border-white px-1.5 text-[14px] font-bold text-white shadow-[0_3px_10px_rgb(15_23_42/0.35)] transition-transform group-hover:scale-110 ${on ? 'scale-110 ring-4 ring-ink/80' : ''}`} style={{ background: statusColor[u.status][0] }}>{u.unit_number}</span>
                       {ok && u.list_price ? <span className="num absolute left-1/2 top-full mt-1 -translate-x-1/2 whitespace-nowrap rounded-full bg-white px-2 py-0.5 text-[12px] font-semibold text-ink shadow-sm ring-1 ring-black/5">{compact(u.list_price)}</span>
-                        : !ok ? <span className="absolute left-1/2 top-full mt-1 -translate-x-1/2 whitespace-nowrap rounded-full bg-white px-2 py-0.5 text-[11px] text-slate-500 shadow-sm ring-1 ring-black/5">{statusColor[u.status][1]}</span> : null}
+                        : !ok ? <span className={`absolute left-1/2 top-full mt-1 -translate-x-1/2 whitespace-nowrap rounded-full px-2 py-0.5 text-[11px] shadow-sm ring-1 ${mine.has(u.id) ? 'bg-brand font-semibold text-white ring-brand' : 'bg-white text-slate-500 ring-black/5'}`}>{label(u)}</span> : null}
                     </button>
                   )
                 })}
@@ -141,7 +143,7 @@ export default function SharePage({ token }: { token: string }) {
                   <span className="h-3 w-3 shrink-0 rounded-full" style={{ background: statusColor[u.status][0] }} />
                   <span className="min-w-0 flex-1"><b className="text-ink">{tx('דירה {0}', u.unit_number)}</b>
                     <span className="block truncate text-xs text-slate-500">{unitLine(u)}</span></span>
-                  {u.status === 'available' ? (u.list_price ? <span className="num font-semibold text-ink">{eur(u.list_price)}</span> : null) : <span className="text-xs text-slate-400">{statusColor[u.status][1]}</span>}
+                  {u.status === 'available' ? (u.list_price ? <span className="num font-semibold text-ink">{eur(u.list_price)}</span> : null) : <span className={`text-xs ${mine.has(u.id) ? 'font-semibold text-brand' : 'text-slate-400'}`}>{label(u)}</span>}
                 </button>
               </li>
             ))}
@@ -152,7 +154,7 @@ export default function SharePage({ token }: { token: string }) {
           <>
             <div className="fixed inset-0 z-30 bg-ink/30 lg:hidden" onClick={() => setSel(null)} />
             <aside className="anim-pop fixed inset-x-0 bottom-0 z-40 max-h-[82dvh] overflow-y-auto rounded-t-2xl bg-white p-5 shadow-pop lg:sticky lg:top-4 lg:z-auto lg:max-h-[calc(100dvh-2rem)] lg:w-[360px] lg:shrink-0 lg:rounded-2xl lg:shadow-none lg:ring-1 lg:ring-black/5">
-              <UnitDetails u={unit} calc={calc} showPrices={d.show_prices} onClose={() => setSel(null)}
+              <UnitDetails key={unit.id} u={unit} calc={calc} showPrices={d.show_prices} onClose={() => setSel(null)} token={d.client ? token : null} agent={d.agent?.name ?? null} mine={mine.has(unit.id)}
                 cta={wa ? waLink(unit.status === 'available' ? tx('היי, אני מתעניין/ת בדירה {0} ב{1}', unit.unit_number, d.project.name) : tx('היי, ראיתי את {0} ואשמח לשמוע על דירות פנויות דומות לדירה {1}', d.project.name, unit.unit_number)) : null} />
             </aside>
           </>
@@ -170,7 +172,11 @@ export default function SharePage({ token }: { token: string }) {
   )
 }
 
-function UnitDetails({ u, calc, showPrices, cta, onClose }: { u: Unit; calc: ReturnType<typeof resolveCalc>; showPrices: boolean; cta: string | null; onClose: () => void }) {
+function UnitDetails({ u, calc, showPrices, cta, onClose, token, agent, mine }: { u: Unit; calc: ReturnType<typeof resolveCalc>; showPrices: boolean; cta: string | null; onClose: () => void; token: string | null; agent: string | null; mine: boolean }) {
+  // בקישור אישי: "אני רוצה לשריין" פותח משימה דחופה לנציג, בלי לחכות לוואטסאפ
+  const [note, setNote] = useState('')
+  const [asking, setAsking] = useState(false)
+  const req = useMutation({ mutationFn: () => api.shareRequest(token!, u.id, note) })
   const q = quote(u, calc)
   const ok = u.status === 'available'
   const facts: [string, string | null][] = [[tx('חדרים'), u.rooms != null ? String(u.rooms) : null], [tx('ברוטו'), u.sqm ? tx('{0} מ"ר', u.sqm) : null], [tx('נטו'), u.net_sqm ? tx('{0} מ"ר', u.net_sqm) : null], [tx('מרפסת'), u.balcony_sqm ? tx('{0} מ"ר', u.balcony_sqm) : null]]
@@ -182,21 +188,21 @@ function UnitDetails({ u, calc, showPrices, cta, onClose }: { u: Unit; calc: Ret
           <div className="mt-1.5 text-sm text-slate-500">{[u.floor != null ? floorName(u.floor) : '', u.unit_type].filter(Boolean).join(', ')}</div>
         </div>
         <div className="flex items-center gap-2">
-          <span className="rounded-full px-3 py-1 text-sm font-semibold text-white" style={{ background: statusColor[u.status][0] }}>{statusColor[u.status][1]}</span>
+          <span className="rounded-full px-3 py-1 text-sm font-semibold text-white" style={{ background: mine ? 'var(--color-brand)' : statusColor[u.status][0] }}>{mine ? (u.status === 'sold' ? tx('שלך') : tx('שמורה עבורך')) : statusColor[u.status][1]}</span>
           <button type="button" onClick={onClose} className="rounded-md p-1.5 text-slate-500 hover:bg-sand" aria-label={tx('סגירה')}><X size={18} /></button>
         </div>
       </div>
       <dl className="mt-4 grid grid-cols-4 divide-x divide-line rounded-xl border border-line">
         {facts.map(([k, v]) => <div key={k} className="px-1 py-2.5 text-center"><dt className="text-[11px] text-slate-500">{k}</dt><dd className="mt-0.5 text-[15px] font-semibold text-ink">{v ?? '—'}</dd></div>)}
       </dl>
-      {ok && showPrices && u.list_price ? (
+      {(ok || mine) && showPrices && u.list_price ? (
         <div className="mt-4">
           <div className="text-xs text-slate-500">{tx('מחיר')}</div>
           <div className="num text-[2rem] font-bold leading-tight text-ink">{eur(u.list_price)}</div>
           {calc.price_includes_costs && <div className="text-xs text-slate-500">{tx('כולל עלויות רכישה וריהוט')}</div>}
         </div>
       ) : null}
-      {ok && showPrices && q.scenarios.length > 0 && (
+      {(ok || mine) && showPrices && q.scenarios.length > 0 && (
         <div className="mt-4">
           <div className="mb-2 text-xs text-slate-500">{tx('תשואה נטו צפויה בהשכרה קצרה')}</div>
           <div className="grid grid-cols-3 gap-2">
@@ -210,10 +216,10 @@ function UnitDetails({ u, calc, showPrices, cta, onClose }: { u: Unit; calc: Ret
           </div>
         </div>
       )}
-      {ok && showPrices && !q.scenarios.length && q.long && (
+      {(ok || mine) && showPrices && !q.scenarios.length && q.long && (
         <div className="mt-4 rounded-xl border border-line px-4 py-3"><div className="text-xs text-slate-500">{tx('השכרה ארוכה')}</div><div className="num text-[1.25rem] font-bold text-[#1d4ed8]">{tx('{0}% נטו', q.long.netYield)}</div></div>
       )}
-      {ok && showPrices && u.list_price ? (
+      {(ok || mine) && showPrices && u.list_price ? (
         <details className="mt-4 rounded-xl border border-line px-4 py-2.5 text-sm">
           <summary className="cursor-pointer font-medium text-ink">{tx('פירוט מלא: עלויות והכנסות')}</summary>
           <table className="mt-3 w-full">
@@ -233,8 +239,17 @@ function UnitDetails({ u, calc, showPrices, cta, onClose }: { u: Unit; calc: Ret
         </details>
       ) : null}
       {u.plan_url && !/\.pdf($|\?)/i.test(u.plan_url) && <a href={u.plan_url} target="_blank" rel="noreferrer"><img src={u.plan_url} alt={tx('תוכנית הדירה')} className="mt-4 max-h-72 w-full rounded-lg border border-line object-contain" /></a>}
-      {cta && <a href={cta} target="_blank" rel="noreferrer" className="mt-4 flex w-full items-center justify-center gap-2 rounded-full bg-[#25d366] px-4 py-3 font-semibold text-white hover:bg-[#1ebe5a]"><MessageCircle size={17} />{ok ? tx('אני רוצה לשמוע על הדירה הזו') : tx('יש דירות דומות פנויות?')}</a>}
-      {ok && showPrices && <p className="mt-3 text-[11px] leading-relaxed text-slate-400">{tx('התשואות הן הערכה לפי צפי שכירות ואינן התחייבות.')}</p>}
+      {ok && token && (req.isSuccess
+        ? <div className="mt-4 flex items-start gap-2 rounded-xl bg-[#eff8e2] px-4 py-3 text-sm text-[#3f6b0f]"><Check size={18} className="mt-0.5 shrink-0" /><span><b>{tx('קיבלנו את הבקשה')}</b><br />{agent ? tx('{0} יחזור אליך בהקדם לשריון הדירה.', agent) : tx('נחזור אליך בהקדם לשריון הדירה.')}</span></div>
+        : asking
+          ? <div className="mt-4 space-y-2 rounded-xl border border-line p-3">
+              <textarea className="field" rows={2} value={note} onChange={(e) => setNote(e.target.value)} placeholder={tx('הערה לאיש המכירות (לא חובה)')} />
+              <button type="button" disabled={req.isPending} onClick={() => req.mutate()} className="flex w-full items-center justify-center gap-2 rounded-full bg-ink px-4 py-3 font-semibold text-white">{req.isPending ? tx('שולח…') : tx('שליחת בקשת שריון')}</button>
+              {req.isError && <p className="text-xs text-[#be123c]">{tx('הבקשה לא נשלחה. אפשר לנסות שוב או לכתוב לנו בוואטסאפ.')}</p>}
+            </div>
+          : <button type="button" onClick={() => setAsking(true)} className="mt-4 flex w-full items-center justify-center gap-2 rounded-full bg-ink px-4 py-3 font-semibold text-white"><Lock size={16} />{tx('אני רוצה לשריין את הדירה')}</button>)}
+      {cta && <a href={cta} target="_blank" rel="noreferrer" className={`mt-2 flex w-full items-center justify-center gap-2 rounded-full px-4 py-3 font-semibold ${ok && token ? 'border border-[#25d366] text-[#128c4a]' : 'mt-4 bg-[#25d366] text-white hover:bg-[#1ebe5a]'}`}><MessageCircle size={17} />{ok ? (token ? tx('שאלה בוואטסאפ') : tx('אני רוצה לשמוע על הדירה הזו')) : tx('יש דירות דומות פנויות?')}</a>}
+      {(ok || mine) && showPrices && <p className="mt-3 text-[11px] leading-relaxed text-slate-400">{tx('התשואות הן הערכה לפי צפי שכירות ואינן התחייבות.')}</p>}
     </div>
   )
 }

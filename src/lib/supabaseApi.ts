@@ -381,6 +381,7 @@ export function createSupabaseApi(url: string, anonKey: string): Api {
     async createShareLink(l) { return check(await sb.from('share_links').insert(l).select().single()) as ShareLink },
     async revokeShareLink(id) { check(await sb.from('share_links').update({ deleted_at: new Date().toISOString() }).eq('id', id).select('id')) },
     async shareView(token) { return check(await sb.rpc('share_view', { p_token: token })) as SharePayload | null },
+    async shareRequest(token, unitId, note) { return check(await sb.rpc('share_request', { p_token: token, p_unit: unitId, p_note: note ?? null })) as boolean },
 
     subscribe(cb) {
       const ch = sb.channel('crm-live')

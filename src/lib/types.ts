@@ -183,6 +183,8 @@ export interface SharePayload {
   agent: { name: string; phone?: string | null } | null
   show_prices: boolean; calc: unknown
   client?: { first_name?: string | null } | null; picked?: string[]
+  /** דירות שהלקוח של הקישור כבר מחזיק (שריון או קנייה) */
+  mine?: string[]
   units: Unit[]; plans: FloorPlan[]
 }
 export interface RentScenario { night?: number | null; occ?: number | null }
@@ -341,6 +343,8 @@ export interface Api {
   revokeShareLink(id: string): Promise<void>
   /** הדף הציבורי (בלי כניסה): null אם הקישור לא קיים או בוטל */
   shareView(token: string): Promise<SharePayload | null>
+  /** בקשת שריון מהדף הציבורי (קישור אישי בלבד): משימה דחופה לנציג */
+  shareRequest(token: string, unitId: string, note?: string): Promise<boolean>
 
   /** עדכוני זמן אמת: נקרא כשיש שינוי בטבלה */
   subscribe(cb: (table: 'leads' | 'activities' | 'contacts' | 'messages', event: 'INSERT' | 'UPDATE') => void): () => void

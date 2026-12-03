@@ -56,6 +56,7 @@ begin
     'show_prices', l.show_prices,
     'client', case when c.id is null then null else jsonb_build_object('first_name', c.first_name) end,
     'picked', to_jsonb(l.unit_ids),
+    'mine', coalesce((select jsonb_agg(o.unit_id) from opportunities o where o.contact_id = l.contact_id and o.account_id = l.account_id and o.unit_id is not null and o.deleted_at is null and o.status in ('open', 'won')), '[]'::jsonb),
     'calc', coalesce(l.calc, nullif(p.calc, '{}'::jsonb), a.settings -> 'calc'),
     'units', coalesce((select jsonb_agg(jsonb_build_object(
         'id', x.id, 'unit_number', x.unit_number, 'building', x.building, 'floor', x.floor, 'unit_type', x.unit_type, 'rooms', x.rooms,
@@ -71,3 +72,26 @@ begin
 end $$;
 revoke execute on function share_view(text) from public;
 grant execute on function share_view(text) to anon, authenticated;
+
+-- בקשת שריון מהדף (רק בקישור אישי, כי צריך לדעת מי ביקש): משימה דחופה לנציג ששלח את הקישור, עם הדירה.
+-- לחיצה חוזרת על אותה דירה בתוך שעה לא פותחת משימה נוספת.
+create or replace function share_request(p_token text, p_unit uuid, p_note text default null) returns boolean
+language plpgsql security definer set search_path = public as $$
+declare l share_links; x units; p projects;
+begin
+  if p_token is null or length(p_token) < 32 then return false; end if;
+  select * into l from share_links where token = p_token and deleted_at is null;
+  if l.id is null or l.contact_id is null then return false; end if;
+  select * into x from units where id = p_unit and project_id = l.project_id and account_id = l.account_id and deleted_at is null;
+  if x.id is null then return false; end if;
+  select * into p from projects where id = l.project_id;
+  if exists (select 1 from activities where contact_id = l.contact_id and custom ->> 'share_request' = x.id::text and created_at > now() - interval '1 hour') then return true; end if;
+  insert into activities(account_id, contact_id, kind, subject, body, owner_id, status, priority, created_by, start_at, end_at, unit_id, custom)
+  values (l.account_id, l.contact_id, 'task', 'הלקוח ביקש לשריין את דירה ' || x.unit_number,
+          'בקשה מדף הזמינות של ' || p.name || coalesce(': ' || nullif(left(btrim(p_note), 500), ''), ''),
+          l.created_by, 'open', 'high', l.created_by, now(), now() + interval '30 minutes', x.id,
+          jsonb_build_object('share_request', x.id, 'share_link', l.id));
+  return true;
+end $$;
+revoke execute on function share_request(text, uuid, text) from public;
+grant execute on function share_request(text, uuid, text) to anon, authenticated;

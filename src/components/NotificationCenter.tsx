@@ -27,7 +27,7 @@ export default function NotificationCenter() {
   const meets = useQuery({ queryKey: ['activities', 'notes', since, isManager], queryFn: () => api.listActivities({ ownerIds: mine, kinds: ['meeting'], from: since, to: endOfDay(addDays(new Date(), 30)).toISOString(), status: 'all' }) })
   const late = useQuery({ queryKey: ['activities', 'overdue', user.id, today], queryFn: () => api.listActivities({ ownerIds: [user.id], kinds: ['task', 'meeting'], overdueBefore: today, status: 'open' }) })
   // לקוח פתח קישור אישי לדף הזמינות / להצעת המחיר
-  const views = useQuery({ queryKey: ['activities', 'share-views', since, isManager], queryFn: () => api.listActivities({ ownerIds: mine, kinds: ['note'], from: since, status: 'all' }), refetchInterval: 60_000, staleTime: 0 })
+  const views = useQuery({ queryKey: ['activities', 'share-views', since, isManager], queryFn: () => api.listActivities({ ownerIds: mine, kinds: ['note', 'task'], from: since, status: 'all' }), refetchInterval: 60_000, staleTime: 0 })
   const chats = useQuery({ queryKey: ['messages', 'chats', 'notes'], queryFn: () => api.listChats(), refetchInterval: 60_000 })
   const alertOn = account.settings?.lead_alert?.on === true; const alertMin = account.settings?.lead_alert?.minutes ?? 15
 
@@ -45,7 +45,8 @@ export default function NotificationCenter() {
     for (const a of late.data ?? [])
       out.push({ id: `t:${a.id}`, kind: 'task', at: a.start_at ?? a.created_at, title: a.kind === 'meeting' ? tx('פגישה שלא עודכנה') : tx('משימה באיחור'), lines: [`${a.subject ?? a.body ?? ''}`, a.contact_name ? tx('מתעניין: {0}', a.contact_name) : ''], contactId: a.contact_id, urgent: true })
     for (const v of views.data ?? []) if (v.custom?.share_link)
-      out.push({ id: `v:${v.id}`, kind: 'view', at: v.start_at ?? v.created_at, title: tx('לקוח פתח את הקישור ששלחת'), lines: [v.contact_name ?? '', v.body ?? ''].filter(Boolean), contactId: v.contact_id })
+      out.push({ id: `v:${v.id}`, kind: 'view', at: v.start_at ?? v.created_at, urgent: !!v.custom?.share_request,
+        title: v.custom?.share_request ? tx('לקוח ביקש לשריין דירה') : tx('לקוח פתח את הקישור ששלחת'), lines: [v.contact_name ?? '', v.custom?.share_request ? v.subject ?? '' : '', v.body ?? ''].filter(Boolean), contactId: v.contact_id })
     return out.sort((a, b) => (a.at < b.at ? 1 : -1))
   }, [views.data, chats.data, meets.data, leads.data, late.data, since, isManager, user.id, lookups.media, userName, alertOn, alertMin])
 
