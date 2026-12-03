@@ -1,13 +1,14 @@
 import { tx } from '../lib/i18n'
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { FileText, ImagePlus, Settings2, Trash2, Upload, X } from 'lucide-react'
+import { FileText, ImagePlus, Settings2, Share2, Trash2, Upload, X } from 'lucide-react'
+import ShareLinks from '../components/ShareLinks'
 import { api } from '../lib/api'
 import { useApp } from '../lib/store'
 import type { CalcModel, Unit, UnitRent } from '../lib/types'
 import { Btn, Empty, ErrorNote, Field, Modal, Spinner } from '../components/ui'
 import { eur } from '../components/charts'
-import { cleanRent, quote, scenarioKeys } from '../lib/quote'
+import { cleanRent, normalizeCalc, quote, scenarioKeys } from '../lib/quote'
 import CalcModelEditor, { useCalc } from '../components/CalcModelEditor'
 import QuoteView from '../components/QuoteView'
 import type { MeetingOverrides } from '../components/MeetingMode'
@@ -28,6 +29,7 @@ export default function Inventory() {
   const [view, setView] = useState<'map' | 'plan' | 'table'>('map')
   const [edit, setEdit] = useState<Partial<Unit> | null>(null)
   const [calcOpen, setCalcOpen] = useState(false)
+  const [shareOpen, setShareOpen] = useState(false)
   const [picked, setPicked] = useState<string[]>([])
   const [picking, setPicking] = useState(false)
   const [quoteIds, setQuoteIds] = useState<string[] | null>(null)
@@ -63,6 +65,7 @@ export default function Inventory() {
         <h1 className="page-title me-2">{tx('פרויקטים ומלאי')}</h1>
         <div className="ms-auto flex flex-wrap gap-2">
           <div className="seg"><button data-on={view === 'map'} onClick={() => setView('map')}>{tx('מפת זמינות')}</button><button data-on={view === 'plan'} onClick={() => setView('plan')}>{tx('תוכנית קומה')}</button><button data-on={view === 'table'} onClick={() => setView('table')}>{tx('רשימת יחידות')}</button></div>
+          {project && <Btn onClick={() => setShareOpen(true)}><Share2 size={15} />{tx('שיתוף זמינות')}</Btn>}
           {isManager && <Btn onClick={() => setCalcOpen(true)}><Settings2 size={15} />{tx('נתוני חישוב')}</Btn>}
           <Btn variant={picking ? 'primary' : undefined} onClick={() => { setPicking(!picking); setPicked([]) }}><FileText size={15} />{picking ? tx('ביטול בחירה') : tx('הצעת מחיר')}</Btn>
           {isManager && !picking && <Btn variant="primary" onClick={() => setEdit(blank(pid))}>{tx('הוספת יחידה')}</Btn>}
@@ -128,6 +131,7 @@ export default function Inventory() {
         )}
       {edit && <UnitEditor edit={edit} setEdit={setEdit} onSave={() => save.mutate()} saving={save.isPending || del.isPending} error={save.error ?? del.error} calc={calc}
         onDelete={edit.id ? () => { if (window.confirm(tx('למחוק את יחידה {0} מהמלאי?', edit.unit_number ?? ''))) del.mutate(edit.id!) } : undefined} />}
+      {shareOpen && project && <ShareLinks project={project} onClose={() => setShareOpen(false)} />}
       {calcOpen && project && <CalcEditor projectId={project.id} projectName={project.name} calc={project.calc ?? null} onClose={() => setCalcOpen(false)} />}
       {quoteIds && project && <QuoteView project={project} units={units.filter((u) => quoteIds.includes(u.id)).map((u) => ({ ...u, ...quoteOv[u.id] }))} calc={quoteCalc ?? calc} client={quoteClient} onClose={() => { setQuoteIds(null); setQuoteOv({}); setQuoteCalc(null); setQuoteClient(null) }} />}
     </div>
@@ -227,9 +231,9 @@ function UnitEditor({ edit, setEdit, onSave, onDelete, saving, error, calc }: { 
 function CalcEditor({ projectId, projectName, calc, onClose }: { projectId: string; projectName: string; calc: CalcModel | null; onClose: () => void }) {
   const qc = useQueryClient()
   const company = useCalc(null)
-  const [own, setOwn] = useState(!!calc)
+  const [own, setOwn] = useState(!!normalizeCalc(calc))
   const [v, setV] = useState<CalcModel>(useCalc({ calc }))
-  const save = useMutation({ mutationFn: () => api.saveSetting('projects', { id: projectId, calc: own ? v : null }), onSuccess: () => { void qc.invalidateQueries(); onClose() } })
+  const save = useMutation({ mutationFn: () => api.saveSetting('projects', { id: projectId, calc: own ? v : {} }), onSuccess: () => { void qc.invalidateQueries(); onClose() } })
   return (
     <Modal wide title={tx('נתוני חישוב · {0}', projectName)} onClose={onClose}
       footer={<><Btn onClick={onClose}>{tx('ביטול')}</Btn><Btn variant="primary" disabled={save.isPending} onClick={() => save.mutate()}>{tx('שמירה')}</Btn></>}>

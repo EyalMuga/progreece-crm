@@ -1,7 +1,8 @@
 import { tx } from '../lib/i18n'
 import { useEffect, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { ArrowRight, Check, ExternalLink, FileText, Lock, Pencil, RotateCcw, SlidersHorizontal, UserRound, X } from 'lucide-react'
+import { ArrowRight, Check, ExternalLink, FileText, Lock, Pencil, RotateCcw, Share2, SlidersHorizontal, UserRound, X } from 'lucide-react'
+import ShareLinks from './ShareLinks'
 import { api } from '../lib/api'
 import { useApp } from '../lib/store'
 import type { CalcModel, FloorArea, FloorPlan, Opportunity, Project, Unit, UnitRent } from '../lib/types'
@@ -37,6 +38,7 @@ export default function MeetingMode({ project, buildings, building, setBuilding,
   // פרמטרים שהותאמו ללקוח הזה (למשל מס רכישה אחר, בלי ניהול). null = של החברה/הפרויקט
   const [mCalc, setMCalc] = useState<CalcModel | null>(null)
   const [calcOpen, setCalcOpen] = useState(false)
+  const [shareOpen, setShareOpen] = useState(false)
   const [draft, setDraft] = useState<CalcModel>(base)
   const calc = mCalc ?? base
   const [cardId, setCardId] = useState<string | null>(null)
@@ -47,14 +49,14 @@ export default function MeetingMode({ project, buildings, building, setBuilding,
   useEffect(() => {
     const h = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return
-      if (calcOpen || picker) return
+      if (calcOpen || picker || shareOpen) return
       if (editing) setEditing(false)
       else if (cardId) setCardId(null)
       else onClose()
     }
     window.addEventListener('keydown', h)
     return () => window.removeEventListener('keydown', h)
-  }, [cardId, editing, calcOpen, picker, onClose])
+  }, [cardId, editing, calcOpen, picker, shareOpen, onClose])
   useEffect(() => { setCardId(null); setEditing(false) }, [floor, building])
 
   const eff = (u: Unit): Unit => ({ ...u, ...ov[u.id] })
@@ -94,6 +96,7 @@ export default function MeetingMode({ project, buildings, building, setBuilding,
                 <button type="button" onClick={() => setClient(null)} className="rounded p-0.5 text-slate-500 hover:text-ink" aria-label={tx('הסרת הלקוח')}><X size={13} /></button>
               </span>
             : <button type="button" onClick={() => setPicker({})} className="flex items-center gap-1.5 rounded-full border border-dashed border-slate-400 px-3 py-1 text-sm text-slate-700 hover:border-brand hover:text-brand"><UserRound size={14} />{tx('בחירת לקוח לפגישה')}</button>}
+          <button type="button" onClick={() => setShareOpen(true)} className="flex items-center gap-1.5 rounded-full border border-line px-3 py-1 text-sm text-slate-700 hover:border-slate-400"><Share2 size={14} />{client ? tx('שליחת הדף ל{0}', client.name.split(' ')[0]) : tx('שיתוף זמינות')}</button>
           <button type="button" onClick={() => { setDraft(calc); setCalcOpen(true) }} className={`flex items-center gap-1.5 rounded-full border px-3 py-1 text-sm ${mCalc ? 'border-[#f5d9a8] bg-[#fff7e6] text-[#9a5b00]' : 'border-line text-slate-700 hover:border-slate-400'}`}>
             <SlidersHorizontal size={14} />{mCalc ? tx('חישוב מותאם ללקוח') : tx('פרמטרי חישוב')}
           </button>
@@ -182,6 +185,7 @@ export default function MeetingMode({ project, buildings, building, setBuilding,
             )}
         </aside>
       </div>
+      {shareOpen && <ShareLinks project={project} preset={client} onClose={() => setShareOpen(false)} />}
       {picker && (
         <Modal title={tx('בחירת לקוח לפגישה')} onClose={() => setPicker(null)}>
           <p className="mb-3 text-sm text-slate-600">{tx('שריון דירה והצעת מחיר יירשמו בכרטיס של הלקוח שנבחר.')}</p>

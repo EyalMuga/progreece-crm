@@ -1,6 +1,6 @@
 import { tx, isEn } from './i18n'
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
-import type { Api, ConvRow, ContactDoc, ContactScore, SegmentRow, LatestLead, Account, Activity, AuditEntry, Contact, ContactPerson, Invite, Lead, LeadQuery, LeadRow, Lookups, Opportunity, ReportRow, Session, Summary, User, Message, WaChat, WaStatus } from './types'
+import type { Api, ConvRow, ContactDoc, ContactScore, SegmentRow, LatestLead, Account, Activity, AuditEntry, Contact, ContactPerson, Invite, Lead, LeadQuery, LeadRow, Lookups, Opportunity, ReportRow, Session, Summary, User, Message, WaChat, WaStatus, ShareLink, SharePayload } from './types'
 
 function check<T>(res: { data: T | null; error: { message: string } | null }): T {
   if (res.error) throw new Error(res.error.message)
@@ -373,6 +373,14 @@ export function createSupabaseApi(url: string, anonKey: string): Api {
       if (q.contactId) qb = qb.eq('contact_id', q.contactId)
       return check(await qb.order('created_at', { ascending: false }).limit(1000)) as Opportunity[]
     },
+
+    async listShareLinks(projectId) {
+      const rows = check(await sb.from('share_links').select('*, contact:contacts(full_name)').eq('project_id', projectId).is('deleted_at', null).order('created_at', { ascending: false })) as (ShareLink & { contact?: { full_name: string } | null })[]
+      return rows.map(({ contact, ...r }) => ({ ...r, contact_name: contact?.full_name ?? null }))
+    },
+    async createShareLink(l) { return check(await sb.from('share_links').insert(l).select().single()) as ShareLink },
+    async revokeShareLink(id) { check(await sb.from('share_links').update({ deleted_at: new Date().toISOString() }).eq('id', id).select('id')) },
+    async shareView(token) { return check(await sb.rpc('share_view', { p_token: token })) as SharePayload | null },
 
     subscribe(cb) {
       const ch = sb.channel('crm-live')

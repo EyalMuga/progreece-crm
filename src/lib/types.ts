@@ -170,6 +170,16 @@ export interface Unit {
 export interface FloorArea { id: string; points: [number, number][]; units: Record<string, string> }
 /** תוכנית קומה (שרטוט) שעליה מסמנים את הדירות; floors: הקומות שבנויות לפיה */
 export interface FloorPlan { id: string; project_id: string; building: string | null; name: string; image_url: string; floors: number[]; areas: FloorArea[] }
+/** קישור לדף זמינות למשקיעים: כללי לפרויקט או אישי ללקוח (אז הצפיות נרשמות בכרטיס שלו) */
+export interface ShareLink { id: string; project_id: string; contact_id: string | null; contact_name?: string | null; token: string; show_prices: boolean; views: number; last_viewed_at: string | null; created_at: string }
+/** מה שהדף הציבורי מקבל */
+export interface SharePayload {
+  project: { name: string; city?: string | null; description?: string | null }
+  company: { name: string; logo_url?: string | null }
+  agent: { name: string; phone?: string | null } | null
+  show_prices: boolean; calc: unknown
+  units: Unit[]; plans: FloorPlan[]
+}
 export interface RentScenario { night?: number | null; occ?: number | null }
 /** צפי שכירות לדירה: לטווח קצר (שלושה תרחישים: מחיר ללילה ואחוז תפוסה) או לטווח ארוך (שכר דירה חודשי) */
 export interface UnitRent { mode?: 'short' | 'long'; short?: { low?: RentScenario; mid?: RentScenario; high?: RentScenario }; long?: { monthly?: number | null } }
@@ -321,6 +331,11 @@ export interface Api {
   createInterfaceKey(interfaceId: string): Promise<{ key: string; url: string }>
   auditLog(from: string, to: string): Promise<(AuditEntry & { contact_id: string | null })[]>
   listOpportunities(q: { status?: Opportunity['status']; ownerIds?: string[]; contactId?: string; unitIds?: string[] }): Promise<Opportunity[]>
+  listShareLinks(projectId: string): Promise<ShareLink[]>
+  createShareLink(l: { project_id: string; contact_id: string | null; show_prices: boolean }): Promise<ShareLink>
+  revokeShareLink(id: string): Promise<void>
+  /** הדף הציבורי (בלי כניסה): null אם הקישור לא קיים או בוטל */
+  shareView(token: string): Promise<SharePayload | null>
 
   /** עדכוני זמן אמת: נקרא כשיש שינוי בטבלה */
   subscribe(cb: (table: 'leads' | 'activities' | 'contacts' | 'messages', event: 'INSERT' | 'UPDATE') => void): () => void

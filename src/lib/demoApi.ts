@@ -1,7 +1,7 @@
 // מצב הדגמה: אותו ממשק כמו Supabase, עם נתוני דוגמה בזיכרון. שום דבר לא נשמר.
 import type {
   Api, Account, Activity, ActivityInput, AuditEntry, Contact, ContactInput, ContactPerson, Goal, Interface, Invite, Lead, LeadQuery, LeadRow, Lookups, Opportunity, ReportDim, ReportRow, Session, SettingsTable, Summary, Unit, User, Project, Message, WaChat,
-  ConvRow, FloorPlan } from './types'
+  ConvRow, FloorPlan, ShareLink } from './types'
 
 let seed = 42
 const rnd = () => { seed = (seed * 1664525 + 1013904223) % 4294967296; return seed / 4294967296 }
@@ -65,6 +65,7 @@ for (const p of projects) for (const b of ['A', 'B']) for (let f = 1; f <= 4; f+
 const opportunities: Opportunity[] = []
 // תוכנית קומה לדוגמה (בניין A, קומות 1-4): שלוש דירות לאורך מסדרון
 const demoFloorSvg = `<svg xmlns='http://www.w3.org/2000/svg' width='1000' height='600' viewBox='0 0 1000 600'><rect width='1000' height='600' fill='#fff'/><g fill='none' stroke='#222' stroke-width='8'><rect x='40' y='40' width='920' height='520'/><line x1='360' y1='40' x2='360' y2='420'/><line x1='680' y1='40' x2='680' y2='420'/><line x1='40' y1='420' x2='960' y2='420'/></g><g fill='none' stroke='#555' stroke-width='3'><line x1='200' y1='40' x2='200' y2='250'/><line x1='40' y1='250' x2='200' y2='250'/><line x1='520' y1='40' x2='520' y2='230'/><line x1='520' y1='230' x2='680' y2='230'/><line x1='820' y1='40' x2='820' y2='260'/><line x1='680' y1='260' x2='820' y2='260'/><rect x='450' y='450' width='100' height='80'/></g><g fill='#9aa5b1' font-family='Arial' font-size='22'><text x='60' y='80'>BED</text><text x='230' y='330'>LIVING</text><text x='380' y='80'>BED</text><text x='560' y='330'>LIVING</text><text x='700' y='80'>BED</text><text x='850' y='330'>LIVING</text><text x='465' y='497'>STAIRS</text><text x='120' y='497'>CORRIDOR</text></g></svg>`
+const shareLinks: ShareLink[] = []
 const floorPlans: FloorPlan[] = projects.slice(0, 1).map((p) => {
   const pos: [number, number][] = [[40 / 1000, 360 / 1000], [360 / 1000, 680 / 1000], [680 / 1000, 960 / 1000]]
   return {
@@ -692,6 +693,19 @@ export const demoApi: Api = {
       .sort((a, b) => (a.created_at < b.created_at ? 1 : -1)).map(oppView))
   },
 
+  async listShareLinks(projectId) { return wait(shareLinks.filter((l) => l.project_id === projectId).map((l) => ({ ...l, contact_name: contacts.find((c) => c.id === l.contact_id)?.full_name ?? null }))) },
+  async createShareLink(l) { const r: ShareLink = { id: uid(), token: uid().replace(/-/g, '').padEnd(32, '0'), views: 0, last_viewed_at: null, created_at: iso(new Date()), ...l }; shareLinks.unshift(r); return wait(r) },
+  async revokeShareLink(id) { const i = shareLinks.findIndex((l) => l.id === id); if (i >= 0) shareLinks.splice(i, 1) },
+  async shareView(token) {
+    // בהדגמה גם "demo" פותח את הדף של הפרויקט הראשון
+    const l = shareLinks.find((x) => x.token === token) ?? (token === 'demo' ? { project_id: projects[0].id, show_prices: true, contact_id: null } as ShareLink : null)
+    if (!l) return wait(null)
+    if ('id' in l && l.id) { l.views++; l.last_viewed_at = iso(new Date()) }
+    const p = projects.find((x) => x.id === l.project_id)!
+    return wait({ project: { name: p.name, city: p.city, description: p.description }, company: { name: account.name, logo_url: account.logo_url }, agent: { name: users[0].full_name, phone: users[0].phone ?? '0501234567' },
+      show_prices: l.show_prices, calc: p.calc ?? account.settings?.calc ?? null,
+      units: units.filter((u) => u.project_id === p.id).map((u) => (l.show_prices ? u : { ...u, list_price: null, rent: {} })), plans: floorPlans.filter((f) => f.project_id === p.id) })
+  },
   listInvites: () => wait(invites),
   async createInvite(i) { invites.push({ id: uid(), accepted_at: null, ...i }) },
   async deleteInvite(id) { const i = invites.findIndex((x) => x.id === id); if (i >= 0) invites.splice(i, 1) },
