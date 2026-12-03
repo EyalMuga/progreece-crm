@@ -1,7 +1,8 @@
 import { tx } from '../lib/i18n'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Check, ChevronDown, ChevronUp, Pencil, Plus, Trash2, Upload } from 'lucide-react'
+import { Check, ChevronDown, ChevronUp, FileText, Pencil, Plus, Presentation, Trash2, Upload, X } from 'lucide-react'
+import { createPortal } from 'react-dom'
 import { api } from '../lib/api'
 import { useApp } from '../lib/store'
 import type { FloorArea, FloorPlan, Project, Unit } from '../lib/types'
@@ -18,8 +19,9 @@ const parseFloors = (s: string) => [...new Set(s.split(/[,\s]+/).flatMap((p) => 
 
 /** בחירת דירה מתוך שרטוט הקומה. ניווט כמו בבניין: רשימת הקומות מהגבוהה לנמוכה בצד, חיצים וקיצורי מקלדת (↑ ↓).
  *  כל קומה מקבלת שרטוט משלה, או שקומה טיפוסית אחת משמשת כמה קומות. מנהל מסמן נקודה על כל דירה פעם אחת. */
-export default function FloorPlanView({ project, units, picked, onUnit }: { project: Project; units: Unit[]; picked: string[]; onUnit: (u: Unit) => void }) {
+export default function FloorPlanView({ project, units, picked, onUnit, onToggle, onQuote }: { project: Project; units: Unit[]; picked: string[]; onUnit: (u: Unit) => void; onToggle: (id: string) => void; onQuote: () => void }) {
   const { isManager } = useApp()
+  const [meeting, setMeeting] = useState(false)
   const qc = useQueryClient()
   const plans = useQuery({ queryKey: ['floor_plans', project.id], queryFn: () => api.listRows<FloorPlan>('floor_plans', { project_id: project.id }) })
   const [building, setBuilding] = useState<string | null>(null)
@@ -59,6 +61,7 @@ export default function FloorPlanView({ project, units, picked, onUnit }: { proj
         {buildings.length > 1 && buildings.map((x) => <button key={x} onClick={() => { setBuilding(x); setFloor(null); setEditing(false) }} className={`rounded-full border px-3 py-1 text-sm ${b === x ? 'border-ink bg-rail text-white' : 'border-line bg-white text-ink'}`}>{x ? tx('בניין {0}', x) : tx('ללא בניין')}</button>)}
         {plan && <span className="text-sm text-slate-500">{plan.name}{plan.floors.length > 1 ? ` · ${tx('משמשת קומות {0}', plan.floors.join(', '))}` : ''}</span>}
         <div className="ms-auto flex gap-2">
+          {plan && !editing && <Btn size="sm" variant="primary" onClick={() => setMeeting(true)}><Presentation size={14} />{tx('מצב פגישה')}</Btn>}
           {isManager && plan && <Btn size="sm" variant={editing ? 'primary' : undefined} onClick={() => setEditing(!editing)}>{editing ? <><Check size={14} />{tx('סיום סימון')}</> : <><Pencil size={14} />{tx('סימון דירות')}</>}</Btn>}
           {isManager && <Btn size="sm" onClick={() => setAdding(true)}><Plus size={14} />{tx('העלאת שרטוטים')}</Btn>}
         </div>
@@ -87,13 +90,88 @@ export default function FloorPlanView({ project, units, picked, onUnit }: { proj
         </div>
       )}
       {save.error != null && <div className="mt-2"><ErrorNote error={save.error} /></div>}
+      {meeting && plan && createPortal(
+        <MeetingMode project={project} buildings={buildings} building={b} setBuilding={(x) => { setBuilding(x); setFloor(null) }} floors={floors} floor={cur} setFloor={setFloor} plan={plan}
+          floorName={floorName} free={free} byId={byId} units={units} picked={picked} onToggle={onToggle} onQuote={() => { setMeeting(false); onQuote() }} onClose={() => setMeeting(false)} />, document.body)}
       {adding && <AddPlans projectId={project.id} building={b} taken={floors} onClose={() => setAdding(false)} onDone={(firstFloor) => { setAdding(false); if (firstFloor != null) setFloor(firstFloor); setEditing(true); void qc.invalidateQueries({ queryKey: ['floor_plans', project.id] }) }} />}
     </div>
   )
 }
 
+/** מצב פגישה: מסך מלא ונקי להצגה ללקוח. קומות גדולות בצד, נקודות גדולות, ולחיצה על דירה מציגה כרטיס עם הפרטים.
+ *  אפשר להסתיר מחירים ולהבליט רק את הפנויות, ולבחור דירות להצעת מחיר תוך כדי הפגישה. */
+function MeetingMode({ project, buildings, building, setBuilding, floors, floor, setFloor, plan, floorName, free, byId, units, picked, onToggle, onQuote, onClose }: {
+  project: Project; buildings: string[]; building: string; setBuilding: (b: string) => void; floors: number[]; floor: number | null; setFloor: (f: number) => void; plan: FloorPlan
+  floorName: (f: number) => string; free: (f: number) => number; byId: Map<string, Unit>; units: Unit[]; picked: string[]; onToggle: (id: string) => void; onQuote: () => void; onClose: () => void
+}) {
+  const [card, setCard] = useState<Unit | null>(null)
+  const [prices, setPrices] = useState(true)
+  const [onlyFree, setOnlyFree] = useState(false)
+  useEffect(() => {
+    const h = (e: KeyboardEvent) => { if (e.key === 'Escape') { if (card) setCard(null); else onClose() } }
+    window.addEventListener('keydown', h)
+    return () => window.removeEventListener('keydown', h)
+  }, [card, onClose])
+  useEffect(() => { setCard(null) }, [floor, building])
+  const inB = units.filter((u) => !building || (u.building ?? '') === building)
+  const counts = (Object.keys(statusColor) as Unit['status'][]).map((k) => [k, inB.filter((u) => u.status === k).length] as const)
+  const q = card ? quote(card, project.calc) : null
+  return (
+    <div className="fixed inset-0 z-[60] flex flex-col bg-[#eef1f5]" role="dialog" aria-label={tx('מצב פגישה')}>
+      <header className="flex flex-wrap items-center gap-3 border-b border-line bg-white px-5 py-3">
+        <b className="text-lg text-ink">{project.name}</b>
+        {buildings.length > 1 && buildings.map((x) => <button key={x} onClick={() => setBuilding(x)} className={`rounded-full border px-3 py-1 text-sm ${building === x ? 'border-ink bg-rail text-white' : 'border-line bg-white text-ink'}`}>{x ? tx('בניין {0}', x) : tx('ללא בניין')}</button>)}
+        <div className="flex flex-wrap gap-3 text-sm text-slate-600">{counts.map(([k, n]) => <span key={k} className="flex items-center gap-1.5"><span className="h-3 w-3 rounded-full" style={{ background: statusColor[k][0] }} />{statusColor[k][1]} <b className="text-ink">{n}</b></span>)}</div>
+        <div className="ms-auto flex flex-wrap items-center gap-3 text-sm">
+          <label className="flex items-center gap-1.5"><input type="checkbox" checked={onlyFree} onChange={(e) => setOnlyFree(e.target.checked)} />{tx('להבליט רק פנויות')}</label>
+          <label className="flex items-center gap-1.5"><input type="checkbox" checked={prices} onChange={(e) => setPrices(e.target.checked)} />{tx('להציג מחירים')}</label>
+          {picked.length > 0 && <Btn variant="primary" onClick={onQuote}><FileText size={15} />{tx('הצעת מחיר ({0})', picked.length)}</Btn>}
+          <button onClick={onClose} className="rounded-md p-2 text-slate-500 hover:bg-sand" aria-label={tx('סגירה')}><X size={20} /></button>
+        </div>
+      </header>
+      <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-3 sm:p-4 lg:flex-row lg:gap-4 lg:overflow-hidden">
+        <nav aria-label={tx('קומות')} className="flex shrink-0 gap-2 overflow-x-auto lg:w-44 lg:flex-col lg:overflow-y-auto">
+          {floors.map((f) => { const n = free(f); return (
+            <button key={f} type="button" onClick={() => setFloor(f)} aria-current={f === floor}
+              className={`flex shrink-0 items-center justify-between gap-3 rounded-xl border px-4 py-3 text-start text-base transition ${f === floor ? 'border-rail bg-rail text-white shadow-lg' : 'border-line bg-white text-ink hover:border-brand'}`}>
+              <span className="font-bold">{floorName(f)}</span>
+              <span className={`rounded-full px-2 text-xs ${f === floor ? 'bg-white/15 text-white' : n ? 'bg-[#eff8e2] text-[#4f8212]' : 'bg-slate-100 text-slate-400'}`}>{n ? tx('{0} פנויות', n) : tx('אין פנויות')}</span>
+            </button>) })}
+        </nav>
+        <div className="flex min-w-0 shrink-0 items-center justify-center overflow-auto rounded-2xl bg-white p-3 shadow-sm lg:min-h-0 lg:flex-1 lg:shrink">
+          <LivePlan key={`${plan.id}-${floor}`} plan={plan} floor={floor} byId={byId} picked={picked} onUnit={setCard} calc={project.calc} big dimTaken={onlyFree} active={card?.id ?? null} />
+        </div>
+        {card && q && (
+          <aside className="w-full shrink-0 rounded-2xl bg-white p-5 shadow-sm lg:w-[340px] lg:overflow-y-auto">
+            <div className="flex items-start justify-between">
+              <div><div className="text-2xl font-bold text-ink">{tx('דירה {0}', card.unit_number)}</div><div className="text-sm text-slate-500">{floor != null ? floorName(floor) : ''}{card.unit_type ? ` · ${card.unit_type}` : ''}</div></div>
+              <span className="rounded-full px-3 py-1 text-sm font-semibold text-white" style={{ background: statusColor[card.status][0] }}>{statusColor[card.status][1]}</span>
+            </div>
+            <dl className="mt-4 grid grid-cols-2 gap-2 text-sm">
+              {([[tx('חדרים'), card.rooms], [tx('ברוטו'), card.sqm && tx('{0} מ"ר', card.sqm)], [tx('נטו'), card.net_sqm && tx('{0} מ"ר', card.net_sqm)], [tx('מרפסת'), card.balcony_sqm && tx('{0} מ"ר', card.balcony_sqm)]] as [string, unknown][]).filter(([, v]) => v).map(([k, v]) => (
+                <div key={k} className="rounded-lg bg-[#f6f8fb] px-3 py-2"><dt className="text-xs text-slate-500">{k}</dt><dd className="font-semibold text-ink">{String(v)}</dd></div>
+              ))}
+            </dl>
+            {prices && card.list_price ? <div className="mt-3 rounded-lg bg-[#eef4ff] px-3 py-2.5"><div className="text-xs text-slate-500">{tx('מחיר')}</div><div className="text-2xl font-bold text-[#1d4ed8]">{eur(card.list_price)}</div></div> : null}
+            {q.scenarios.length > 0 && (
+              <div className="mt-3 grid grid-cols-3 gap-1.5 text-center">
+                {[...q.scenarios].map((sc) => <div key={sc.key} className="rounded-lg border border-line px-1 py-2"><div className="text-[11px] text-slate-500">{sc.key === 'low' ? tx('שמרני') : sc.key === 'mid' ? tx('ריאלי') : tx('אופטימי')}</div><div className="text-base font-bold" style={{ color: sc.key === 'low' ? '#c2410c' : sc.key === 'mid' ? '#1d4ed8' : '#15803d' }}>{sc.netYield}%</div><div className="text-[10.5px] text-slate-400">{tx('תשואה נטו')}</div></div>)}
+              </div>
+            )}
+            {!q.scenarios.length && q.long && <div className="mt-3 text-sm text-slate-600">{tx('השכרה לטווח ארוך · תשואה נטו {0}%', q.long.netYield)}</div>}
+            {card.plan_url && !/\.pdf($|\?)/i.test(card.plan_url) && <a href={card.plan_url} target="_blank" rel="noreferrer"><img src={card.plan_url} alt={tx('תוכנית הדירה')} className="mt-3 max-h-56 w-full rounded-lg border border-line object-contain" /></a>}
+            {card.status === 'available'
+              ? <Btn variant={picked.includes(card.id) ? undefined : 'primary'} className="mt-4 w-full" onClick={() => onToggle(card.id)}>{picked.includes(card.id) ? tx('הוסרה מהצעת המחיר') : tx('הוספה להצעת מחיר')}</Btn>
+              : <p className="mt-4 text-center text-sm text-slate-400">{card.status === 'sold' ? tx('הדירה נמכרה') : tx('הדירה שמורה')}</p>}
+          </aside>
+        )}
+      </div>
+    </div>
+  )
+}
+
 /** השרטוט עם נקודה צבעונית על כל דירה (לפי סטטוס). מעבר עכבר מראה פרטים, לחיצה פותחת או בוחרת */
-function LivePlan({ plan, floor, byId, picked, onUnit, calc }: { plan: FloorPlan; floor: number | null; byId: Map<string, Unit>; picked: string[]; onUnit: (u: Unit) => void; calc?: Project['calc'] }) {
+function LivePlan({ plan, floor, byId, picked, onUnit, calc, big, dimTaken, active }: { plan: FloorPlan; floor: number | null; byId: Map<string, Unit>; picked: string[]; onUnit: (u: Unit) => void; calc?: Project['calc']; big?: boolean; dimTaken?: boolean; active?: string | null }) {
   const [hover, setHover] = useState<{ u: Unit; x: number; y: number } | null>(null)
   const box = useRef<HTMLDivElement>(null)
   const areas = plan.areas.map((a) => ({ a, u: byId.get(a.units[String(floor)] ?? '') })).filter((x) => x.u) as { a: FloorArea; u: Unit }[]
@@ -101,14 +179,14 @@ function LivePlan({ plan, floor, byId, picked, onUnit, calc }: { plan: FloorPlan
   return (
     <div>
       <div ref={box} className="relative mx-auto w-fit max-w-full select-none" onMouseLeave={() => setHover(null)}>
-        <img src={plan.image_url} alt={plan.name} className="block max-h-[72vh] max-w-full rounded-lg border border-line" draggable={false} />
+        <img src={plan.image_url} alt={plan.name} className={`block max-w-full rounded-lg border border-line ${big ? 'max-h-[calc(100vh-150px)]' : 'max-h-[72vh]'}`} draggable={false} />
         {areas.map(({ a, u }) => {
           const [cx, cy] = centroid(a.points), on = picked.includes(u.id), c = statusColor[u.status][0]
           return (
             <button key={a.id} type="button" onClick={() => onUnit(u)} aria-label={tx('דירה {0}', u.unit_number)}
-              onMouseMove={(e) => { const r = box.current!.getBoundingClientRect(); setHover({ u, x: e.clientX - r.left, y: e.clientY - r.top }) }}
-              className="group absolute flex -translate-x-1/2 -translate-y-1/2 flex-col items-center" style={{ left: `${cx * 100}%`, top: `${cy * 100}%` }}>
-              <span className={`flex h-9 min-w-9 items-center justify-center rounded-full border-[3px] border-white px-1.5 text-[12px] font-bold text-white shadow-[0_2px_8px_rgb(15_23_42/0.35)] transition-transform group-hover:scale-110 ${on ? 'ring-4 ring-brand' : ''}`} style={{ background: c }}>{u.unit_number}</span>
+              onMouseMove={big ? undefined : (e) => { const r = box.current!.getBoundingClientRect(); setHover({ u, x: e.clientX - r.left, y: e.clientY - r.top }) }}
+              className={`group absolute flex -translate-x-1/2 -translate-y-1/2 flex-col items-center transition-opacity ${dimTaken && u.status !== 'available' ? 'opacity-35' : ''}`} style={{ left: `${cx * 100}%`, top: `${cy * 100}%` }}>
+              <span className={`flex items-center justify-center rounded-full border-[3px] border-white font-bold text-white shadow-[0_2px_8px_rgb(15_23_42/0.35)] transition-transform group-hover:scale-110 ${big ? 'h-12 min-w-12 px-2 text-[15px]' : 'h-9 min-w-9 px-1.5 text-[12px]'} ${on ? 'ring-4 ring-brand' : ''} ${active === u.id ? 'scale-110 ring-4 ring-ink/70' : ''}`} style={{ background: c }}>{u.unit_number}</span>
             </button>
           )
         })}

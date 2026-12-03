@@ -73,7 +73,7 @@ export default function Inventory() {
         <span className="text-slate-500">{tx('סה"כ')} {units.length} {tx('יחידות · שווי מלאי פנוי')} {eur(units.filter((u) => u.status === 'available').reduce((s, u) => s + (u.list_price ?? 0), 0)) || '€0'}</span>
       </div>
       {q.error != null && <ErrorNote error={q.error} />}
-      {view === 'plan' && project && !q.isLoading ? <FloorPlanView project={project} units={units} picked={picked} onUnit={open} />
+      {view === 'plan' && project && !q.isLoading ? <FloorPlanView project={project} units={units} picked={picked} onUnit={open} onToggle={toggle} onQuote={() => setQuoteIds(picked)} />
         : q.isLoading ? <Spinner /> : units.length === 0 ? <div className="card"><Empty title={tx('אין יחידות ב-{0}', project?.name ?? tx('פרויקט'))} action={isManager ? <Btn size="sm" onClick={() => setEdit(blank(pid))}>{tx('הוספת יחידה')}</Btn> : undefined} /></div>
         : view === 'map' ? (
           <div className="grid gap-4 lg:grid-cols-2">
