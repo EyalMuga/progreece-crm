@@ -11,6 +11,7 @@ export interface AccountSettings {
   auto_whatsapp?: { on?: boolean; text?: string; returning?: boolean; workspaces?: string[] }   // הודעת וואטסאפ אוטומטית לכל ליד חדש
   signing_in_stats?: { on?: boolean }                   // לספור מפגשי חתימה בסטטיסטיקות הפגישות (כבוי כברירת מחדל)
   onboarded?: boolean                                   // אשף ההקמה הושלם
+  calc?: CalcModel                                      // פרמטרי החישוב של החברה (עלויות רכישה, הוצאות השכרה)
 }
 export interface Account { id: string; name: string; logo_url?: string | null; timezone: string; default_country_code: string; currency?: string; auto_assign?: boolean; settings?: AccountSettings }
 export interface User {
@@ -30,7 +31,7 @@ export interface Project {
   lead_mode?: ProjectLeadMode; lead_rep_id?: string | null; team_ids?: string[]; separate_leads?: boolean
   /** סביבת עבודה (מקור לידים נפרד) ולא בניין במלאי. רק אלה מופיעות בבורר שבסרגל העליון */
   is_workspace?: boolean
-  calc?: ProjectCalc
+  calc?: CalcModel | null   // null = לפי הפרמטרים של החברה
   description?: string | null
 }
 export interface SmsTemplate { id: string; name: string; body: string; sort_order: number; is_active: boolean }
@@ -172,11 +173,18 @@ export interface FloorPlan { id: string; project_id: string; building: string | 
 export interface RentScenario { night?: number | null; occ?: number | null }
 /** צפי שכירות לדירה: לטווח קצר (שלושה תרחישים: מחיר ללילה ואחוז תפוסה) או לטווח ארוך (שכר דירה חודשי) */
 export interface UnitRent { mode?: 'short' | 'long'; short?: { low?: RentScenario; mid?: RentScenario; high?: RentScenario }; long?: { monthly?: number | null } }
-/** נתוני החישוב של פרויקט, באחוזים (3.09 = 3.09%) */
-export interface ProjectCalc {
-  tax_pct?: number; lawyer_pct?: number; notary_pct?: number; broker_pct?: number; vat_pct?: number
-  furnish_per_sqm?: number; mgmt_pct?: number; extra_pct?: number; days?: number; price_includes_costs?: boolean
+/** שורת חישוב: עלות רכישה (אחוז משווי הנכס נטו, סכום קבוע או לפי מ"ר ברוטו) או הוצאת השכרה (אחוז מההכנסה או סכום לשנה) */
+export interface CalcLine { id: string; label: string; kind: 'pct' | 'fixed' | 'per_sqm'; value: number; vat?: boolean; on?: boolean }
+/** הפרמטרים של החברה לחישוב הצעות מחיר ותשואות. נשמר בהגדרות החברה; פרויקט יכול לקבל פרמטרים משלו */
+export interface CalcModel {
+  vat_pct: number
+  price_includes_costs: boolean
+  purchase: CalcLine[]
+  short: { days: number; lines: CalcLine[] }
+  long: { lines: CalcLine[] }
 }
+/** @deprecated השם הישן; נשאר לתאימות */
+export type ProjectCalc = CalcModel
 /** שורה בדוח זמני המרה: מתי נכנס, מתי נפגש לראשונה, מתי רכש, וכמה פגישות ופניות היו בדרך */
 export interface ConvRow {
   id: string; name: string; phone: string | null; owner_id: string | null; media_id: string | null

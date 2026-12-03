@@ -1,16 +1,16 @@
 import { tx } from '../lib/i18n'
 import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { FileText, Printer, X } from 'lucide-react'
+import { FileText, Printer, RotateCcw, SlidersHorizontal, X } from 'lucide-react'
 import { useApp } from '../lib/store'
-import type { Project, Unit } from '../lib/types'
-import { quote, withDefaults, type CostLine, type ScenarioResult } from '../lib/quote'
-import { Btn } from './ui'
+import type { CalcModel, Project, Unit } from '../lib/types'
+import { lineValue, quote, type LineResult, type ScenarioResult } from '../lib/quote'
+import { Btn, Modal } from './ui'
+import CalcModelEditor from './CalcModelEditor'
 
 const money = (n: number) => `€${Math.round(n).toLocaleString('en-US')}`
 const pct = (n: number) => `${n.toFixed(2)}%`
 const isPdf = (url?: string | null) => !!url && /\.pdf($|\?)/i.test(url)
-const lineLabel: Record<CostLine['key'], string> = { net: tx('שווי הנכס (נטו)'), tax: tx('מס רכישה'), lawyer: tx('עורך דין'), notary: tx('נוטריון'), broker: tx('תיווך'), furnish: tx('ריהוט') }
 const tone = {
   low: { name: tx('תרחיש שמרני'), border: '#c2410c', head: '#fff4ea', text: '#c2410c' },
   mid: { name: tx('תרחיש ריאלי'), border: '#1d4ed8', head: '#eef4ff', text: '#1d4ed8' },
@@ -19,13 +19,17 @@ const tone = {
 
 /** הצעת מחיר למשקיע, כמו קובץ ה-PDF: עמוד חישוב, עמוד תרחישים ועמוד תוכנית לכל דירה.
  *  במסך עוברים בין הדירות; בהדפסה (או שמירה כ-PDF) יוצאות כל הדירות שנבחרו, אחת אחרי השנייה. */
-export default function QuoteView({ project, units, onClose }: { project: Project; units: Unit[]; onClose: () => void }) {
+export default function QuoteView({ project, units, calc, onClose }: { project: Project; units: Unit[]; calc: CalcModel; onClose: () => void }) {
   const { account } = useApp()
+  // אפשר להתאים את הפרמטרים ללקוח (למשל מס רכישה אחר) רק בהצעה הזו
+  const [model, setModel] = useState<CalcModel>(calc)
+  const [custom, setCustom] = useState(false)
+  const [draft, setDraft] = useState<CalcModel | null>(null)
   const [active, setActive] = useState(units[0]?.id ?? '')
   const [client, setClient] = useState('')
   const sorted = [...units].sort((a, b) => a.unit_number.localeCompare(b.unit_number, undefined, { numeric: true }))
   useEffect(() => {
-    const h = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
+    const h = (e: KeyboardEvent) => e.key === 'Escape' && !document.querySelector('[role=dialog][aria-modal=true] .calc-editor') && onClose()
     window.addEventListener('keydown', h)
     const prev = document.title
     document.title = `${account.name} - ${project.name} - ${tx('הצעת מחיר')}`
@@ -46,27 +50,38 @@ export default function QuoteView({ project, units, onClose }: { project: Projec
           {sorted.map((u) => <button key={u.id} onClick={() => setActive(u.id)} className={`rounded-full border px-3 py-1 text-sm ${active === u.id ? 'border-brand bg-brand text-white' : 'border-line bg-white text-ink hover:border-brand'}`}>{tx('דירה {0}', u.unit_number)}</button>)}
         </div>
         <input className="field ms-auto !h-9 !w-48" placeholder={tx('עבור (שם המשקיע, לא חובה)')} value={client} onChange={(e) => setClient(e.target.value)} />
+        <Btn onClick={() => setDraft(model)} className={custom ? '!border-[#f5d9a8] !bg-[#fff7e6] !text-[#9a5b00]' : ''}><SlidersHorizontal size={15} />{custom ? tx('חישוב מותאם ללקוח') : tx('פרמטרי חישוב')}</Btn>
         <Btn variant="primary" onClick={print}><Printer size={15} />{sorted.length > 1 ? tx('הדפסה / PDF ({0} דירות)', sorted.length) : tx('הדפסה / PDF')}</Btn>
         <button onClick={onClose} className="rounded-md p-2 text-slate-500 hover:bg-sand" aria-label={tx('סגירה')}><X size={18} /></button>
       </div>
       <div className="quote-scroll flex-1 overflow-y-auto py-6">
-        {sorted.map((u) => <UnitQuote key={u.id} u={u} project={project} client={client} logo={account.logo_url} company={account.name} hidden={u.id !== active} />)}
+        {sorted.map((u) => <UnitQuote key={u.id} u={u} c={model} project={project} client={client} logo={account.logo_url} company={account.name} hidden={u.id !== active} />)}
       </div>
+      {draft && (
+        <Modal wide title={tx('פרמטרי חישוב להצעה הזו')} onClose={() => setDraft(null)}
+          footer={<>{custom && <Btn className="me-auto" onClick={() => { setModel(calc); setCustom(false); setDraft(null) }}><RotateCcw size={14} />{tx('חזרה לפרמטרי החברה')}</Btn>}<Btn onClick={() => setDraft(null)}>{tx('ביטול')}</Btn><Btn variant="primary" onClick={() => { setModel(draft); setCustom(true); setDraft(null) }}>{tx('החלה בהצעה')}</Btn></>}>
+          <div className="calc-editor">
+            <p className="mb-4 rounded-lg bg-[#f4f7f9] px-3 py-2 text-xs text-slate-600">{tx('השינויים חלים רק על הצעת המחיר הזו. הפרמטרים של החברה לא משתנים.')}</p>
+            <CalcModelEditor value={draft} onChange={setDraft} />
+          </div>
+        </Modal>
+      )}
     </div>,
     document.body,
   )
 }
 
-function UnitQuote({ u, project, client, logo, company, hidden }: { u: Unit; project: Project; client: string; logo?: string | null; company: string; hidden: boolean }) {
-  const c = withDefaults(project.calc)
-  const q = quote(u, project.calc)
+function UnitQuote({ u, c, project, client, logo, company, hidden }: { u: Unit; c: CalcModel; project: Project; client: string; logo?: string | null; company: string; hidden: boolean }) {
+  const q = quote(u, c)
   const long = u.rent?.mode === 'long'
+  const mgmt = (long ? c.long.lines : c.short.lines).find((l) => l.id === 'mgmt')
+  const hasMgmt = mgmt && mgmt.on !== false && Number(mgmt.value)
   const today = new Date().toLocaleDateString('he-IL')
   const head = (
     <div className="mb-6 text-center">
       {logo ? <img src={logo} alt={company} className="mx-auto mb-4 h-14 object-contain" /> : <div className="mb-4 text-xl font-bold text-ink">{company}</div>}
       <h1 className="text-[20px] font-bold text-ink">{client ? tx('תחשיב לדירה משוריינת עבור {0} - דירה {1} בפרויקט {2}', client, u.unit_number, project.name) : tx('תחשיב לדירה {0} בפרויקט {1}', u.unit_number, project.name)}</h1>
-      <p className="mt-1 text-[13px] text-slate-500">{long ? tx('השכרה לטווח ארוך') : tx('ניהול טווח קצר')} | {tx('דמי ניהול {0}%', c.mgmt_pct)}</p>
+      <p className="mt-1 text-[13px] text-slate-500">{long ? tx('השכרה לטווח ארוך') : tx('ניהול טווח קצר')}{hasMgmt ? ` | ${mgmt.label} ${lineValue(mgmt, true)}` : ''}</p>
     </div>
   )
   const foot = <p className="mt-6 text-center text-[11px] text-slate-400">{company} | {tx('תאריך: {0}', today)}</p>
@@ -88,9 +103,9 @@ function UnitQuote({ u, project, client, logo, company, hidden }: { u: Unit; pro
             <thead><tr className="text-[12px] text-slate-500"><th className="px-5 py-2 text-start font-normal" /><th className="py-2 font-normal">{tx('אחוז')}</th><th className="py-2 font-normal">{tx('מע"מ')}</th><th className="px-5 py-2 text-end font-normal">{tx('סכום')}</th></tr></thead>
             <tbody>
               {q.lines.map((l) => (
-                <tr key={l.key} className="border-t border-line/70">
-                  <td className="px-5 py-2.5 font-medium text-ink">{l.key === 'furnish' ? tx('ריהוט (€{0} למ"ר ברוטו × {1} מ"ר)', c.furnish_per_sqm, u.sqm ?? 0) : lineLabel[l.key]}</td>
-                  <td className="text-center text-slate-600">{l.pct == null ? '—' : pct(l.pct).replace('.00', '')}</td>
+                <tr key={l.id} className="border-t border-line/70">
+                  <td className="px-5 py-2.5 font-medium text-ink">{l.kind === 'per_sqm' ? tx('{0} (€{1} למ"ר ברוטו × {2} מ"ר)', l.label, l.value, u.sqm ?? 0) : l.label}</td>
+                  <td className="text-center text-slate-600">{l.id === 'net' || l.kind !== 'pct' ? '—' : pct(l.value).replace('.00', '')}</td>
                   <td className="text-center text-slate-600">{l.vat == null ? '—' : `${l.vat}%`}</td>
                   <td className="num px-5 text-end font-semibold text-ink">{money(l.amount)}</td>
                 </tr>
@@ -118,13 +133,13 @@ function UnitQuote({ u, project, client, logo, company, hidden }: { u: Unit; pro
           q.long ? (
             <div className="mx-auto max-w-md overflow-hidden rounded-2xl border-2 border-[#1d4ed8]">
               <div className="bg-[#eef4ff] py-2.5 text-center font-bold text-[#1d4ed8]">{tx('השכרה לטווח ארוך')}</div>
-              <Rows rows={[[tx('שכר דירה חודשי'), money(q.long.monthly)], [tx('הכנסה שנתית ברוטו'), money(q.long.yearly)], [tx('דמי ניהול ({0}%)', c.mgmt_pct), `-${money(q.long.mgmt)}`, true], [tx('הכנסה שנתית נטו'), money(q.long.net), false, true], [tx('הכנסה חודשית נטו'), money(q.long.net / 12)]]} />
+              <Rows rows={[[tx('שכר דירה חודשי'), money(q.long.monthly)], [tx('הכנסה שנתית ברוטו'), money(q.long.yearly)], ...expRows(q.long.expenses), [tx('הכנסה שנתית נטו'), money(q.long.net), false, true], [tx('הכנסה חודשית נטו'), money(q.long.net / 12)]]} />
               <Yields gross={q.long.grossYield} net={q.long.netYield} color="#1d4ed8" />
             </div>
           ) : <p className="text-center text-slate-400">{tx('לא הוזן שכר דירה לדירה הזו')}</p>
         ) : q.scenarios.length ? (
           <div className="grid gap-3" style={{ gridTemplateColumns: `repeat(${q.scenarios.length}, minmax(0, 1fr))` }}>
-            {[...q.scenarios].reverse().map((s) => <ScenarioCard key={s.key} s={s} mgmt={c.mgmt_pct} extra={c.extra_pct} />)}
+            {[...q.scenarios].reverse().map((s) => <ScenarioCard key={s.key} s={s} />)}
           </div>
         ) : <p className="text-center text-slate-400">{tx('לא הוזן צפי שכירות לדירה הזו')}</p>}
         {foot}
@@ -145,6 +160,9 @@ function UnitQuote({ u, project, client, logo, company, hidden }: { u: Unit; pro
   )
 }
 
+/** שורות ההוצאות של ההשכרה: "דמי ניהול (25%)" / "ביטוח (€200 לשנה)" */
+const expRows = (ex: LineResult[]): [string, string, boolean][] => ex.map((l) => [`${l.label} (${lineValue(l, true)})`, `-${money(l.amount)}`, true])
+
 function Rows({ rows }: { rows: [string, string, boolean?, boolean?][] }) {
   return (
     <div className="space-y-0 px-3 py-2">
@@ -160,13 +178,13 @@ function Yields({ gross, net, color }: { gross: number; net: number; color: stri
     </div>
   )
 }
-function ScenarioCard({ s, mgmt, extra }: { s: ScenarioResult; mgmt: number; extra: number }) {
+function ScenarioCard({ s }: { s: ScenarioResult }) {
   const t = tone[s.key]
   return (
     <div className="overflow-hidden rounded-2xl border-2" style={{ borderColor: t.border }}>
       <div className="py-2.5 text-center font-bold" style={{ background: t.head, color: t.text }}>{t.name}</div>
       <Rows rows={[[tx('מחיר ללילה'), money(s.night)], [tx('ימי פעילות בשנה'), String(s.days)], [tx('אחוז תפוסה'), `${s.occ}%`], [tx('לילות מאוכלסים'), String(s.nights)],
-        [tx('הכנסה שנתית ברוטו'), money(s.gross)], [tx('דמי ניהול ({0}%)', mgmt), `-${money(s.mgmt)}`, true], [tx('הוצאה נוספת: חשבונות חשמל מים ועוד ({0}%)', extra), `-${money(s.extra)}`, true],
+        [tx('הכנסה שנתית ברוטו'), money(s.gross)], ...expRows(s.expenses),
         [tx('הכנסה שנתית נטו'), money(s.net), false, true], [tx('הכנסה חודשית נטו'), money(s.monthly)]]} />
       <Yields gross={s.grossYield} net={s.netYield} color={t.text} />
     </div>

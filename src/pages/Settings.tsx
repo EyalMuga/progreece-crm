@@ -10,7 +10,9 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Pencil, Sparkles, Trash2 } from 'lucide-react'
 import { api } from '../lib/api'
 import { useApp } from '../lib/store'
-import type { Interface, Role, SettingsTable, User, AccountSettings } from '../lib/types'
+import type { Interface, Role, SettingsTable, User, AccountSettings, CalcModel } from '../lib/types'
+import CalcModelEditor, { useCalc } from '../components/CalcModelEditor'
+import { calcDefaults } from '../lib/quote'
 import { fmtDateTime } from '../lib/util'
 import { roleLabel } from '../lib/util'
 import { Badge, Btn, ErrorNote, Field, Modal } from '../components/ui'
@@ -403,6 +405,7 @@ function Company() {
       {auto.error != null && <ErrorNote error={auto.error} />}
       <AiKey />
       <Automations />
+      <CompanyCalc />
     </div>
   )
 }
@@ -443,6 +446,35 @@ function Automations() {
       <p className="text-[11px] text-slate-400">{tx('משימת המשך לא נפתחת אם למתעניין כבר יש משימה או פגישה פתוחה בעתיד, ולא נקבעת לשישי או שבת.')}</p>
       <AutoWhatsApp admin={admin} st={st} save={(v) => set.mutate({ auto_whatsapp: v })} busy={set.isPending} />
       {set.error != null && <ErrorNote error={set.error} />}
+    </div>
+  )
+}
+
+/** הפרמטרים של החברה לחישוב הצעות מחיר ותשואות: עלויות רכישה והוצאות השכרה. כל פרויקט משתמש בהם, אלא אם הוגדרו לו פרמטרים משלו */
+function CompanyCalc() {
+  const { account, user } = useApp()
+  const qc = useQueryClient()
+  const admin = user.role === 'admin'
+  const saved = useCalc(null)
+  const [v, setV] = useState<CalcModel>(saved)
+  const dirty = JSON.stringify(v) !== JSON.stringify(saved)
+  const save = useMutation({ mutationFn: (calc: CalcModel) => api.updateAccount({ settings: { ...(account.settings ?? {}), calc } }), onSuccess: () => qc.invalidateQueries({ queryKey: ['session'] }) })
+  return (
+    <div className="space-y-3 border-t border-line pt-4">
+      <div className="flex flex-wrap items-center gap-2">
+        <h3 className="text-sm font-bold text-ink">{tx('פרמטרים לחישוב הצעות מחיר ותשואות')}</h3>
+        {!account.settings?.calc && <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-500">{tx('ברירת מחדל')}</span>}
+      </div>
+      <p className="text-xs text-slate-500">{tx('המספרים של החברה: מס רכישה, עו"ד, נוטריון, תיווך, ריהוט, דמי ניהול והוצאות. הם משמשים את כל הפרויקטים, את מצב הפגישה ואת הצעות המחיר. בפרויקט מסוים אפשר להגדיר פרמטרים אחרים (מלאי ← נתוני חישוב), ובפגישה אפשר להתאים אותם ללקוח בלי לשנות כאן.')}</p>
+      <CalcModelEditor value={v} onChange={setV} disabled={!admin} />
+      {admin && (
+        <div className="flex flex-wrap gap-2">
+          <Btn variant="primary" disabled={!dirty || save.isPending} onClick={() => save.mutate(v)}>{save.isPending ? tx('שומר…') : tx('שמירת הפרמטרים')}</Btn>
+          {dirty && <Btn onClick={() => setV(saved)}>{tx('ביטול השינויים')}</Btn>}
+          <Btn className="ms-auto" onClick={() => setV(calcDefaults())}>{tx('ברירת המחדל של המערכת')}</Btn>
+        </div>
+      )}
+      {save.error != null && <ErrorNote error={save.error} />}
     </div>
   )
 }

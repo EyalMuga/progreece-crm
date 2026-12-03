@@ -5,13 +5,14 @@ import { Check, ChevronDown, ChevronUp, Pencil, Plus, Presentation, Trash2, Uplo
 import { createPortal } from 'react-dom'
 import { api } from '../lib/api'
 import { useApp } from '../lib/store'
-import type { FloorArea, FloorPlan, Project, Unit } from '../lib/types'
+import type { CalcModel, FloorArea, FloorPlan, Project, Unit } from '../lib/types'
 import { quote } from '../lib/quote'
 import { eur } from './charts'
 import { isPdfFile, pdfToImage } from '../lib/pdfImage'
 import { Btn, Empty, ErrorNote, Field, Modal, Spinner } from './ui'
 import { centroid, statusColor } from './planShared'
 import MeetingMode, { type MeetingOverrides } from './MeetingMode'
+import { useCalc } from './CalcModelEditor'
 
 const uid = () => (crypto.randomUUID ? crypto.randomUUID() : String(Math.random()).slice(2))
 /** "1-4, 6" => [1,2,3,4,6] */
@@ -19,8 +20,9 @@ const parseFloors = (s: string) => [...new Set(s.split(/[,\s]+/).flatMap((p) => 
 
 /** בחירת דירה מתוך שרטוט הקומה. ניווט כמו בבניין: רשימת הקומות מהגבוהה לנמוכה בצד, חיצים וקיצורי מקלדת (↑ ↓).
  *  כל קומה מקבלת שרטוט משלה, או שקומה טיפוסית אחת משמשת כמה קומות. מנהל מסמן נקודה על כל דירה פעם אחת. */
-export default function FloorPlanView({ project, units, picked, onUnit, onToggle, onQuote }: { project: Project; units: Unit[]; picked: string[]; onUnit: (u: Unit) => void; onToggle: (id: string) => void; onQuote: (ov: MeetingOverrides) => void }) {
+export default function FloorPlanView({ project, units, picked, onUnit, onToggle, onQuote }: { project: Project; units: Unit[]; picked: string[]; onUnit: (u: Unit) => void; onToggle: (id: string) => void; onQuote: (ov: MeetingOverrides, calc: CalcModel | null) => void }) {
   const { isManager } = useApp()
+  const calc = useCalc(project)
   const [meeting, setMeeting] = useState(false)
   const qc = useQueryClient()
   const plans = useQuery({ queryKey: ['floor_plans', project.id], queryFn: () => api.listRows<FloorPlan>('floor_plans', { project_id: project.id }) })
@@ -85,21 +87,21 @@ export default function FloorPlanView({ project, units, picked, onUnit, onToggle
           <div className="min-w-0 flex-1">
             {editing
               ? <PlanEditor key={plan.id} plan={plan} units={units} onSave={(areas) => save.mutate({ id: plan.id, areas })} onDelete={() => { if (window.confirm(tx('למחוק את השרטוט "{0}"?', plan.name))) { void api.deleteSetting('floor_plans', plan.id).then(() => { setEditing(false); setFloor(null); void qc.invalidateQueries({ queryKey: ['floor_plans', project.id] }) }) } }} saving={save.isPending} />
-              : <LivePlan key={`${plan.id}-${cur}`} plan={plan} floor={cur} byId={byId} picked={picked} onUnit={onUnit} calc={project.calc} />}
+              : <LivePlan key={`${plan.id}-${cur}`} plan={plan} floor={cur} byId={byId} picked={picked} onUnit={onUnit} calc={calc} />}
           </div>
         </div>
       )}
       {save.error != null && <div className="mt-2"><ErrorNote error={save.error} /></div>}
       {meeting && plan && createPortal(
         <MeetingMode project={project} buildings={buildings} building={b} setBuilding={(x) => { setBuilding(x); setFloor(null) }} floors={floors} floor={cur} setFloor={setFloor} plan={plan}
-          floorName={floorName} units={units} picked={picked} onToggle={onToggle} onQuote={(ov) => { setMeeting(false); onQuote(ov) }} onClose={() => setMeeting(false)} />, document.body)}
+          floorName={floorName} units={units} picked={picked} onToggle={onToggle} onQuote={(ov, c) => { setMeeting(false); onQuote(ov, c) }} onClose={() => setMeeting(false)} />, document.body)}
       {adding && <AddPlans projectId={project.id} building={b} taken={floors} onClose={() => setAdding(false)} onDone={(firstFloor) => { setAdding(false); if (firstFloor != null) setFloor(firstFloor); setEditing(true); void qc.invalidateQueries({ queryKey: ['floor_plans', project.id] }) }} />}
     </div>
   )
 }
 
 /** השרטוט עם נקודה צבעונית על כל דירה (לפי סטטוס). מעבר עכבר מראה פרטים, לחיצה פותחת או בוחרת */
-function LivePlan({ plan, floor, byId, picked, onUnit, calc, big, dimTaken, active }: { plan: FloorPlan; floor: number | null; byId: Map<string, Unit>; picked: string[]; onUnit: (u: Unit) => void; calc?: Project['calc']; big?: boolean; dimTaken?: boolean; active?: string | null }) {
+function LivePlan({ plan, floor, byId, picked, onUnit, calc, big, dimTaken, active }: { plan: FloorPlan; floor: number | null; byId: Map<string, Unit>; picked: string[]; onUnit: (u: Unit) => void; calc?: CalcModel; big?: boolean; dimTaken?: boolean; active?: string | null }) {
   const [hover, setHover] = useState<{ u: Unit; x: number; y: number } | null>(null)
   const box = useRef<HTMLDivElement>(null)
   const areas = plan.areas.map((a) => ({ a, u: byId.get(a.units[String(floor)] ?? '') })).filter((x) => x.u) as { a: FloorArea; u: Unit }[]

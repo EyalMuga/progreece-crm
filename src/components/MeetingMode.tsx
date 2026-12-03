@@ -1,13 +1,14 @@
 import { tx } from '../lib/i18n'
 import { useEffect, useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { ArrowRight, Check, FileText, Pencil, RotateCcw, X } from 'lucide-react'
+import { ArrowRight, Check, FileText, Pencil, RotateCcw, SlidersHorizontal, X } from 'lucide-react'
 import { api } from '../lib/api'
 import { useApp } from '../lib/store'
-import type { FloorArea, FloorPlan, Project, Unit, UnitRent } from '../lib/types'
+import type { CalcModel, FloorArea, FloorPlan, Project, Unit, UnitRent } from '../lib/types'
+import CalcModelEditor, { useCalc } from './CalcModelEditor'
 import { cleanRent, quote, scenarioKeys, type ScenarioKey } from '../lib/quote'
 import { eur } from './charts'
-import { Btn, ErrorNote } from './ui'
+import { Btn, ErrorNote, Modal } from './ui'
 import { centroid, statusColor } from './planShared'
 
 /** מחיר וצפי שכירות שהותאמו בפגישה. הם משנים את המספרים בפגישה ובהצעת המחיר, לא את המלאי */
@@ -22,8 +23,14 @@ const byNumber = (a: Unit, b: Unit) => a.unit_number.localeCompare(b.unit_number
  *  במרכז שרטוט הקומה עם המחיר מתחת לכל דירה פנויה, ובצד כרטיס הדירה עם המחיר והתשואות שאפשר לעדכן תוך כדי שיחה. */
 export default function MeetingMode({ project, buildings, building, setBuilding, floors, floor, setFloor, plan, floorName, units, picked, onToggle, onQuote, onClose }: {
   project: Project; buildings: string[]; building: string; setBuilding: (b: string) => void; floors: number[]; floor: number | null; setFloor: (f: number) => void; plan: FloorPlan
-  floorName: (f: number) => string; units: Unit[]; picked: string[]; onToggle: (id: string) => void; onQuote: (ov: MeetingOverrides) => void; onClose: () => void
+  floorName: (f: number) => string; units: Unit[]; picked: string[]; onToggle: (id: string) => void; onQuote: (ov: MeetingOverrides, calc: CalcModel | null) => void; onClose: () => void
 }) {
+  const base = useCalc(project)
+  // פרמטרים שהותאמו ללקוח הזה (למשל מס רכישה אחר, בלי ניהול). null = של החברה/הפרויקט
+  const [mCalc, setMCalc] = useState<CalcModel | null>(null)
+  const [calcOpen, setCalcOpen] = useState(false)
+  const [draft, setDraft] = useState<CalcModel>(base)
+  const calc = mCalc ?? base
   const [cardId, setCardId] = useState<string | null>(null)
   const [editing, setEditing] = useState(false)
   const [prices, setPrices] = useState(true)
@@ -32,13 +39,14 @@ export default function MeetingMode({ project, buildings, building, setBuilding,
   useEffect(() => {
     const h = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return
+      if (calcOpen) return
       if (editing) setEditing(false)
       else if (cardId) setCardId(null)
       else onClose()
     }
     window.addEventListener('keydown', h)
     return () => window.removeEventListener('keydown', h)
-  }, [cardId, editing, onClose])
+  }, [cardId, editing, calcOpen, onClose])
   useEffect(() => { setCardId(null); setEditing(false) }, [floor, building])
 
   const eff = (u: Unit): Unit => ({ ...u, ...ov[u.id] })
@@ -71,9 +79,12 @@ export default function MeetingMode({ project, buildings, building, setBuilding,
           <div className="seg">{buildings.map((x) => <button key={x} data-on={building === x} onClick={() => setBuilding(x)}>{x ? tx('בניין {0}', x) : tx('ללא בניין')}</button>)}</div>
         )}
         <div className="ms-auto flex flex-wrap items-center gap-5">
+          <button type="button" onClick={() => { setDraft(calc); setCalcOpen(true) }} className={`flex items-center gap-1.5 rounded-full border px-3 py-1 text-sm ${mCalc ? 'border-[#f5d9a8] bg-[#fff7e6] text-[#9a5b00]' : 'border-line text-slate-700 hover:border-slate-400'}`}>
+            <SlidersHorizontal size={14} />{mCalc ? tx('חישוב מותאם ללקוח') : tx('פרמטרי חישוב')}
+          </button>
           <Switch on={onlyFree} set={setOnlyFree} label={tx('רק פנויות')} />
           <Switch on={prices} set={setPrices} label={tx('מחירים')} />
-          {picked.length > 0 && <Btn variant="primary" onClick={() => onQuote(ov)}><FileText size={15} />{tx('הצעת מחיר ({0})', picked.length)}</Btn>}
+          {picked.length > 0 && <Btn variant="primary" onClick={() => onQuote(ov, mCalc)}><FileText size={15} />{tx('הצעת מחיר ({0})', picked.length)}</Btn>}
           <button onClick={onClose} className="rounded-md p-2 text-slate-500 hover:bg-sand" aria-label={tx('סגירה')}><X size={20} /></button>
         </div>
       </header>
@@ -131,7 +142,7 @@ export default function MeetingMode({ project, buildings, building, setBuilding,
         <aside className="w-full shrink-0 rounded-2xl bg-white ring-1 ring-black/5 lg:w-[380px] lg:overflow-y-auto">
           {card
             ? <UnitCard key={card.id} u={card} ov={ov[card.id]} setOv={(v) => setOv((o) => { const n = { ...o }; if (v) n[card.id] = v; else delete n[card.id]; return n })}
-                project={project} floorLabel={floor != null ? floorName(floor) : ''} prices={prices} picked={picked.includes(card.id)} onToggle={() => onToggle(card.id)}
+                project={project} calc={calc} floorLabel={floor != null ? floorName(floor) : ''} prices={prices} picked={picked.includes(card.id)} onToggle={() => onToggle(card.id)}
                 editing={editing} setEditing={setEditing} onBack={() => { setCardId(null); setEditing(false) }} />
             : (
               <div className="p-4">
@@ -155,6 +166,13 @@ export default function MeetingMode({ project, buildings, building, setBuilding,
             )}
         </aside>
       </div>
+      {calcOpen && (
+        <Modal wide title={tx('פרמטרי חישוב ללקוח הזה')} onClose={() => setCalcOpen(false)}
+          footer={<>{mCalc && <Btn className="me-auto" onClick={() => { setMCalc(null); setCalcOpen(false) }}><RotateCcw size={14} />{tx('חזרה לפרמטרי החברה')}</Btn>}<Btn onClick={() => setCalcOpen(false)}>{tx('ביטול')}</Btn><Btn variant="primary" onClick={() => { setMCalc(draft); setCalcOpen(false) }}>{tx('החלה בפגישה')}</Btn></>}>
+          <p className="mb-4 rounded-lg bg-[#f4f7f9] px-3 py-2 text-xs text-slate-600">{tx('השינויים חלים רק על הפגישה הזו ועל הצעת המחיר שתופק ממנה. הפרמטרים של החברה לא משתנים.')}</p>
+          <CalcModelEditor value={draft} onChange={setDraft} />
+        </Modal>
+      )}
     </div>
   )
 }
@@ -162,8 +180,8 @@ export default function MeetingMode({ project, buildings, building, setBuilding,
 function Switch({ on, set, label }: { on: boolean; set: (v: boolean) => void; label: string }) {
   return (
     <button type="button" role="switch" aria-checked={on} onClick={() => set(!on)} className="flex items-center gap-2 text-sm text-slate-700">
-      <span className={`relative h-5 w-9 rounded-full transition-colors ${on ? 'bg-brand' : 'bg-slate-300'}`}>
-        <span className={`absolute top-0.5 h-4 w-4 rounded-full bg-white shadow transition-all ${on ? 'start-[18px]' : 'start-0.5'}`} />
+      <span className={`flex h-5 w-9 items-center rounded-full p-0.5 transition-colors ${on ? 'justify-end bg-brand' : 'justify-start bg-slate-300'}`}>
+        <span className="h-4 w-4 rounded-full bg-white shadow" />
       </span>
       {label}
     </button>
@@ -172,8 +190,8 @@ function Switch({ on, set, label }: { on: boolean; set: (v: boolean) => void; la
 
 /** כרטיס דירה בפגישה. "עדכון מחיר ותשואה" פותח שדות: מחיר, ולכל תרחיש מחיר ללילה ותפוסה (או שכר דירה חודשי),
  *  והתשואות מתעדכנות תוך כדי הקלדה. "החלה בפגישה" משנה רק את הפגישה ואת הצעת המחיר; מנהל יכול גם לשמור במלאי. */
-function UnitCard({ u, ov, setOv, project, floorLabel, prices, picked, onToggle, editing, setEditing, onBack }: {
-  u: Unit; ov?: MeetingOverrides[string]; setOv: (v: MeetingOverrides[string] | null) => void; project: Project; floorLabel: string; prices: boolean
+function UnitCard({ u, ov, setOv, project, calc, floorLabel, prices, picked, onToggle, editing, setEditing, onBack }: {
+  u: Unit; ov?: MeetingOverrides[string]; setOv: (v: MeetingOverrides[string] | null) => void; project: Project; calc: CalcModel; floorLabel: string; prices: boolean
   picked: boolean; onToggle: () => void; editing: boolean; setEditing: (v: boolean) => void; onBack: () => void
 }) {
   const { isManager } = useApp()
@@ -183,7 +201,7 @@ function UnitCard({ u, ov, setOv, project, floorLabel, prices, picked, onToggle,
   const [rent, setRent] = useState<UnitRent>(e.rent ?? { mode: 'short', short: {} })
   useEffect(() => { if (editing) { setPrice(String(e.list_price ?? '')); setRent(e.rent ?? { mode: 'short', short: {} }) } }, [editing]) // eslint-disable-line react-hooks/exhaustive-deps
   const shown = editing ? { ...u, list_price: Number(price) || 0, rent } : e
-  const q = quote(shown, project.calc)
+  const q = quote(shown, calc)
   const mode = shown.rent?.mode ?? (shown.rent?.long?.monthly && !q.scenarios.length ? 'long' : 'short')
   const save = useMutation({
     mutationFn: (p: Record<string, unknown>) => api.saveSetting('units', { id: u.id, ...p }),
@@ -222,7 +240,7 @@ function UnitCard({ u, ov, setOv, project, floorLabel, prices, picked, onToggle,
       {editing ? (
         <div className="mt-5 space-y-4">
           <label className="block">
-            <span className="label">{tx('מחיר (כולל הוצאות רכישה וריהוט)')}</span>
+            <span className="label">{calc.price_includes_costs ? tx('מחיר (כולל הוצאות רכישה וריהוט)') : tx('מחיר הנכס (נטו)')}</span>
             <div className="relative"><span className="pointer-events-none absolute inset-y-0 start-2.5 flex items-center text-slate-400">€</span>
               <input className="field num ps-7 text-lg font-semibold" inputMode="numeric" value={price} onChange={(x) => setPrice(x.target.value.replace(/[^\d.]/g, ''))} autoFocus /></div>
           </label>
@@ -265,7 +283,7 @@ function UnitCard({ u, ov, setOv, project, floorLabel, prices, picked, onToggle,
               </div>
               <div className="num text-[2rem] font-bold leading-tight text-ink">{eur(e.list_price)}</div>
               {ov && u.list_price !== e.list_price && <div className="text-xs text-slate-400">{tx('במחירון: {0}', eur(u.list_price ?? 0))}</div>}
-              <div className="mt-0.5 text-xs text-slate-500">{tx('כולל הוצאות רכישה {0} וריהוט {1}', eur(Math.round(q.costs)), eur(Math.round(q.furnish)))}</div>
+              <div className="mt-0.5 text-xs text-slate-500">{calc.price_includes_costs ? tx('כולל עלויות רכישה {0}', eur(Math.round(q.costs + q.furnish))) : tx('ועוד עלויות רכישה {0}', eur(Math.round(q.costs + q.furnish)))}</div>
             </div>
           ) : null}
 

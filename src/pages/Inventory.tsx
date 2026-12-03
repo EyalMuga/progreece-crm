@@ -1,13 +1,14 @@
 import { tx } from '../lib/i18n'
 import { useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { FileText, ImagePlus, Settings2, Upload, X } from 'lucide-react'
+import { FileText, ImagePlus, Settings2, Trash2, Upload, X } from 'lucide-react'
 import { api } from '../lib/api'
 import { useApp } from '../lib/store'
-import type { ProjectCalc, Unit, UnitRent } from '../lib/types'
+import type { CalcModel, Unit, UnitRent } from '../lib/types'
 import { Btn, Empty, ErrorNote, Field, Modal, Spinner } from '../components/ui'
 import { eur } from '../components/charts'
-import { calcDefaults, cleanRent, quote, scenarioKeys, withDefaults } from '../lib/quote'
+import { cleanRent, quote, scenarioKeys } from '../lib/quote'
+import CalcModelEditor, { useCalc } from '../components/CalcModelEditor'
 import QuoteView from '../components/QuoteView'
 import type { MeetingOverrides } from '../components/MeetingMode'
 import { isPdfFile, pdfToImage } from '../lib/pdfImage'
@@ -31,6 +32,7 @@ export default function Inventory() {
   const [quoteIds, setQuoteIds] = useState<string[] | null>(null)
   // מחירים ותשואות שהותאמו במצב פגישה (בלי לשנות את המלאי) עוברים להצעת המחיר
   const [quoteOv, setQuoteOv] = useState<MeetingOverrides>({})
+  const [quoteCalc, setQuoteCalc] = useState<CalcModel | null>(null)
   const q = useQuery({ queryKey: ['units', pid], queryFn: () => api.listRows<Unit>('units', { project_id: pid }), enabled: !!pid })
   const save = useMutation({
     mutationFn: () => {
@@ -47,7 +49,9 @@ export default function Inventory() {
   const project = lookups.projects.find((p) => p.id === pid)
   const toggle = (id: string) => setPicked((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p, id]))
   const open = (u: Unit) => (picking ? toggle(u.id) : setEdit({ ...u, rent: u.rent ?? { mode: 'short', short: {} } }))
-  const midYield = (u: Unit) => { const r = quote(u, project?.calc).scenarios.find((s) => s.key === 'mid') ?? quote(u, project?.calc).scenarios[0]; return r ? r.netYield : quote(u, project?.calc).long?.netYield ?? null }
+  const calc = useCalc(project)
+  const midYield = (u: Unit) => { const q = quote(u, calc); const r = q.scenarios.find((s) => s.key === 'mid') ?? q.scenarios[0]; return r ? r.netYield : q.long?.netYield ?? null }
+  const del = useMutation({ mutationFn: (id: string) => api.deleteSetting('units', id), onSuccess: () => { setEdit(null); void qc.invalidateQueries({ queryKey: ['units'] }) } })
 
   if (!projects.length) return <div className="p-6"><div className="card"><Empty title={tx('אין פרויקטים עדיין')} hint={tx('מוסיפים פרויקט בהגדרות ← פרויקטים, ואז מזינים כאן את הדירות.')} /></div></div>
 
@@ -76,7 +80,7 @@ export default function Inventory() {
         <span className="text-slate-500">{tx('סה"כ')} {units.length} {tx('יחידות · שווי מלאי פנוי')} {eur(units.filter((u) => u.status === 'available').reduce((s, u) => s + (u.list_price ?? 0), 0)) || '€0'}</span>
       </div>
       {q.error != null && <ErrorNote error={q.error} />}
-      {view === 'plan' && project && !q.isLoading ? <FloorPlanView project={project} units={units} picked={picked} onUnit={open} onToggle={toggle} onQuote={(ov) => { setQuoteOv(ov); setQuoteIds(picked) }} />
+      {view === 'plan' && project && !q.isLoading ? <FloorPlanView project={project} units={units} picked={picked} onUnit={open} onToggle={toggle} onQuote={(ov, c) => { setQuoteOv(ov); setQuoteCalc(c); setQuoteIds(picked) }} />
         : q.isLoading ? <Spinner /> : units.length === 0 ? <div className="card"><Empty title={tx('אין יחידות ב-{0}', project?.name ?? tx('פרויקט'))} action={isManager ? <Btn size="sm" onClick={() => setEdit(blank(pid))}>{tx('הוספת יחידה')}</Btn> : undefined} /></div>
         : view === 'map' ? (
           <div className="grid gap-4 lg:grid-cols-2">
@@ -120,9 +124,10 @@ export default function Inventory() {
                 </tr>) })}</tbody></table>
           </div>
         )}
-      {edit && <UnitEditor edit={edit} setEdit={setEdit} onSave={() => save.mutate()} saving={save.isPending} error={save.error} calc={project?.calc} />}
-      {calcOpen && project && <CalcEditor projectId={project.id} projectName={project.name} calc={project.calc} onClose={() => setCalcOpen(false)} />}
-      {quoteIds && project && <QuoteView project={project} units={units.filter((u) => quoteIds.includes(u.id)).map((u) => ({ ...u, ...quoteOv[u.id] }))} onClose={() => { setQuoteIds(null); setQuoteOv({}) }} />}
+      {edit && <UnitEditor edit={edit} setEdit={setEdit} onSave={() => save.mutate()} saving={save.isPending || del.isPending} error={save.error ?? del.error} calc={calc}
+        onDelete={edit.id ? () => { if (window.confirm(tx('למחוק את יחידה {0} מהמלאי?', edit.unit_number ?? ''))) del.mutate(edit.id!) } : undefined} />}
+      {calcOpen && project && <CalcEditor projectId={project.id} projectName={project.name} calc={project.calc ?? null} onClose={() => setCalcOpen(false)} />}
+      {quoteIds && project && <QuoteView project={project} units={units.filter((u) => quoteIds.includes(u.id)).map((u) => ({ ...u, ...quoteOv[u.id] }))} calc={quoteCalc ?? calc} onClose={() => { setQuoteIds(null); setQuoteOv({}); setQuoteCalc(null) }} />}
     </div>
   )
 }
@@ -130,7 +135,7 @@ export default function Inventory() {
 /** רק מה שמולא נשמר בצפי השכירות */
 
 /** עריכת דירה: פרטים, שטחים, מחיר, תוכנית הדירה וצפי שכירות, עם תצוגה מקדימה של התשואה */
-function UnitEditor({ edit, setEdit, onSave, saving, error, calc }: { edit: Partial<Unit>; setEdit: (u: Partial<Unit> | null) => void; onSave: () => void; saving: boolean; error: unknown; calc?: ProjectCalc }) {
+function UnitEditor({ edit, setEdit, onSave, onDelete, saving, error, calc }: { edit: Partial<Unit>; setEdit: (u: Partial<Unit> | null) => void; onSave: () => void; onDelete?: () => void; saving: boolean; error: unknown; calc: CalcModel }) {
   const { isManager, account } = useApp()
   const [uploading, setUploading] = useState(false)
   const [upErr, setUpErr] = useState<unknown>(null)
@@ -149,14 +154,14 @@ function UnitEditor({ edit, setEdit, onSave, saving, error, calc }: { edit: Part
   const sec = 'col-span-2 mt-1 border-t border-line pt-3 text-[13px] font-bold text-ink sm:col-span-4'
   return (
     <Modal wide title={edit.id ? tx('יחידה {0}', edit.unit_number) : tx('יחידה חדשה')} onClose={() => setEdit(null)}
-      footer={<><Btn onClick={() => setEdit(null)}>{tx('סגירה')}</Btn>{isManager && <Btn variant="primary" disabled={!String(edit.unit_number ?? '').trim() || saving || uploading} onClick={onSave}>{tx('שמירה')}</Btn>}</>}>
+      footer={<>{isManager && onDelete && <Btn variant="danger" className="me-auto" disabled={saving} onClick={onDelete}><Trash2 size={14} />{tx('מחיקת יחידה')}</Btn>}<Btn onClick={() => setEdit(null)}>{tx('סגירה')}</Btn>{isManager && <Btn variant="primary" disabled={!String(edit.unit_number ?? '').trim() || saving || uploading} onClick={onSave}>{tx('שמירה')}</Btn>}</>}>
       <fieldset disabled={!isManager} className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         {([['unit_number', tx('מספר דירה')], ['building', tx('בניין')], ['unit_type', tx('סוג')], ['sku', tx('מק"ט')]] as [keyof Unit, string][]).map(([k, l]) => (
           <Field key={k} label={l}><input className="field" value={String(edit[k] ?? '')} onChange={(e) => setEdit({ ...edit, [k]: e.target.value })} /></Field>
         ))}
         {num('floor', tx('קומה'))}{num('rooms', tx('חדרים'))}
         <Field label={tx('סטטוס')}><select className="field" value={edit.status} onChange={(e) => setEdit({ ...edit, status: e.target.value as Unit['status'] })}>{(Object.keys(st) as Unit['status'][]).map((k) => <option key={k} value={k}>{st[k][0]}</option>)}</select></Field>
-        {num('list_price', withDefaults(calc).price_includes_costs ? tx('מחיר סופי (כולל הוצאות)') : tx('מחיר הנכס (נטו)'), '€')}
+        {num('list_price', calc.price_includes_costs ? tx('מחיר סופי (כולל הוצאות)') : tx('מחיר הנכס (נטו)'), '€')}
 
         <div className={sec}>{tx('שטחים')}</div>
         {num('sqm', tx('ברוטו'), 'מ"ר')}{num('net_sqm', tx('נטו'), 'מ"ר')}{num('balcony_sqm', tx('מרפסת'), 'מ"ר')}
@@ -216,29 +221,24 @@ function UnitEditor({ edit, setEdit, onSave, saving, error, calc }: { edit: Part
   )
 }
 
-/** נתוני החישוב של הפרויקט: הוצאות הרכישה וההשכרה שמשמשות את הצעות המחיר */
-function CalcEditor({ projectId, projectName, calc, onClose }: { projectId: string; projectName: string; calc?: ProjectCalc; onClose: () => void }) {
+/** נתוני החישוב של הפרויקט: לפי הפרמטרים של החברה (ברירת המחדל), או פרמטרים מיוחדים לפרויקט הזה */
+function CalcEditor({ projectId, projectName, calc, onClose }: { projectId: string; projectName: string; calc: CalcModel | null; onClose: () => void }) {
   const qc = useQueryClient()
-  const [v, setV] = useState<ProjectCalc>({ ...calcDefaults, ...calc })
-  const save = useMutation({ mutationFn: () => api.saveSetting('projects', { id: projectId, calc: v }), onSuccess: () => { void qc.invalidateQueries(); onClose() } })
-  const f = (k: keyof ProjectCalc, label: string, suffix: string) => (
-    <Field label={label}><div className="relative"><input className="field" type="number" inputMode="decimal" step="0.01" value={String(v[k] ?? '')} onChange={(e) => setV({ ...v, [k]: e.target.value === '' ? undefined : Number(e.target.value) })} /><span className="pointer-events-none absolute end-3 top-1/2 -translate-y-1/2 text-xs text-slate-400">{suffix}</span></div></Field>
-  )
+  const company = useCalc(null)
+  const [own, setOwn] = useState(!!calc)
+  const [v, setV] = useState<CalcModel>(useCalc({ calc }))
+  const save = useMutation({ mutationFn: () => api.saveSetting('projects', { id: projectId, calc: own ? v : null }), onSuccess: () => { void qc.invalidateQueries(); onClose() } })
   return (
-    <Modal title={tx('נתוני חישוב · {0}', projectName)} onClose={onClose}
+    <Modal wide title={tx('נתוני חישוב · {0}', projectName)} onClose={onClose}
       footer={<><Btn onClick={onClose}>{tx('ביטול')}</Btn><Btn variant="primary" disabled={save.isPending} onClick={() => save.mutate()}>{tx('שמירה')}</Btn></>}>
-      <div className="grid grid-cols-2 gap-3">
-        <div className="col-span-2 text-[13px] font-bold text-ink">{tx('הוצאות רכישה')}</div>
-        {f('tax_pct', tx('מס רכישה'), '%')}{f('vat_pct', tx('מע"מ על השירותים'), '%')}
-        {f('lawyer_pct', tx('עורך דין'), '%')}{f('notary_pct', tx('נוטריון'), '%')}
-        {f('broker_pct', tx('תיווך'), '%')}{f('furnish_per_sqm', tx('ריהוט למ"ר ברוטו'), '€')}
-        <label className="col-span-2 flex items-center gap-2 text-sm"><input type="checkbox" checked={v.price_includes_costs !== false} onChange={(e) => setV({ ...v, price_includes_costs: e.target.checked })} />{tx('מחיר הדירה במלאי הוא מחיר סופי שכולל את הוצאות הרכישה והריהוט')}</label>
-        <div className="col-span-2 mt-1 border-t border-line pt-3 text-[13px] font-bold text-ink">{tx('השכרה')}</div>
-        {f('mgmt_pct', tx('דמי ניהול'), '%')}{f('extra_pct', tx('הוצאות נוספות (חשמל, מים, ועד)'), '%')}
-        {f('days', tx('ימי פעילות בשנה'), tx('ימים'))}
-        <p className="col-span-2 text-xs text-slate-500">{tx('מחיר ללילה, אחוז תפוסה ושכר דירה ממלאים בכל דירה.')}</p>
-        {save.error != null && <div className="col-span-2"><ErrorNote error={save.error} /></div>}
+      <div className="mb-4 space-y-2 text-sm">
+        <label className="flex items-start gap-2"><input type="radio" className="mt-1" checked={!own} onChange={() => setOwn(false)} />
+          <span><b className="font-medium text-ink">{tx('לפי הפרמטרים של החברה')}</b><br /><span className="text-xs text-slate-500">{tx('מה שמוגדר בהגדרות ← חברה ← פרמטרים לחישוב. שינוי שם משנה את כל הפרויקטים שמשתמשים בהם.')}</span></span></label>
+        <label className="flex items-start gap-2"><input type="radio" className="mt-1" checked={own} onChange={() => { if (!own && !calc) setV(company); setOwn(true) }} />
+          <span><b className="font-medium text-ink">{tx('פרמטרים מיוחדים לפרויקט הזה')}</b><br /><span className="text-xs text-slate-500">{tx('למשל מס רכישה אחר או ניהול אחר בפרויקט הזה בלבד.')}</span></span></label>
       </div>
+      <CalcModelEditor value={own ? v : company} onChange={setV} disabled={!own} />
+      {save.error != null && <div className="mt-3"><ErrorNote error={save.error} /></div>}
     </Modal>
   )
 }
