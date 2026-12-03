@@ -9,6 +9,8 @@ import { Btn, Empty, ErrorNote, Field, Modal, Spinner } from '../components/ui'
 import { eur } from '../components/charts'
 import { calcDefaults, quote, scenarioKeys, withDefaults } from '../lib/quote'
 import QuoteView from '../components/QuoteView'
+import { isPdfFile, pdfToImage } from '../lib/pdfImage'
+import FloorPlanView from '../components/FloorPlanView'
 
 const st: Record<Unit['status'], [string, string, string]> = { available: [tx('פנויה'), '#8cc63f', '#eff8e2'], reserved: [tx('שמורה'), '#f5a623', '#fdf2d8'], sold: [tx('נמכרה'), '#94a3b8', '#eef1f5'] }
 const blank = (project_id: string): Partial<Unit> => ({ project_id, building: '', floor: 1, unit_number: '', unit_type: '', sqm: null, net_sqm: null, balcony_sqm: null, rooms: null, list_price: null, status: 'available', sku: '', rent: { mode: 'short', short: {} } })
@@ -20,7 +22,7 @@ export default function Inventory() {
   const { lookups, isManager } = useApp()
   const qc = useQueryClient()
   const [pid, setPid] = useState(lookups.projects.find((p) => !p.is_workspace)?.id ?? lookups.projects[0]?.id ?? '')
-  const [view, setView] = useState<'map' | 'table'>('map')
+  const [view, setView] = useState<'map' | 'plan' | 'table'>('map')
   const [edit, setEdit] = useState<Partial<Unit> | null>(null)
   const [calcOpen, setCalcOpen] = useState(false)
   const [picked, setPicked] = useState<string[]>([])
@@ -51,7 +53,7 @@ export default function Inventory() {
       <div className="flex flex-wrap items-center gap-3">
         <h1 className="page-title me-2">{tx('פרויקטים ומלאי')}</h1>
         <div className="ms-auto flex flex-wrap gap-2">
-          <div className="seg"><button data-on={view === 'map'} onClick={() => setView('map')}>{tx('מפת זמינות')}</button><button data-on={view === 'table'} onClick={() => setView('table')}>{tx('רשימת יחידות')}</button></div>
+          <div className="seg"><button data-on={view === 'map'} onClick={() => setView('map')}>{tx('מפת זמינות')}</button><button data-on={view === 'plan'} onClick={() => setView('plan')}>{tx('תוכנית קומה')}</button><button data-on={view === 'table'} onClick={() => setView('table')}>{tx('רשימת יחידות')}</button></div>
           {isManager && <Btn onClick={() => setCalcOpen(true)}><Settings2 size={15} />{tx('נתוני חישוב')}</Btn>}
           <Btn variant={picking ? 'primary' : undefined} onClick={() => { setPicking(!picking); setPicked([]) }}><FileText size={15} />{picking ? tx('ביטול בחירה') : tx('הצעת מחיר')}</Btn>
           {isManager && !picking && <Btn variant="primary" onClick={() => setEdit(blank(pid))}>{tx('הוספת יחידה')}</Btn>}
@@ -71,7 +73,8 @@ export default function Inventory() {
         <span className="text-slate-500">{tx('סה"כ')} {units.length} {tx('יחידות · שווי מלאי פנוי')} {eur(units.filter((u) => u.status === 'available').reduce((s, u) => s + (u.list_price ?? 0), 0)) || '€0'}</span>
       </div>
       {q.error != null && <ErrorNote error={q.error} />}
-      {q.isLoading ? <Spinner /> : units.length === 0 ? <div className="card"><Empty title={tx('אין יחידות ב-{0}', project?.name ?? tx('פרויקט'))} action={isManager ? <Btn size="sm" onClick={() => setEdit(blank(pid))}>{tx('הוספת יחידה')}</Btn> : undefined} /></div>
+      {view === 'plan' && project && !q.isLoading ? <FloorPlanView project={project} units={units} picked={picked} onUnit={open} />
+        : q.isLoading ? <Spinner /> : units.length === 0 ? <div className="card"><Empty title={tx('אין יחידות ב-{0}', project?.name ?? tx('פרויקט'))} action={isManager ? <Btn size="sm" onClick={() => setEdit(blank(pid))}>{tx('הוספת יחידה')}</Btn> : undefined} /></div>
         : view === 'map' ? (
           <div className="grid gap-4 lg:grid-cols-2">
             {buildings.map((b) => {
@@ -140,7 +143,7 @@ function UnitEditor({ edit, setEdit, onSave, saving, error, calc }: { edit: Part
   const upload = async (f?: File) => {
     if (!f) return
     setUploading(true); setUpErr(null)
-    try { setEdit({ ...edit, plan_url: await api.uploadUnitPlan(account.id, f) }) } catch (e) { setUpErr(e) } finally { setUploading(false) }
+    try { setEdit({ ...edit, plan_url: await api.uploadUnitPlan(account.id, isPdfFile(f) ? await pdfToImage(f) : f) }) } catch (e) { setUpErr(e) } finally { setUploading(false) }
   }
   const num = (k: keyof Unit, label: string, suffix?: string) => (
     <Field label={label}><div className="relative"><input className="field" type="number" inputMode="decimal" value={String(edit[k] ?? '')} onChange={(e) => setEdit({ ...edit, [k]: e.target.value })} />{suffix && <span className="pointer-events-none absolute end-3 top-1/2 -translate-y-1/2 text-xs text-slate-400">{suffix}</span>}</div></Field>
@@ -177,7 +180,7 @@ function UnitEditor({ edit, setEdit, onSave, saving, error, calc }: { edit: Part
                 <Upload size={15} />{uploading ? tx('מעלה…') : edit.plan_url ? tx('החלפת התוכנית') : tx('העלאת תוכנית (תמונה או PDF)')}
                 <input type="file" accept="image/png,image/jpeg,image/webp,application/pdf" className="hidden" disabled={uploading} onChange={(e) => void upload(e.target.files?.[0])} />
               </label>
-              <p className="max-w-xs text-xs text-slate-400">{tx('התוכנית מופיעה בעמוד האחרון של הצעת המחיר. מומלץ תמונה (PNG או JPG), כי אותה אפשר להציג גם בהצעה עצמה.')}</p>
+              <p className="max-w-xs text-xs text-slate-400">{tx('תמונה או PDF. PDF מומר לתמונה (העמוד הראשון), והתוכנית מופיעה בעמוד האחרון של הצעת המחיר.')}</p>
               {upErr != null && <ErrorNote error={upErr} />}
             </div>
           )}

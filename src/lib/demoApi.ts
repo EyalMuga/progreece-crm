@@ -1,7 +1,7 @@
 // מצב הדגמה: אותו ממשק כמו Supabase, עם נתוני דוגמה בזיכרון. שום דבר לא נשמר.
 import type {
   Api, Account, Activity, ActivityInput, AuditEntry, Contact, ContactInput, ContactPerson, Goal, Interface, Invite, Lead, LeadQuery, LeadRow, Lookups, Opportunity, ReportDim, ReportRow, Session, SettingsTable, Summary, Unit, User, Project, Message, WaChat,
-  ConvRow } from './types'
+  ConvRow, FloorPlan } from './types'
 
 let seed = 42
 const rnd = () => { seed = (seed * 1664525 + 1013904223) % 4294967296; return seed / 4294967296 }
@@ -63,6 +63,16 @@ for (const p of projects) for (const b of ['A', 'B']) for (let f = 1; f <= 4; f+
     rent: (() => { const night = Math.round(30 + sqm * 0.7); return { mode: 'short' as const, short: { low: { night: night - 10, occ: 75 }, mid: { night, occ: 85 }, high: { night: night + 10, occ: 95 } } } })() })
 }
 const opportunities: Opportunity[] = []
+// תוכנית קומה לדוגמה (בניין A, קומות 1-4): שלוש דירות לאורך מסדרון
+const demoFloorSvg = `<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1000 600'><rect width='1000' height='600' fill='#fff'/><g fill='none' stroke='#222' stroke-width='8'><rect x='40' y='40' width='920' height='520'/><line x1='360' y1='40' x2='360' y2='420'/><line x1='680' y1='40' x2='680' y2='420'/><line x1='40' y1='420' x2='960' y2='420'/></g><g fill='none' stroke='#555' stroke-width='3'><line x1='200' y1='40' x2='200' y2='250'/><line x1='40' y1='250' x2='200' y2='250'/><line x1='520' y1='40' x2='520' y2='230'/><line x1='520' y1='230' x2='680' y2='230'/><line x1='820' y1='40' x2='820' y2='260'/><line x1='680' y1='260' x2='820' y2='260'/><rect x='450' y='450' width='100' height='80'/></g><g fill='#9aa5b1' font-family='Arial' font-size='22'><text x='60' y='80'>BED</text><text x='230' y='330'>LIVING</text><text x='380' y='80'>BED</text><text x='560' y='330'>LIVING</text><text x='700' y='80'>BED</text><text x='850' y='330'>LIVING</text><text x='465' y='497'>STAIRS</text><text x='120' y='497'>CORRIDOR</text></g></svg>`
+const floorPlans: FloorPlan[] = projects.slice(0, 1).map((p) => {
+  const box = (x1: number, x2: number): [number, number][] => [[x1, 40 / 600], [x2, 40 / 600], [x2, 420 / 600], [x1, 420 / 600]]
+  const pos: [number, number][] = [[40 / 1000, 360 / 1000], [360 / 1000, 680 / 1000], [680 / 1000, 960 / 1000]]
+  return {
+    id: uid(), project_id: p.id, building: 'A', name: 'קומה טיפוסית', image_url: `data:image/svg+xml;utf8,${encodeURIComponent(demoFloorSvg)}`, floors: [1, 2, 3, 4],
+    areas: pos.map(([a, b], i) => ({ id: uid(), points: box(a, b), units: Object.fromEntries([1, 2, 3, 4].map((f) => [String(f), units.find((u) => u.project_id === p.id && u.unit_number === `A${f}${i + 1}`)?.id ?? ''])) })),
+  }
+})
 const interfaces: Interface[] = [
   { id: uid(), name: 'טופס אתר פרו גריס', kind: 'form', default_media_id: media[3].id, default_rep_id: null, project_id: null, landing_url: 'https://example.com/contact', is_active: true, last_lead_at: iso(daysAgo(0, 9)) },
   { id: uid(), name: 'Facebook Lead Ads', kind: 'webhook', default_media_id: media[0].id, default_rep_id: 'u2', project_id: null, landing_url: null, is_active: true, last_lead_at: iso(daysAgo(0, 11)) },
@@ -75,7 +85,7 @@ const goals: Goal[] = [
 ]
 const tables: Record<SettingsTable, { id: string }[]> = {
   contact_statuses: statuses, pipeline_stages: stages, media_sources: media, sms_templates: templates,
-  custom_field_defs: customFields, projects, units, interfaces, goals, opportunities, saved_views: [], lead_routing_rules: [],
+  custom_field_defs: customFields, projects, units, interfaces, goals, opportunities, saved_views: [], lead_routing_rules: [], floor_plans: floorPlans,
 }
 
 const firstNames = ['דנה', 'יוסי', 'מיכל', 'אבי', 'רונית', 'עומר', 'שירה', 'איתן', 'נועה', 'גיל', 'טל', 'אורי', 'הילה', 'רועי', 'ליאת', 'משה', 'יעל', 'אלון', 'קרן', 'דור']
@@ -674,7 +684,7 @@ export const demoApi: Api = {
     return wait({ key, url: `https://YOUR-PROJECT.supabase.co/functions/v1/leads?key=${key}` })
   },
   auditLog: (from, to) => wait(audit.filter((a) => a.created_at >= from && a.created_at <= to).sort((a, b) => (a.created_at < b.created_at ? 1 : -1)).slice(0, 500)),
-  async listRows<T>(table: 'units' | 'interfaces' | 'goals' | 'saved_views' | 'lead_routing_rules', eq?: Record<string, string>) {
+  async listRows<T>(table: 'units' | 'interfaces' | 'goals' | 'saved_views' | 'lead_routing_rules' | 'floor_plans', eq?: Record<string, string>) {
     const rows = (tables[table] as unknown as Record<string, unknown>[]).filter((r) => Object.entries(eq ?? {}).every(([k, v]) => r[k] === v))
     return wait(rows) as Promise<T[]>
   },

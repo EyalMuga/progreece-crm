@@ -155,7 +155,7 @@ export interface Paged<T> { rows: T[]; total: number }
 export interface LeadStats { total: number; handled: number; unhandled: number; meetings: number; avgResponseMin: number | null }
 
 export type SettingsTable = 'contact_statuses' | 'pipeline_stages' | 'media_sources' | 'sms_templates' | 'custom_field_defs' | 'projects'
-  | 'units' | 'interfaces' | 'goals' | 'opportunities' | 'saved_views' | 'lead_routing_rules'
+  | 'units' | 'interfaces' | 'goals' | 'opportunities' | 'saved_views' | 'lead_routing_rules' | 'floor_plans'
 
 export interface Unit {
   id: string; project_id: string; building: string | null; floor: number | null; unit_number: string; unit_type: string | null
@@ -165,6 +165,10 @@ export interface Unit {
   net_sqm?: number | null
   rent?: UnitRent
 }
+/** אזור של דירה על תוכנית קומה: נקודות יחסיות (0..1) ולכל קומה הדירה שבמקום הזה */
+export interface FloorArea { id: string; points: [number, number][]; units: Record<string, string> }
+/** תוכנית קומה (שרטוט) שעליה מסמנים את הדירות; floors: הקומות שבנויות לפיה */
+export interface FloorPlan { id: string; project_id: string; building: string | null; name: string; image_url: string; floors: number[]; areas: FloorArea[] }
 export interface RentScenario { night?: number | null; occ?: number | null }
 /** צפי שכירות לדירה: לטווח קצר (שלושה תרחישים: מחיר ללילה ואחוז תפוסה) או לטווח ארוך (שכר דירה חודשי) */
 export interface UnitRent { mode?: 'short' | 'long'; short?: { low?: RentScenario; mid?: RentScenario; high?: RentScenario }; long?: { monthly?: number | null } }
@@ -295,7 +299,7 @@ export interface Api {
   conversionTimes(from: string, to: string, repIds?: string[]): Promise<ConvRow[]>
   segment(f: SegmentFilter): Promise<SegmentRow[]>
   report(dim: ReportDim, from: string, to: string, repIds?: string[]): Promise<ReportRow[]>
-  listRows<T>(table: 'units' | 'interfaces' | 'goals' | 'saved_views' | 'lead_routing_rules', eq?: Record<string, string>): Promise<T[]>
+  listRows<T>(table: 'units' | 'interfaces' | 'goals' | 'saved_views' | 'lead_routing_rules' | 'floor_plans', eq?: Record<string, string>): Promise<T[]>
   /** תקציר AI למתעניין + הצעד הבא; נשמר על הכרטיס */
   aiSummary(contactId: string): Promise<{ summary: string; next_step: string; at: string }>
   /** שאלה חופשית לעוזר ה-AI על מתעניין אחד */
