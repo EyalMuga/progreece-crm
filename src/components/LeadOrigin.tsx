@@ -2,7 +2,7 @@ import { tx } from '../lib/i18n'
 import { useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { api } from '../lib/api'
-import { ExternalLink, Film, ImageOff, Megaphone } from 'lucide-react'
+import { Check, ExternalLink, Film, ImageOff, Megaphone, X } from 'lucide-react'
 import { useApp } from '../lib/store'
 import type { Lead } from '../lib/types'
 import { fmtDateTime, leadStatusLabel } from '../lib/util'
@@ -128,7 +128,8 @@ export function LeadFlag({ lead: l, kind, withLabel = false, showReason = false 
         title={err ? (err as Error).message : tx('{0}: {1}{2} (לחיצה משנה)', label, on ? tx('כן') : tx('לא'), !on && reason && kind === 'relevant' ? ` (${reason})` : '')}
         className={`inline-flex items-center gap-1 rounded-[3px] px-1.5 py-0.5 hover:bg-black/5 disabled:opacity-50 ${err ? 'ring-1 ring-alert' : ''}`}>
         {withLabel && <span className="text-[12px] text-muted">{label}</span>}
-        <span className={`text-base leading-none ${on ? 'yes' : 'no'}`}>{on ? '✔' : '✖'}</span>
+        {/* אייקון ולא תו: באייפון ✔/✖ מוצגים כאימוג'י שחור ומתעלמים מהצבע */}
+        {on ? <Check size={17} strokeWidth={3.2} className="text-[#6fae2a]" aria-hidden /> : <X size={17} strokeWidth={3.2} className="text-[#e5245e]" aria-hidden />}
         {showReason && kind === 'relevant' && !on && reason && <span className="max-w-36 truncate text-[11.5px] text-slate-500">{reason}</span>}
       </button>
       {ask && <span className="whitespace-normal text-start" onClick={(e) => e.stopPropagation()}><NotRelevantDialog onClose={() => setAsk(false)} onConfirm={(r) => nr.mutate(r)} pending={nr.isPending} error={nr.error} /></span>}
