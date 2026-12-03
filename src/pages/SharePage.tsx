@@ -6,7 +6,7 @@ import { api } from '../lib/api'
 import type { FloorArea, FloorPlan, Unit } from '../lib/types'
 import { quote, resolveCalc } from '../lib/quote'
 import { eur } from '../components/charts'
-import { centroid, statusColor } from '../components/planShared'
+import { centroid, statusColor, unitLine } from '../components/planShared'
 
 const byNumber = (a: Unit, b: Unit) => a.unit_number.localeCompare(b.unit_number, undefined, { numeric: true })
 const compact = (n: number) => (n >= 1e6 ? `€${(n / 1e6).toFixed(2).replace(/\.?0+$/, '')}M` : `€${Math.round(n / 1000)}K`)
@@ -79,7 +79,7 @@ export default function SharePage({ token }: { token: string }) {
             {floors.map((f) => {
               const us = inB.filter((u) => (u.floor ?? 0) === f).sort(byNumber), on = f === cur, n = us.filter((u) => u.status === 'available').length
               return (
-                <button key={f} type="button" onClick={() => { setFloor(f); setSel(null) }} aria-current={on}
+                <button key={f} type="button" onClick={() => { setFloor(f); setSel(null) }} aria-current={on} ref={on ? (el) => el?.scrollIntoView({ block: 'nearest', inline: 'nearest' }) : undefined}
                   className={`min-w-[140px] shrink-0 rounded-xl border px-3.5 py-2.5 text-start transition ${on ? 'border-rail bg-rail text-white' : 'border-transparent bg-white text-ink hover:border-slate-300'}`}>
                   <div className="flex items-baseline justify-between gap-3"><span className="text-[15px] font-bold">{floorName(f)}</span><span className={`text-xs ${on ? 'text-white/75' : n ? 'text-[#4f8212]' : 'text-slate-400'}`}>{n ? tx('{0} פנויות', n) : tx('אין פנויות')}</span></div>
                   <div className="mt-2 flex flex-wrap gap-1" aria-hidden>{us.map((u) => <span key={u.id} className="h-2.5 w-5 rounded-[3px]" style={{ background: statusColor[u.status][0] }} />)}</div>
@@ -119,7 +119,7 @@ export default function SharePage({ token }: { token: string }) {
                 <button type="button" onClick={() => setSel(u.id)} className={`flex w-full items-center gap-3 rounded-xl border px-3 py-3 text-start transition hover:border-slate-400 ${sel === u.id ? 'border-ink' : 'border-line'} ${onlyFree && u.status !== 'available' ? 'opacity-40' : ''}`}>
                   <span className="h-3 w-3 shrink-0 rounded-full" style={{ background: statusColor[u.status][0] }} />
                   <span className="min-w-0 flex-1"><b className="text-ink">{tx('דירה {0}', u.unit_number)}</b>
-                    <span className="block truncate text-xs text-slate-500">{[u.unit_type, u.rooms ? tx('{0} חדרים', u.rooms) : '', u.sqm ? tx('{0} מ"ר', u.sqm) : ''].filter(Boolean).join(', ')}</span></span>
+                    <span className="block truncate text-xs text-slate-500">{unitLine(u)}</span></span>
                   {u.status === 'available' ? (u.list_price ? <span className="num font-semibold text-ink">{eur(u.list_price)}</span> : null) : <span className="text-xs text-slate-400">{statusColor[u.status][1]}</span>}
                 </button>
               </li>

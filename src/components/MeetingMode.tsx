@@ -7,13 +7,14 @@ import { api } from '../lib/api'
 import { useApp } from '../lib/store'
 import type { CalcModel, FloorArea, FloorPlan, Opportunity, Project, Unit, UnitRent } from '../lib/types'
 import ClientPicker from './ClientPicker'
-import { releaseUnit, reserveUnit, type ClientRef } from '../lib/dealActions'
+import { markSold, releaseUnit, reserveUnit, type ClientRef } from '../lib/dealActions'
 import { contactHref } from '../lib/util'
 import CalcModelEditor, { useCalc } from './CalcModelEditor'
 import { cleanRent, quote, scenarioKeys, type ScenarioKey } from '../lib/quote'
 import { eur } from './charts'
 import { Btn, ErrorNote, Modal } from './ui'
-import { centroid, statusColor } from './planShared'
+import QuoteView from './QuoteView'
+import { centroid, statusColor, unitLine } from './planShared'
 
 /** מחיר וצפי שכירות שהותאמו בפגישה. הם משנים את המספרים בפגישה ובהצעת המחיר, לא את המלאי */
 export type MeetingOverrides = Record<string, { list_price?: number | null; rent?: UnitRent }>
@@ -24,13 +25,60 @@ const compact = (n: number) => (n >= 1e6 ? `€${(n / 1e6).toFixed(2).replace(/\
 const byNumber = (a: Unit, b: Unit) => a.unit_number.localeCompare(b.unit_number, undefined, { numeric: true })
 
 /** מצב פגישה: מסך מלא להצגה ללקוח. בצד חתך של הבניין (כל קומה וכל הדירות בה בצבע הסטטוס),
- *  במרכז שרטוט הקומה עם המחיר מתחת לכל דירה פנויה, ובצד כרטיס הדירה עם המחיר והתשואות שאפשר לעדכן תוך כדי שיחה. */
-export default function MeetingMode({ project, buildings, building, setBuilding, floors, floor, setFloor, plan, floorName, units, picked, onToggle, onQuote, onClose }: {
-  project: Project; buildings: string[]; building: string; setBuilding: (b: string) => void; floors: number[]; floor: number | null; setFloor: (f: number) => void; plan: FloorPlan
-  floorName: (f: number) => string; units: Unit[]; picked: string[]; onToggle: (id: string) => void; onQuote: (ov: MeetingOverrides, calc: CalcModel | null, client: ClientRef | null) => void; onClose: () => void
+ *  במרכז שרטוט הקומה (או כרטיסי הדירות, כשאין שרטוט) עם המחיר מתחת לכל דירה פנויה, ובצד כרטיס הדירה.
+ *  אפשר לעבור בין פרויקטים בלי לצאת, והצעת המחיר נפתחת מעל הפגישה וחוזרת אליה. */
+export default function MeetingMode({ initialProjectId, initialClient, onClose }: { initialProjectId: string; initialClient?: ClientRef | null; onClose: () => void }) {
+  const { lookups } = useApp()
+  const projects = lookups.projects.filter((p) => !p.is_workspace)
+  const [pid, setPid] = useState(initialProjectId)
+  const project = projects.find((p) => p.id === pid) ?? projects[0]
+  const unitsQ = useQuery({ queryKey: ['units', project.id], queryFn: () => api.listRows<Unit>('units', { project_id: project.id }) })
+  const plansQ = useQuery({ queryKey: ['floor_plans', project.id], queryFn: () => api.listRows<FloorPlan>('floor_plans', { project_id: project.id }) })
+  const units = unitsQ.data ?? [], plans = plansQ.data ?? []
+  const calc = useCalc(project)
+  const [client, setClient] = useState<ClientRef | null>(initialClient ?? null)
+  const [building, setBuilding] = useState<string | null>(null)
+  const [floor, setFloor] = useState<number | null>(null)
+  const [picked, setPicked] = useState<string[]>([])
+  const [quoteOf, setQuoteOf] = useState<{ ov: MeetingOverrides; calc: CalcModel | null } | null>(null)
+  const buildings = [...new Set([...plans.map((p) => p.building ?? ''), ...units.map((u) => u.building ?? '')])].sort()
+  const b = building ?? buildings[0] ?? ''
+  const byFloor = new Map<number, FloorPlan>()
+  for (const p of plans.filter((x) => (x.building ?? '') === b)) for (const f of p.floors) if (!byFloor.has(f)) byFloor.set(f, p)
+  const floors = [...new Set([...byFloor.keys(), ...units.filter((u) => (u.building ?? '') === b).map((u) => u.floor ?? 0)])].sort((x, y) => y - x)
+  const cur = floor != null && floors.includes(floor) ? floor : floors[floors.length - 1] ?? null
+  const idx = cur == null ? -1 : floors.indexOf(cur)
+  const up = idx > 0 ? floors[idx - 1] : null, down = idx >= 0 && idx < floors.length - 1 ? floors[idx + 1] : null
+  // מעבר קומה בחיצים, כמו מעלית
+  useEffect(() => {
+    const h = (e: KeyboardEvent) => {
+      if (quoteOf || /input|select|textarea/i.test((e.target as HTMLElement)?.tagName ?? '') || document.querySelector('[role=dialog][aria-modal=true] [role=dialog]')) return
+      if (e.key === 'ArrowUp' && up != null) { e.preventDefault(); setFloor(up) }
+      if (e.key === 'ArrowDown' && down != null) { e.preventDefault(); setFloor(down) }
+    }
+    window.addEventListener('keydown', h)
+    return () => window.removeEventListener('keydown', h)
+  }, [up, down, quoteOf])
+  const floorName = (f: number) => (f === 0 ? tx('קומת קרקע') : tx('קומה {0}', f))
+  const switchProject = (id: string) => { setPid(id); setBuilding(null); setFloor(null); setPicked([]) }
+  return (
+    <>
+      <MeetingScreen key={project.id} project={project} projects={projects} onProject={switchProject} loading={unitsQ.isLoading || plansQ.isLoading}
+        buildings={buildings} building={b} setBuilding={(x) => { setBuilding(x); setFloor(null) }} floors={floors} floor={cur} setFloor={setFloor}
+        plan={cur != null ? byFloor.get(cur) : undefined} floorName={floorName} units={units} client={client} setClient={setClient}
+        picked={picked} onToggle={(id) => setPicked((p) => (p.includes(id) ? p.filter((x) => x !== id) : [...p, id]))}
+        onQuote={(ov, c) => setQuoteOf({ ov, calc: c })} onClose={onClose} />
+      {quoteOf && <QuoteView project={project} units={units.filter((u) => picked.includes(u.id)).map((u) => ({ ...u, ...quoteOf.ov[u.id] }))} calc={quoteOf.calc ?? calc} client={client} onClose={() => setQuoteOf(null)} />}
+    </>
+  )
+}
+
+function MeetingScreen({ project, projects, onProject, loading, buildings, building, setBuilding, floors, floor, setFloor, plan, floorName, units, client, setClient, picked, onToggle, onQuote, onClose }: {
+  project: Project; projects: Project[]; onProject: (id: string) => void; loading: boolean
+  buildings: string[]; building: string; setBuilding: (b: string) => void; floors: number[]; floor: number | null; setFloor: (f: number) => void; plan?: FloorPlan
+  floorName: (f: number) => string; units: Unit[]; client: ClientRef | null; setClient: (c: ClientRef | null) => void
+  picked: string[]; onToggle: (id: string) => void; onQuote: (ov: MeetingOverrides, calc: CalcModel | null) => void; onClose: () => void
 }) {
-  // הלקוח שיושב בפגישה: שריון והצעת מחיר נרשמים בכרטיס שלו
-  const [client, setClient] = useState<ClientRef | null>(null)
   const [picker, setPicker] = useState<{ then?: (c: ClientRef) => void } | null>(null)
   const holders = useQuery({ queryKey: ['opportunities', 'units', project.id, units.length], queryFn: () => api.listOpportunities({ unitIds: units.map((u) => u.id) }) })
   const holderOf = (id: string) => (holders.data ?? []).find((o) => o.unit_id === id && (o.status === 'open' || o.status === 'won'))
@@ -49,7 +97,7 @@ export default function MeetingMode({ project, buildings, building, setBuilding,
   useEffect(() => {
     const h = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return
-      if (calcOpen || picker || shareOpen) return
+      if (calcOpen || picker || shareOpen || document.querySelector('.quote-root')) return
       if (editing) setEditing(false)
       else if (cardId) setCardId(null)
       else onClose()
@@ -66,7 +114,7 @@ export default function MeetingMode({ project, buildings, building, setBuilding,
   const here = onFloor(floor)
   const freeHere = here.filter((u) => u.status === 'available').length
   const byId = new Map(units.map((u) => [u.id, u]))
-  const areas = plan.areas.map((a) => ({ a, u: byId.get(a.units[String(floor)] ?? '') })).filter((x) => x.u) as { a: FloorArea; u: Unit }[]
+  const areas = (plan?.areas ?? []).map((a) => ({ a, u: byId.get(a.units[String(floor)] ?? '') })).filter((x) => x.u) as { a: FloorArea; u: Unit }[]
   const card = cardId ? byId.get(cardId) : undefined
   const open = (u: Unit) => { setCardId(u.id); setEditing(false) }
 
@@ -74,7 +122,9 @@ export default function MeetingMode({ project, buildings, building, setBuilding,
     <div className="fixed inset-0 z-[60] flex flex-col bg-[#eceff1]" role="dialog" aria-modal="true" aria-label={tx('מצב פגישה')}>
       <header className="flex flex-wrap items-center gap-x-7 gap-y-3 border-b border-line bg-white px-5 py-3">
         <div className="min-w-0">
-          <div className="text-[1.35rem] font-bold leading-tight text-ink">{project.name}</div>
+          {projects.length > 1
+            ? <select value={project.id} onChange={(e) => onProject(e.target.value)} aria-label={tx('פרויקט')} className="-ms-1 cursor-pointer rounded-md bg-transparent px-1 !text-[1.35rem] !font-bold leading-tight text-ink hover:bg-sand focus:outline-none">{projects.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}</select>
+            : <div className="text-[1.35rem] font-bold leading-tight text-ink">{project.name}</div>}
           <div className="text-sm text-slate-500">{tx('{0} פנויות מתוך {1} דירות', count('available'), inB.length)}</div>
         </div>
         <div className="w-56">
@@ -102,7 +152,7 @@ export default function MeetingMode({ project, buildings, building, setBuilding,
           </button>
           <Switch on={onlyFree} set={setOnlyFree} label={tx('רק פנויות')} />
           <Switch on={prices} set={setPrices} label={tx('מחירים')} />
-          {picked.length > 0 && <Btn variant="primary" onClick={() => onQuote(ov, mCalc, client)}><FileText size={15} />{tx('הצעת מחיר ({0})', picked.length)}</Btn>}
+          {picked.length > 0 && <Btn variant="primary" onClick={() => onQuote(ov, mCalc)}><FileText size={15} />{tx('הצעת מחיר ({0})', picked.length)}</Btn>}
           <button onClick={onClose} className="rounded-md p-2 text-slate-500 hover:bg-sand" aria-label={tx('סגירה')}><X size={20} /></button>
         </div>
       </header>
@@ -136,6 +186,25 @@ export default function MeetingMode({ project, buildings, building, setBuilding,
             <div className="text-sm text-slate-500">{tx('{0} מתוך {1} פנויות', freeHere, here.length)}</div>
           </div>
           <div className="flex min-h-0 flex-1 items-center justify-center overflow-auto p-4 sm:p-6" style={{ backgroundImage: 'radial-gradient(#dde3e7 1px, transparent 1px)', backgroundSize: '18px 18px' }}>
+            {loading ? <span className="text-slate-400">{tx('טוען…')}</span> : !plan ? (
+              // בלי שרטוט: כרטיס גדול לכל דירה בקומה
+              <div key={`tiles-${floor}`} className="plan-in grid w-full max-w-3xl grid-cols-2 gap-3 self-start sm:grid-cols-3">
+                {here.map((u) => {
+                  const e = eff(u), sel = cardId === u.id, free = u.status === 'available', mine = client && holderOf(u.id)?.contact_id === client.id
+                  return (
+                    <button key={u.id} type="button" onClick={() => open(u)} aria-pressed={sel}
+                      className={`relative rounded-2xl border-2 bg-white p-4 text-start shadow-sm transition hover:-translate-y-0.5 ${sel ? 'border-ink' : 'border-transparent'} ${onlyFree && !free ? 'opacity-35' : ''}`}>
+                      <span className="absolute inset-x-0 top-0 h-1.5 rounded-t-2xl" style={{ background: statusColor[u.status][0] }} />
+                      {picked.includes(u.id) && <span className="absolute end-2 top-3 flex h-5 w-5 items-center justify-center rounded-full bg-brand text-white"><Check size={12} strokeWidth={3} /></span>}
+                      <div className="text-xl font-bold text-ink">{u.unit_number}</div>
+                      <div className="text-xs text-slate-500">{unitLine(u)}</div>
+                      <div className="mt-3 text-sm font-semibold">{free ? (prices && e.list_price ? <span className="num text-ink">{eur(e.list_price)}</span> : <span className="text-[#4f8212]">{statusColor.available[1]}</span>) : mine ? <span className="text-brand">{tx('שמורה ל{0}', client!.name.split(' ')[0])}</span> : <span className="text-slate-400">{statusColor[u.status][1]}</span>}</div>
+                    </button>
+                  )
+                })}
+                {!here.length && <p className="col-span-full py-10 text-center text-slate-400">{tx('אין דירות רשומות בקומה הזו')}</p>}
+              </div>
+            ) : (
             <div key={`${plan.id}-${floor}`} className="plan-in relative w-fit max-w-full select-none">
               <img src={plan.image_url} alt={plan.name} draggable={false} className="block max-h-[calc(100vh-230px)] max-w-full rounded-lg bg-white shadow-[0_10px_30px_-16px_rgb(15_23_42/0.35)] ring-1 ring-black/5" />
               {areas.map(({ a, u }) => {
@@ -155,6 +224,7 @@ export default function MeetingMode({ project, buildings, building, setBuilding,
                 )
               })}
             </div>
+            )}
           </div>
         </section>
 
@@ -173,7 +243,7 @@ export default function MeetingMode({ project, buildings, building, setBuilding,
                         <span className="h-3 w-3 shrink-0 rounded-full" style={{ background: statusColor[u.status][0] }} />
                         <span className="min-w-0 flex-1">
                           <b className="text-ink">{tx('דירה {0}', u.unit_number)}</b>
-                          <span className="block truncate text-xs text-slate-500">{[u.unit_type, u.rooms ? tx('{0} חדרים', u.rooms) : '', u.sqm ? tx('{0} מ"ר', u.sqm) : ''].filter(Boolean).join(', ')}</span>
+                          <span className="block truncate text-xs text-slate-500">{unitLine(u)}</span>
                         </span>
                         {u.status === 'available' ? (prices && e.list_price ? <span className="num font-semibold text-ink">{eur(e.list_price)}</span> : null) : <span className="text-xs text-slate-400">{statusColor[u.status][1]}</span>}
                       </button>
@@ -225,9 +295,11 @@ function UnitCard({ u, ov, setOv, project, calc, client, holder, needClient, flo
   const qc = useQueryClient()
   const e = { ...u, ...ov }
   const [confirm, setConfirm] = useState(false)
+  const [until, setUntil] = useState(() => { const d = new Date(); d.setDate(d.getDate() + 7); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}` })
   const [reveal, setReveal] = useState(false)
   const refresh = () => { for (const k of ['units', 'opportunities', 'activities', 'contacts', 'summary']) void qc.invalidateQueries({ queryKey: [k] }) }
-  const reserve = useMutation({ mutationFn: (c: ClientRef) => reserveUnit({ client: c, unit: u, price: e.list_price ?? null, project, stages: lookups.stages, userId: user.id }), onSuccess: () => { setConfirm(false); refresh() } })
+  const reserve = useMutation({ mutationFn: (c: ClientRef) => reserveUnit({ client: c, unit: u, price: e.list_price ?? null, project, stages: lookups.stages, userId: user.id, until }), onSuccess: () => { setConfirm(false); refresh() } })
+  const sold = useMutation({ mutationFn: () => markSold({ oppId: holder!.id, contactId: holder!.contact_id, unit: u, project, stages: lookups.stages, userId: user.id }), onSuccess: refresh })
   const release = useMutation({ mutationFn: () => releaseUnit({ oppId: holder!.id, contactId: holder!.contact_id, unit: u, project, userId: user.id }), onSuccess: refresh })
   const [price, setPrice] = useState<string>(String(e.list_price ?? ''))
   const [rent, setRent] = useState<UnitRent>(e.rent ?? { mode: 'short', short: {} })
@@ -255,14 +327,7 @@ function UnitCard({ u, ov, setOv, project, calc, client, holder, needClient, flo
           <div className="text-[1.75rem] font-bold leading-none text-ink">{tx('דירה {0}', u.unit_number)}</div>
           <div className="mt-1.5 text-sm text-slate-500">{[floorLabel, u.unit_type].filter(Boolean).join(', ')}</div>
         </div>
-        {isManager
-          ? <div className="flex overflow-hidden rounded-full border border-line text-xs" role="radiogroup" aria-label={tx('סטטוס')}>
-              {(['available', 'reserved', 'sold'] as const).map((k) => (
-                <button key={k} type="button" role="radio" aria-checked={u.status === k} disabled={save.isPending} onClick={() => u.status !== k && save.mutate({ status: k })}
-                  className="px-2.5 py-1 font-medium transition-colors" style={u.status === k ? { background: statusColor[k][0], color: '#fff' } : { color: '#5f6f77' }}>{statusColor[k][1]}</button>
-              ))}
-            </div>
-          : <span className="rounded-full px-3 py-1 text-sm font-semibold text-white" style={{ background: statusColor[u.status][0] }}>{statusColor[u.status][1]}</span>}
+        <span className="rounded-full px-3 py-1 text-sm font-semibold text-white" style={{ background: statusColor[u.status][0] }}>{statusColor[u.status][1]}</span>
       </div>
 
       <dl className="mt-5 grid grid-cols-4 divide-x divide-line rounded-xl border border-line">
@@ -350,6 +415,8 @@ function UnitCard({ u, ov, setOv, project, calc, client, holder, needClient, flo
                 {confirm && client ? (
                   <div className="rounded-xl border border-[#f5d9a8] bg-[#fff7e6] p-3 text-sm">
                     <p className="text-ink">{tx('לשריין את דירה {0} ל{1}? הדירה תסומן כשמורה ותיפתח הזדמנות מכירה בכרטיס.', u.unit_number, client.name)}</p>
+                    <label className="mt-2 flex items-center gap-2 text-slate-700">{tx('שריון עד')}<input type="date" className="field !w-auto" value={until} onChange={(x) => setUntil(x.target.value)} /></label>
+                    <p className="mt-1 text-xs text-slate-500">{tx('ביום הזה תיפתח לך משימה לבדוק את השריון.')}</p>
                     <div className="mt-2 flex gap-2"><Btn variant="primary" disabled={reserve.isPending} onClick={() => reserve.mutate(client)}><Lock size={14} />{reserve.isPending ? tx('משריין…') : tx('שריון')}</Btn><Btn onClick={() => setConfirm(false)}>{tx('ביטול')}</Btn></div>
                   </div>
                 ) : (
@@ -365,12 +432,20 @@ function UnitCard({ u, ov, setOv, project, calc, client, holder, needClient, flo
                 {holder && (reveal || holder.contact_id === client?.id) && (
                   <div className="mt-1.5 flex items-center justify-between gap-2">
                     <a href={contactHref(holder.contact_id)} target="_blank" rel="noreferrer" className="flex items-center gap-1 font-semibold text-ink hover:text-brand">{holder.contact_name}<ExternalLink size={12} /></a>
-                    {holder.status === 'open' && (isManager || holder.owner_id === user.id) && <button type="button" disabled={release.isPending} onClick={() => { if (window.confirm(tx('לבטל את השריון על דירה {0}? הדירה תחזור למלאי.', u.unit_number))) release.mutate() }} className="text-xs text-[#e11d48] hover:underline">{tx('ביטול השריון')}</button>}
+                    {holder.status === 'open' && (isManager || holder.owner_id === user.id) && (
+                      <span className="flex gap-3">
+                        <button type="button" disabled={sold.isPending} onClick={() => { if (window.confirm(tx('לסמן את דירה {0} כנמכרה ל{1}?', u.unit_number, holder.contact_name ?? ''))) sold.mutate() }} className="text-xs text-[#4f8212] hover:underline">{tx('סימון כנמכרה')}</button>
+                        <button type="button" disabled={release.isPending} onClick={() => { if (window.confirm(tx('לבטל את השריון על דירה {0}? הדירה תחזור למלאי.', u.unit_number))) release.mutate() }} className="text-xs text-[#e11d48] hover:underline">{tx('ביטול השריון')}</button>
+                      </span>
+                    )}
                   </div>
+                )}
+                {holder?.status === 'open' && holder.expected_close && (reveal || holder.contact_id === client?.id) && (
+                  <div className="mt-1 text-xs text-slate-500">{tx('שמורה עד {0}', new Date(holder.expected_close).toLocaleDateString('he-IL'))}</div>
                 )}
               </div>
             )}
-            {(reserve.error ?? release.error) != null && <ErrorNote error={reserve.error ?? release.error} />}
+            {(reserve.error ?? release.error ?? sold.error) != null && <ErrorNote error={reserve.error ?? release.error ?? sold.error} />}
             <div className="flex gap-2">
               <Btn className="flex-1 justify-center" onClick={() => setEditing(true)}><Pencil size={14} />{tx('עדכון מחיר ותשואה')}</Btn>
               {ov && <Btn onClick={() => setOv(null)} title={tx('חזרה למחירון')}><RotateCcw size={14} />{tx('למחירון')}</Btn>}

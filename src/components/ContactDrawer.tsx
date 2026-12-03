@@ -1,7 +1,8 @@
 import { tx, txData, SUBJ_NO_ANSWER } from '../lib/i18n'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Ban, CalendarPlus, FileText, KeyRound, ExternalLink, Check, HandCoins, ListPlus, Mail, Maximize2, MessageCircle, MessageSquare, Minimize2, MoreVertical, Pencil, Phone, Pin, Printer, Loader2, Send, Sparkles, StickyNote, Table2, Trash2, X } from 'lucide-react'
+import { useNavigate } from 'react-router-dom'
+import { Ban, CalendarPlus, Presentation, FileText, KeyRound, ExternalLink, Check, HandCoins, ListPlus, Mail, Maximize2, MessageCircle, MessageSquare, Minimize2, MoreVertical, Pencil, Phone, Pin, Printer, Loader2, Send, Sparkles, StickyNote, Table2, Trash2, X } from 'lucide-react'
 import { KindIcon } from './icons'
 import WhatsAppChat from './WhatsAppChat'
 import { LeadOrigin, LeadOriginButton } from './LeadOrigin'
@@ -180,7 +181,8 @@ export default function ContactDrawer({ id, onClose, page = false }: { id: strin
 
 /* ── תיק מתעניין: פרטים עיקריים + הערות/פגישות/משימות, במבנה של Bmby ── */
 function FileTab({ c, onPatch }: { c: Contact; onPatch: (p: ContactInput) => void }) {
-  const { userName, openActivity, openOpportunity, user, lookups, account } = useApp()
+  const { userName, openActivity, openOpportunity, openContact, user, lookups, account } = useApp()
+  const nav = useNavigate()
   const qc = useQueryClient()
   const [kind, setKind] = useState<ActivityKind | ''>(''); const [rep, setRep] = useState('')
   const [note, setNote] = useState(''); const [menu, setMenu] = useState(false); const [more, setMore] = useState(true)
@@ -320,7 +322,9 @@ function FileTab({ c, onPatch }: { c: Contact; onPatch: (p: ContactInput) => voi
             <div>{row('utm campaign', last?.utm_campaign ?? last?.campaign ?? (c.custom?.utm_campaign as string | undefined))}{row(tx('התנגדויות'), c.objections)}</div>
           </div>
         )}
-        <div className="mt-3 flex justify-start"><Btn variant="primary" onClick={() => openOpportunity({ contactId: c.id, contactName: c.full_name })}><HandCoins size={15} />{tx('צור הזדמנות מכירה')}</Btn></div>
+        <div className="mt-3 flex flex-wrap justify-start gap-2"><Btn variant="primary" onClick={() => openOpportunity({ contactId: c.id, contactName: c.full_name })}><HandCoins size={15} />{tx('צור הזדמנות מכירה')}</Btn>
+          {/* פגישה עם הלקוח: מצב פגישה של הפרויקט שהתעניין בו, כשהוא כבר בחור, כך ששריון והצעת מחיר נרשמים אצלו */}
+          <Btn onClick={() => { const pid = lookups.projects.find((p) => p.id === last?.project_id && !p.is_workspace)?.id ?? ''; openContact(null); nav('/inventory', { state: { meeting: { projectId: pid, client: { id: c.id, name: c.full_name } } } }) }}><Presentation size={15} />{tx('מצב פגישה עם הלקוח')}</Btn></div>
       </section>
 
       <DealsTable contactId={c.id} />

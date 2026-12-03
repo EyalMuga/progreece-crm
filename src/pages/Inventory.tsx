@@ -1,7 +1,9 @@
 import { tx } from '../lib/i18n'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { FileText, ImagePlus, Settings2, Share2, Trash2, Upload, X } from 'lucide-react'
+import { FileText, ImagePlus, Presentation, Settings2, Share2, Trash2, Upload, X } from 'lucide-react'
+import { useLocation, useNavigate } from 'react-router-dom'
+import MeetingMode from '../components/MeetingMode'
 import ShareLinks from '../components/ShareLinks'
 import { api } from '../lib/api'
 import { useApp } from '../lib/store'
@@ -30,6 +32,13 @@ export default function Inventory() {
   const [edit, setEdit] = useState<Partial<Unit> | null>(null)
   const [calcOpen, setCalcOpen] = useState(false)
   const [shareOpen, setShareOpen] = useState(false)
+  // מצב פגישה: נפתח מכאן או מכרטיס לקוח (עם הלקוח והפרויקט כבר בחורים)
+  const loc = useLocation(), nav = useNavigate()
+  const [meeting, setMeeting] = useState<{ projectId: string; client?: ClientRef | null } | null>(null)
+  useEffect(() => {
+    const m = (loc.state as { meeting?: { projectId: string; client?: ClientRef } } | null)?.meeting
+    if (m) { setMeeting({ ...m, projectId: m.projectId || pid }); nav(loc.pathname, { replace: true, state: null }) }
+  }, [loc.state]) // eslint-disable-line react-hooks/exhaustive-deps
   const [picked, setPicked] = useState<string[]>([])
   const [picking, setPicking] = useState(false)
   const [quoteIds, setQuoteIds] = useState<string[] | null>(null)
@@ -65,6 +74,7 @@ export default function Inventory() {
         <h1 className="page-title me-2">{tx('פרויקטים ומלאי')}</h1>
         <div className="ms-auto flex flex-wrap gap-2">
           <div className="seg"><button data-on={view === 'map'} onClick={() => setView('map')}>{tx('מפת זמינות')}</button><button data-on={view === 'plan'} onClick={() => setView('plan')}>{tx('תוכנית קומה')}</button><button data-on={view === 'table'} onClick={() => setView('table')}>{tx('רשימת יחידות')}</button></div>
+          {project && <Btn variant="primary" onClick={() => setMeeting({ projectId: project.id })}><Presentation size={15} />{tx('מצב פגישה')}</Btn>}
           {project && <Btn onClick={() => setShareOpen(true)}><Share2 size={15} />{tx('שיתוף זמינות')}</Btn>}
           {isManager && <Btn onClick={() => setCalcOpen(true)}><Settings2 size={15} />{tx('נתוני חישוב')}</Btn>}
           <Btn variant={picking ? 'primary' : undefined} onClick={() => { setPicking(!picking); setPicked([]) }}><FileText size={15} />{picking ? tx('ביטול בחירה') : tx('הצעת מחיר')}</Btn>
@@ -85,7 +95,7 @@ export default function Inventory() {
         <span className="text-slate-500">{tx('סה"כ')} {units.length} {tx('יחידות · שווי מלאי פנוי')} {eur(units.filter((u) => u.status === 'available').reduce((s, u) => s + (u.list_price ?? 0), 0)) || '€0'}</span>
       </div>
       {q.error != null && <ErrorNote error={q.error} />}
-      {view === 'plan' && project && !q.isLoading ? <FloorPlanView project={project} units={units} picked={picked} onUnit={open} onToggle={toggle} onQuote={(ov, c, cl) => { setQuoteOv(ov); setQuoteCalc(c); setQuoteClient(cl); setQuoteIds(picked) }} />
+      {view === 'plan' && project && !q.isLoading ? <FloorPlanView project={project} units={units} picked={picked} onUnit={open} onMeeting={() => setMeeting({ projectId: project.id })} />
         : q.isLoading ? <Spinner /> : units.length === 0 ? <div className="card"><Empty title={tx('אין יחידות ב-{0}', project?.name ?? tx('פרויקט'))} action={isManager ? <Btn size="sm" onClick={() => setEdit(blank(pid))}>{tx('הוספת יחידה')}</Btn> : undefined} /></div>
         : view === 'map' ? (
           <div className="grid gap-4 lg:grid-cols-2">
@@ -131,6 +141,7 @@ export default function Inventory() {
         )}
       {edit && <UnitEditor edit={edit} setEdit={setEdit} onSave={() => save.mutate()} saving={save.isPending || del.isPending} error={save.error ?? del.error} calc={calc}
         onDelete={edit.id ? () => { if (window.confirm(tx('למחוק את יחידה {0} מהמלאי?', edit.unit_number ?? ''))) del.mutate(edit.id!) } : undefined} />}
+      {meeting && <MeetingMode initialProjectId={meeting.projectId} initialClient={meeting.client ?? null} onClose={() => setMeeting(null)} />}
       {shareOpen && project && <ShareLinks project={project} onClose={() => setShareOpen(false)} />}
       {calcOpen && project && <CalcEditor projectId={project.id} projectName={project.name} calc={project.calc ?? null} onClose={() => setCalcOpen(false)} />}
       {quoteIds && project && <QuoteView project={project} units={units.filter((u) => quoteIds.includes(u.id)).map((u) => ({ ...u, ...quoteOv[u.id] }))} calc={quoteCalc ?? calc} client={quoteClient} onClose={() => { setQuoteIds(null); setQuoteOv({}); setQuoteCalc(null); setQuoteClient(null) }} />}

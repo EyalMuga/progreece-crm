@@ -37,7 +37,7 @@ export default function QuoteView({ project, units, calc, client: initClient, on
   const [client, setClient] = useState(initClient?.name ?? '')
   const sorted = [...units].sort((a, b) => a.unit_number.localeCompare(b.unit_number, undefined, { numeric: true }))
   useEffect(() => {
-    const h = (e: KeyboardEvent) => e.key === 'Escape' && !document.querySelector('[role=dialog][aria-modal=true]') && onClose()
+    const h = (e: KeyboardEvent) => e.key === 'Escape' && !document.querySelector('.quote-root [role=dialog][aria-modal=true]') && onClose()
     window.addEventListener('keydown', h)
     const prev = document.title
     document.title = `${account.name} - ${project.name} - ${tx('הצעת מחיר')}`

@@ -2,7 +2,6 @@ import { tx } from '../lib/i18n'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Check, ChevronDown, ChevronUp, Pencil, Plus, Presentation, Trash2, Upload } from 'lucide-react'
-import { createPortal } from 'react-dom'
 import { api } from '../lib/api'
 import { useApp } from '../lib/store'
 import type { CalcModel, FloorArea, FloorPlan, Project, Unit } from '../lib/types'
@@ -11,9 +10,7 @@ import { eur } from './charts'
 import { isPdfFile, pdfToImage } from '../lib/pdfImage'
 import { Btn, Empty, ErrorNote, Field, Modal, Spinner } from './ui'
 import { centroid, statusColor } from './planShared'
-import MeetingMode, { type MeetingOverrides } from './MeetingMode'
 import { useCalc } from './CalcModelEditor'
-import type { ClientRef } from '../lib/dealActions'
 
 const uid = () => (crypto.randomUUID ? crypto.randomUUID() : String(Math.random()).slice(2))
 /** "1-4, 6" => [1,2,3,4,6] */
@@ -21,10 +18,9 @@ const parseFloors = (s: string) => [...new Set(s.split(/[,\s]+/).flatMap((p) => 
 
 /** בחירת דירה מתוך שרטוט הקומה. ניווט כמו בבניין: רשימת הקומות מהגבוהה לנמוכה בצד, חיצים וקיצורי מקלדת (↑ ↓).
  *  כל קומה מקבלת שרטוט משלה, או שקומה טיפוסית אחת משמשת כמה קומות. מנהל מסמן נקודה על כל דירה פעם אחת. */
-export default function FloorPlanView({ project, units, picked, onUnit, onToggle, onQuote }: { project: Project; units: Unit[]; picked: string[]; onUnit: (u: Unit) => void; onToggle: (id: string) => void; onQuote: (ov: MeetingOverrides, calc: CalcModel | null, client: ClientRef | null) => void }) {
+export default function FloorPlanView({ project, units, picked, onUnit, onMeeting }: { project: Project; units: Unit[]; picked: string[]; onUnit: (u: Unit) => void; onMeeting: () => void }) {
   const { isManager } = useApp()
   const calc = useCalc(project)
-  const [meeting, setMeeting] = useState(false)
   const qc = useQueryClient()
   const plans = useQuery({ queryKey: ['floor_plans', project.id], queryFn: () => api.listRows<FloorPlan>('floor_plans', { project_id: project.id }) })
   const [building, setBuilding] = useState<string | null>(null)
@@ -64,7 +60,7 @@ export default function FloorPlanView({ project, units, picked, onUnit, onToggle
         {buildings.length > 1 && buildings.map((x) => <button key={x} onClick={() => { setBuilding(x); setFloor(null); setEditing(false) }} className={`rounded-full border px-3 py-1 text-sm ${b === x ? 'border-ink bg-rail text-white' : 'border-line bg-white text-ink'}`}>{x ? tx('בניין {0}', x) : tx('ללא בניין')}</button>)}
         {plan && <span className="text-sm text-slate-500">{plan.name}{plan.floors.length > 1 ? ` · ${tx('משמשת קומות {0}', plan.floors.join(', '))}` : ''}</span>}
         <div className="ms-auto flex gap-2">
-          {plan && !editing && <Btn size="sm" variant="primary" onClick={() => setMeeting(true)}><Presentation size={14} />{tx('מצב פגישה')}</Btn>}
+          {plan && !editing && <Btn size="sm" variant="primary" onClick={onMeeting}><Presentation size={14} />{tx('מצב פגישה')}</Btn>}
           {isManager && plan && <Btn size="sm" variant={editing ? 'primary' : undefined} onClick={() => setEditing(!editing)}>{editing ? <><Check size={14} />{tx('סיום סימון')}</> : <><Pencil size={14} />{tx('סימון דירות')}</>}</Btn>}
           {isManager && <Btn size="sm" onClick={() => setAdding(true)}><Plus size={14} />{tx('העלאת שרטוטים')}</Btn>}
         </div>
@@ -93,9 +89,6 @@ export default function FloorPlanView({ project, units, picked, onUnit, onToggle
         </div>
       )}
       {save.error != null && <div className="mt-2"><ErrorNote error={save.error} /></div>}
-      {meeting && plan && createPortal(
-        <MeetingMode project={project} buildings={buildings} building={b} setBuilding={(x) => { setBuilding(x); setFloor(null) }} floors={floors} floor={cur} setFloor={setFloor} plan={plan}
-          floorName={floorName} units={units} picked={picked} onToggle={onToggle} onQuote={(ov, c, cl) => { setMeeting(false); onQuote(ov, c, cl) }} onClose={() => setMeeting(false)} />, document.body)}
       {adding && <AddPlans projectId={project.id} building={b} taken={floors} onClose={() => setAdding(false)} onDone={(firstFloor) => { setAdding(false); if (firstFloor != null) setFloor(firstFloor); setEditing(true); void qc.invalidateQueries({ queryKey: ['floor_plans', project.id] }) }} />}
     </div>
   )

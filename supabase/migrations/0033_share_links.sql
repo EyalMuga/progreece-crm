@@ -46,7 +46,8 @@ begin
   select jsonb_build_object(
     'project', jsonb_build_object('name', p.name, 'city', p.city, 'description', p.description),
     'company', jsonb_build_object('name', a.name, 'logo_url', a.logo_url),
-    'agent', case when u.id is null then null else jsonb_build_object('name', u.full_name, 'phone', u.phone) end,
+    -- הוואטסאפ של איש המכירות; אם לא הוגדר לו טלפון, המספר של החברה
+    'agent', jsonb_build_object('name', coalesce(u.full_name, a.name), 'phone', coalesce(nullif(u.phone, ''), (select w.phone from wa_connections w where w.account_id = l.account_id))),
     'show_prices', l.show_prices,
     'calc', coalesce(nullif(p.calc, '{}'::jsonb), a.settings -> 'calc'),
     'units', coalesce((select jsonb_agg(jsonb_build_object(
