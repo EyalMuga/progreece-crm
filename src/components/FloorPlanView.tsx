@@ -13,6 +13,7 @@ import { Btn, Empty, ErrorNote, Field, Modal, Spinner } from './ui'
 import { centroid, statusColor } from './planShared'
 import MeetingMode, { type MeetingOverrides } from './MeetingMode'
 import { useCalc } from './CalcModelEditor'
+import type { ClientRef } from '../lib/dealActions'
 
 const uid = () => (crypto.randomUUID ? crypto.randomUUID() : String(Math.random()).slice(2))
 /** "1-4, 6" => [1,2,3,4,6] */
@@ -20,7 +21,7 @@ const parseFloors = (s: string) => [...new Set(s.split(/[,\s]+/).flatMap((p) => 
 
 /** בחירת דירה מתוך שרטוט הקומה. ניווט כמו בבניין: רשימת הקומות מהגבוהה לנמוכה בצד, חיצים וקיצורי מקלדת (↑ ↓).
  *  כל קומה מקבלת שרטוט משלה, או שקומה טיפוסית אחת משמשת כמה קומות. מנהל מסמן נקודה על כל דירה פעם אחת. */
-export default function FloorPlanView({ project, units, picked, onUnit, onToggle, onQuote }: { project: Project; units: Unit[]; picked: string[]; onUnit: (u: Unit) => void; onToggle: (id: string) => void; onQuote: (ov: MeetingOverrides, calc: CalcModel | null) => void }) {
+export default function FloorPlanView({ project, units, picked, onUnit, onToggle, onQuote }: { project: Project; units: Unit[]; picked: string[]; onUnit: (u: Unit) => void; onToggle: (id: string) => void; onQuote: (ov: MeetingOverrides, calc: CalcModel | null, client: ClientRef | null) => void }) {
   const { isManager } = useApp()
   const calc = useCalc(project)
   const [meeting, setMeeting] = useState(false)
@@ -94,7 +95,7 @@ export default function FloorPlanView({ project, units, picked, onUnit, onToggle
       {save.error != null && <div className="mt-2"><ErrorNote error={save.error} /></div>}
       {meeting && plan && createPortal(
         <MeetingMode project={project} buildings={buildings} building={b} setBuilding={(x) => { setBuilding(x); setFloor(null) }} floors={floors} floor={cur} setFloor={setFloor} plan={plan}
-          floorName={floorName} units={units} picked={picked} onToggle={onToggle} onQuote={(ov, c) => { setMeeting(false); onQuote(ov, c) }} onClose={() => setMeeting(false)} />, document.body)}
+          floorName={floorName} units={units} picked={picked} onToggle={onToggle} onQuote={(ov, c, cl) => { setMeeting(false); onQuote(ov, c, cl) }} onClose={() => setMeeting(false)} />, document.body)}
       {adding && <AddPlans projectId={project.id} building={b} taken={floors} onClose={() => setAdding(false)} onDone={(firstFloor) => { setAdding(false); if (firstFloor != null) setFloor(firstFloor); setEditing(true); void qc.invalidateQueries({ queryKey: ['floor_plans', project.id] }) }} />}
     </div>
   )

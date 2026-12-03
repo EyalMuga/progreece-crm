@@ -1,10 +1,13 @@
 import { tx } from '../lib/i18n'
 import { useEffect, useState } from 'react'
-import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { ArrowRight, Check, FileText, Pencil, RotateCcw, SlidersHorizontal, X } from 'lucide-react'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { ArrowRight, Check, ExternalLink, FileText, Lock, Pencil, RotateCcw, SlidersHorizontal, UserRound, X } from 'lucide-react'
 import { api } from '../lib/api'
 import { useApp } from '../lib/store'
-import type { CalcModel, FloorArea, FloorPlan, Project, Unit, UnitRent } from '../lib/types'
+import type { CalcModel, FloorArea, FloorPlan, Opportunity, Project, Unit, UnitRent } from '../lib/types'
+import ClientPicker from './ClientPicker'
+import { releaseUnit, reserveUnit, type ClientRef } from '../lib/dealActions'
+import { contactHref } from '../lib/util'
 import CalcModelEditor, { useCalc } from './CalcModelEditor'
 import { cleanRent, quote, scenarioKeys, type ScenarioKey } from '../lib/quote'
 import { eur } from './charts'
@@ -23,8 +26,13 @@ const byNumber = (a: Unit, b: Unit) => a.unit_number.localeCompare(b.unit_number
  *  במרכז שרטוט הקומה עם המחיר מתחת לכל דירה פנויה, ובצד כרטיס הדירה עם המחיר והתשואות שאפשר לעדכן תוך כדי שיחה. */
 export default function MeetingMode({ project, buildings, building, setBuilding, floors, floor, setFloor, plan, floorName, units, picked, onToggle, onQuote, onClose }: {
   project: Project; buildings: string[]; building: string; setBuilding: (b: string) => void; floors: number[]; floor: number | null; setFloor: (f: number) => void; plan: FloorPlan
-  floorName: (f: number) => string; units: Unit[]; picked: string[]; onToggle: (id: string) => void; onQuote: (ov: MeetingOverrides, calc: CalcModel | null) => void; onClose: () => void
+  floorName: (f: number) => string; units: Unit[]; picked: string[]; onToggle: (id: string) => void; onQuote: (ov: MeetingOverrides, calc: CalcModel | null, client: ClientRef | null) => void; onClose: () => void
 }) {
+  // הלקוח שיושב בפגישה: שריון והצעת מחיר נרשמים בכרטיס שלו
+  const [client, setClient] = useState<ClientRef | null>(null)
+  const [picker, setPicker] = useState<{ then?: (c: ClientRef) => void } | null>(null)
+  const holders = useQuery({ queryKey: ['opportunities', 'units', project.id, units.length], queryFn: () => api.listOpportunities({ unitIds: units.map((u) => u.id) }) })
+  const holderOf = (id: string) => (holders.data ?? []).find((o) => o.unit_id === id && (o.status === 'open' || o.status === 'won'))
   const base = useCalc(project)
   // פרמטרים שהותאמו ללקוח הזה (למשל מס רכישה אחר, בלי ניהול). null = של החברה/הפרויקט
   const [mCalc, setMCalc] = useState<CalcModel | null>(null)
@@ -39,14 +47,14 @@ export default function MeetingMode({ project, buildings, building, setBuilding,
   useEffect(() => {
     const h = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return
-      if (calcOpen) return
+      if (calcOpen || picker) return
       if (editing) setEditing(false)
       else if (cardId) setCardId(null)
       else onClose()
     }
     window.addEventListener('keydown', h)
     return () => window.removeEventListener('keydown', h)
-  }, [cardId, editing, calcOpen, onClose])
+  }, [cardId, editing, calcOpen, picker, onClose])
   useEffect(() => { setCardId(null); setEditing(false) }, [floor, building])
 
   const eff = (u: Unit): Unit => ({ ...u, ...ov[u.id] })
@@ -79,12 +87,19 @@ export default function MeetingMode({ project, buildings, building, setBuilding,
           <div className="seg">{buildings.map((x) => <button key={x} data-on={building === x} onClick={() => setBuilding(x)}>{x ? tx('בניין {0}', x) : tx('ללא בניין')}</button>)}</div>
         )}
         <div className="ms-auto flex flex-wrap items-center gap-5">
+          {client
+            ? <span className="flex items-center gap-1.5 rounded-full border border-brand/40 bg-brand-soft py-1 pe-1.5 ps-3 text-sm text-ink">
+                <UserRound size={14} className="text-brand" /><b className="font-semibold">{client.name}</b>
+                <a href={contactHref(client.id)} target="_blank" rel="noreferrer" className="rounded p-0.5 text-slate-500 hover:text-brand" aria-label={tx('פתיחת כרטיס הלקוח')} title={tx('פתיחת כרטיס הלקוח')}><ExternalLink size={13} /></a>
+                <button type="button" onClick={() => setClient(null)} className="rounded p-0.5 text-slate-500 hover:text-ink" aria-label={tx('הסרת הלקוח')}><X size={13} /></button>
+              </span>
+            : <button type="button" onClick={() => setPicker({})} className="flex items-center gap-1.5 rounded-full border border-dashed border-slate-400 px-3 py-1 text-sm text-slate-700 hover:border-brand hover:text-brand"><UserRound size={14} />{tx('בחירת לקוח לפגישה')}</button>}
           <button type="button" onClick={() => { setDraft(calc); setCalcOpen(true) }} className={`flex items-center gap-1.5 rounded-full border px-3 py-1 text-sm ${mCalc ? 'border-[#f5d9a8] bg-[#fff7e6] text-[#9a5b00]' : 'border-line text-slate-700 hover:border-slate-400'}`}>
             <SlidersHorizontal size={14} />{mCalc ? tx('חישוב מותאם ללקוח') : tx('פרמטרי חישוב')}
           </button>
           <Switch on={onlyFree} set={setOnlyFree} label={tx('רק פנויות')} />
           <Switch on={prices} set={setPrices} label={tx('מחירים')} />
-          {picked.length > 0 && <Btn variant="primary" onClick={() => onQuote(ov, mCalc)}><FileText size={15} />{tx('הצעת מחיר ({0})', picked.length)}</Btn>}
+          {picked.length > 0 && <Btn variant="primary" onClick={() => onQuote(ov, mCalc, client)}><FileText size={15} />{tx('הצעת מחיר ({0})', picked.length)}</Btn>}
           <button onClick={onClose} className="rounded-md p-2 text-slate-500 hover:bg-sand" aria-label={tx('סגירה')}><X size={20} /></button>
         </div>
       </header>
@@ -131,6 +146,7 @@ export default function MeetingMode({ project, buildings, building, setBuilding,
                     </span>
                     {free && prices && e.list_price
                       ? <span className={`num absolute left-1/2 top-full mt-1 -translate-x-1/2 whitespace-nowrap rounded-full px-2 py-0.5 text-[12px] font-semibold shadow-sm ring-1 ${ov[u.id] ? 'bg-[#fff7e6] text-[#9a5b00] ring-[#f5d9a8]' : 'bg-white text-ink ring-black/5'}`}>{compact(e.list_price)}</span>
+                      : !free && client && holderOf(u.id)?.contact_id === client.id ? <span className="absolute left-1/2 top-full mt-1 -translate-x-1/2 whitespace-nowrap rounded-full bg-brand px-2 py-0.5 text-[11px] font-semibold text-white shadow-sm">{tx('שמורה ל{0}', client.name.split(' ')[0])}</span>
                       : !free ? <span className="absolute left-1/2 top-full mt-1 -translate-x-1/2 whitespace-nowrap rounded-full bg-white px-2 py-0.5 text-[11px] text-slate-500 shadow-sm ring-1 ring-black/5">{statusColor[u.status][1]}</span> : null}
                   </button>
                 )
@@ -142,7 +158,7 @@ export default function MeetingMode({ project, buildings, building, setBuilding,
         <aside className="w-full shrink-0 rounded-2xl bg-white ring-1 ring-black/5 lg:w-[380px] lg:overflow-y-auto">
           {card
             ? <UnitCard key={card.id} u={card} ov={ov[card.id]} setOv={(v) => setOv((o) => { const n = { ...o }; if (v) n[card.id] = v; else delete n[card.id]; return n })}
-                project={project} calc={calc} floorLabel={floor != null ? floorName(floor) : ''} prices={prices} picked={picked.includes(card.id)} onToggle={() => onToggle(card.id)}
+                project={project} calc={calc} client={client} holder={holderOf(card.id)} needClient={(then) => setPicker({ then })} floorLabel={floor != null ? floorName(floor) : ''} prices={prices} picked={picked.includes(card.id)} onToggle={() => onToggle(card.id)}
                 editing={editing} setEditing={setEditing} onBack={() => { setCardId(null); setEditing(false) }} />
             : (
               <div className="p-4">
@@ -166,6 +182,13 @@ export default function MeetingMode({ project, buildings, building, setBuilding,
             )}
         </aside>
       </div>
+      {picker && (
+        <Modal title={tx('בחירת לקוח לפגישה')} onClose={() => setPicker(null)}>
+          <p className="mb-3 text-sm text-slate-600">{tx('שריון דירה והצעת מחיר יירשמו בכרטיס של הלקוח שנבחר.')}</p>
+          <ClientPicker autoFocus onPick={(c) => { setClient(c); const t = picker.then; setPicker(null); t?.(c) }} />
+          <div className="h-56" />
+        </Modal>
+      )}
       {calcOpen && (
         <Modal wide title={tx('פרמטרי חישוב ללקוח הזה')} onClose={() => setCalcOpen(false)}
           footer={<>{mCalc && <Btn className="me-auto" onClick={() => { setMCalc(null); setCalcOpen(false) }}><RotateCcw size={14} />{tx('חזרה לפרמטרי החברה')}</Btn>}<Btn onClick={() => setCalcOpen(false)}>{tx('ביטול')}</Btn><Btn variant="primary" onClick={() => { setMCalc(draft); setCalcOpen(false) }}>{tx('החלה בפגישה')}</Btn></>}>
@@ -190,13 +213,18 @@ function Switch({ on, set, label }: { on: boolean; set: (v: boolean) => void; la
 
 /** כרטיס דירה בפגישה. "עדכון מחיר ותשואה" פותח שדות: מחיר, ולכל תרחיש מחיר ללילה ותפוסה (או שכר דירה חודשי),
  *  והתשואות מתעדכנות תוך כדי הקלדה. "החלה בפגישה" משנה רק את הפגישה ואת הצעת המחיר; מנהל יכול גם לשמור במלאי. */
-function UnitCard({ u, ov, setOv, project, calc, floorLabel, prices, picked, onToggle, editing, setEditing, onBack }: {
-  u: Unit; ov?: MeetingOverrides[string]; setOv: (v: MeetingOverrides[string] | null) => void; project: Project; calc: CalcModel; floorLabel: string; prices: boolean
+function UnitCard({ u, ov, setOv, project, calc, client, holder, needClient, floorLabel, prices, picked, onToggle, editing, setEditing, onBack }: {
+  u: Unit; ov?: MeetingOverrides[string]; setOv: (v: MeetingOverrides[string] | null) => void; project: Project; calc: CalcModel; client: ClientRef | null; holder?: Opportunity; needClient: (then: (c: ClientRef) => void) => void; floorLabel: string; prices: boolean
   picked: boolean; onToggle: () => void; editing: boolean; setEditing: (v: boolean) => void; onBack: () => void
 }) {
-  const { isManager } = useApp()
+  const { isManager, lookups, user } = useApp()
   const qc = useQueryClient()
   const e = { ...u, ...ov }
+  const [confirm, setConfirm] = useState(false)
+  const [reveal, setReveal] = useState(false)
+  const refresh = () => { for (const k of ['units', 'opportunities', 'activities', 'contacts', 'summary']) void qc.invalidateQueries({ queryKey: [k] }) }
+  const reserve = useMutation({ mutationFn: (c: ClientRef) => reserveUnit({ client: c, unit: u, price: e.list_price ?? null, project, stages: lookups.stages, userId: user.id }), onSuccess: () => { setConfirm(false); refresh() } })
+  const release = useMutation({ mutationFn: () => releaseUnit({ oppId: holder!.id, contactId: holder!.contact_id, unit: u, project, userId: user.id }), onSuccess: refresh })
   const [price, setPrice] = useState<string>(String(e.list_price ?? ''))
   const [rent, setRent] = useState<UnitRent>(e.rent ?? { mode: 'short', short: {} })
   useEffect(() => { if (editing) { setPrice(String(e.list_price ?? '')); setRent(e.rent ?? { mode: 'short', short: {} }) } }, [editing]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -312,9 +340,33 @@ function UnitCard({ u, ov, setOv, project, calc, floorLabel, prices, picked, onT
           {!q.scenarios.length && !q.long && <p className="mt-5 text-sm text-slate-400">{tx('עוד לא הוזן צפי שכירות לדירה הזו')}</p>}
 
           <div className="mt-5 flex flex-col gap-2">
-            {u.status === 'available'
-              ? <Btn variant={picked ? undefined : 'primary'} className="w-full justify-center" onClick={onToggle}>{picked ? <><Check size={15} />{tx('בהצעת המחיר (הסרה)')}</> : <><FileText size={15} />{tx('הוספה להצעת מחיר')}</>}</Btn>
-              : <p className="py-1 text-center text-sm text-slate-400">{u.status === 'sold' ? tx('הדירה נמכרה') : tx('הדירה שמורה')}</p>}
+            {u.status === 'available' ? (
+              <>
+                <Btn variant={picked ? undefined : 'primary'} className="w-full justify-center" onClick={onToggle}>{picked ? <><Check size={15} />{tx('בהצעת המחיר (הסרה)')}</> : <><FileText size={15} />{tx('הוספה להצעת מחיר')}</>}</Btn>
+                {confirm && client ? (
+                  <div className="rounded-xl border border-[#f5d9a8] bg-[#fff7e6] p-3 text-sm">
+                    <p className="text-ink">{tx('לשריין את דירה {0} ל{1}? הדירה תסומן כשמורה ותיפתח הזדמנות מכירה בכרטיס.', u.unit_number, client.name)}</p>
+                    <div className="mt-2 flex gap-2"><Btn variant="primary" disabled={reserve.isPending} onClick={() => reserve.mutate(client)}><Lock size={14} />{reserve.isPending ? tx('משריין…') : tx('שריון')}</Btn><Btn onClick={() => setConfirm(false)}>{tx('ביטול')}</Btn></div>
+                  </div>
+                ) : (
+                  <Btn className="w-full justify-center" onClick={() => (client ? setConfirm(true) : needClient(() => setConfirm(true)))}><Lock size={14} />{client ? tx('שריון ל{0}', client.name) : tx('שריון ללקוח')}</Btn>
+                )}
+              </>
+            ) : (
+              <div className="rounded-xl border border-line px-3 py-2.5 text-sm">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-slate-600">{u.status === 'sold' ? tx('הדירה נמכרה') : tx('הדירה שמורה')}</span>
+                  {holder && !reveal && holder.contact_id !== client?.id && <button type="button" onClick={() => setReveal(true)} className="text-xs text-brand hover:underline">{tx('למי?')}</button>}
+                </div>
+                {holder && (reveal || holder.contact_id === client?.id) && (
+                  <div className="mt-1.5 flex items-center justify-between gap-2">
+                    <a href={contactHref(holder.contact_id)} target="_blank" rel="noreferrer" className="flex items-center gap-1 font-semibold text-ink hover:text-brand">{holder.contact_name}<ExternalLink size={12} /></a>
+                    {holder.status === 'open' && (isManager || holder.owner_id === user.id) && <button type="button" disabled={release.isPending} onClick={() => { if (window.confirm(tx('לבטל את השריון על דירה {0}? הדירה תחזור למלאי.', u.unit_number))) release.mutate() }} className="text-xs text-[#e11d48] hover:underline">{tx('ביטול השריון')}</button>}
+                  </div>
+                )}
+              </div>
+            )}
+            {(reserve.error ?? release.error) != null && <ErrorNote error={reserve.error ?? release.error} />}
             <div className="flex gap-2">
               <Btn className="flex-1 justify-center" onClick={() => setEditing(true)}><Pencil size={14} />{tx('עדכון מחיר ותשואה')}</Btn>
               {ov && <Btn onClick={() => setOv(null)} title={tx('חזרה למחירון')}><RotateCcw size={14} />{tx('למחירון')}</Btn>}

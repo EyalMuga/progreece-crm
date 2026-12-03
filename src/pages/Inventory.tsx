@@ -11,6 +11,7 @@ import { cleanRent, quote, scenarioKeys } from '../lib/quote'
 import CalcModelEditor, { useCalc } from '../components/CalcModelEditor'
 import QuoteView from '../components/QuoteView'
 import type { MeetingOverrides } from '../components/MeetingMode'
+import type { ClientRef } from '../lib/dealActions'
 import { isPdfFile, pdfToImage } from '../lib/pdfImage'
 import FloorPlanView from '../components/FloorPlanView'
 
@@ -33,6 +34,7 @@ export default function Inventory() {
   // מחירים ותשואות שהותאמו במצב פגישה (בלי לשנות את המלאי) עוברים להצעת המחיר
   const [quoteOv, setQuoteOv] = useState<MeetingOverrides>({})
   const [quoteCalc, setQuoteCalc] = useState<CalcModel | null>(null)
+  const [quoteClient, setQuoteClient] = useState<ClientRef | null>(null)
   const q = useQuery({ queryKey: ['units', pid], queryFn: () => api.listRows<Unit>('units', { project_id: pid }), enabled: !!pid })
   const save = useMutation({
     mutationFn: () => {
@@ -80,7 +82,7 @@ export default function Inventory() {
         <span className="text-slate-500">{tx('סה"כ')} {units.length} {tx('יחידות · שווי מלאי פנוי')} {eur(units.filter((u) => u.status === 'available').reduce((s, u) => s + (u.list_price ?? 0), 0)) || '€0'}</span>
       </div>
       {q.error != null && <ErrorNote error={q.error} />}
-      {view === 'plan' && project && !q.isLoading ? <FloorPlanView project={project} units={units} picked={picked} onUnit={open} onToggle={toggle} onQuote={(ov, c) => { setQuoteOv(ov); setQuoteCalc(c); setQuoteIds(picked) }} />
+      {view === 'plan' && project && !q.isLoading ? <FloorPlanView project={project} units={units} picked={picked} onUnit={open} onToggle={toggle} onQuote={(ov, c, cl) => { setQuoteOv(ov); setQuoteCalc(c); setQuoteClient(cl); setQuoteIds(picked) }} />
         : q.isLoading ? <Spinner /> : units.length === 0 ? <div className="card"><Empty title={tx('אין יחידות ב-{0}', project?.name ?? tx('פרויקט'))} action={isManager ? <Btn size="sm" onClick={() => setEdit(blank(pid))}>{tx('הוספת יחידה')}</Btn> : undefined} /></div>
         : view === 'map' ? (
           <div className="grid gap-4 lg:grid-cols-2">
@@ -127,7 +129,7 @@ export default function Inventory() {
       {edit && <UnitEditor edit={edit} setEdit={setEdit} onSave={() => save.mutate()} saving={save.isPending || del.isPending} error={save.error ?? del.error} calc={calc}
         onDelete={edit.id ? () => { if (window.confirm(tx('למחוק את יחידה {0} מהמלאי?', edit.unit_number ?? ''))) del.mutate(edit.id!) } : undefined} />}
       {calcOpen && project && <CalcEditor projectId={project.id} projectName={project.name} calc={project.calc ?? null} onClose={() => setCalcOpen(false)} />}
-      {quoteIds && project && <QuoteView project={project} units={units.filter((u) => quoteIds.includes(u.id)).map((u) => ({ ...u, ...quoteOv[u.id] }))} calc={quoteCalc ?? calc} onClose={() => { setQuoteIds(null); setQuoteOv({}); setQuoteCalc(null) }} />}
+      {quoteIds && project && <QuoteView project={project} units={units.filter((u) => quoteIds.includes(u.id)).map((u) => ({ ...u, ...quoteOv[u.id] }))} calc={quoteCalc ?? calc} client={quoteClient} onClose={() => { setQuoteIds(null); setQuoteOv({}); setQuoteCalc(null); setQuoteClient(null) }} />}
     </div>
   )
 }

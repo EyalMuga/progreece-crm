@@ -688,7 +688,7 @@ export const demoApi: Api = {
     return wait(rows) as Promise<T[]>
   },
   async listOpportunities(q) {
-    return wait(opportunities.filter((o) => (!q.status || o.status === q.status) && (!q.ownerIds?.length || q.ownerIds.includes(o.owner_id ?? '')) && (!q.contactId || o.contact_id === q.contactId))
+    return wait(opportunities.filter((o) => (!q.status || o.status === q.status) && (!q.ownerIds?.length || q.ownerIds.includes(o.owner_id ?? '')) && (!q.contactId || o.contact_id === q.contactId) && (!q.unitIds || q.unitIds.includes(o.unit_id ?? '')))
       .sort((a, b) => (a.created_at < b.created_at ? 1 : -1)).map(oppView))
   },
 

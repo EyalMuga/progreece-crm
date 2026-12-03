@@ -1,11 +1,14 @@
 import { tx } from '../lib/i18n'
 import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { FileText, Printer, RotateCcw, SlidersHorizontal, X } from 'lucide-react'
+import { Check, FileText, Printer, RotateCcw, SlidersHorizontal, UserRound, X } from 'lucide-react'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
+import ClientPicker from './ClientPicker'
+import { logQuote, type ClientRef } from '../lib/dealActions'
 import { useApp } from '../lib/store'
 import type { CalcModel, Project, Unit } from '../lib/types'
 import { lineValue, quote, type LineResult, type ScenarioResult } from '../lib/quote'
-import { Btn, Modal } from './ui'
+import { Btn, ErrorNote, Modal } from './ui'
 import CalcModelEditor from './CalcModelEditor'
 
 const money = (n: number) => `€${Math.round(n).toLocaleString('en-US')}`
@@ -19,23 +22,34 @@ const tone = {
 
 /** הצעת מחיר למשקיע, כמו קובץ ה-PDF: עמוד חישוב, עמוד תרחישים ועמוד תוכנית לכל דירה.
  *  במסך עוברים בין הדירות; בהדפסה (או שמירה כ-PDF) יוצאות כל הדירות שנבחרו, אחת אחרי השנייה. */
-export default function QuoteView({ project, units, calc, onClose }: { project: Project; units: Unit[]; calc: CalcModel; onClose: () => void }) {
-  const { account } = useApp()
+export default function QuoteView({ project, units, calc, client: initClient, onClose }: { project: Project; units: Unit[]; calc: CalcModel; client?: ClientRef | null; onClose: () => void }) {
+  const { account, lookups, user } = useApp()
+  const qc = useQueryClient()
+  // כרטיס הלקוח שההצעה נרשמת אצלו (הזדמנות בשלב "הצעת מחיר" + הערה עם הדירות והמספרים)
+  const [card, setCard] = useState<ClientRef | null>(initClient ?? null)
+  const [picking, setPicking] = useState(false)
+  const [logged, setLogged] = useState(false)
   // אפשר להתאים את הפרמטרים ללקוח (למשל מס רכישה אחר) רק בהצעה הזו
   const [model, setModel] = useState<CalcModel>(calc)
   const [custom, setCustom] = useState(false)
   const [draft, setDraft] = useState<CalcModel | null>(null)
   const [active, setActive] = useState(units[0]?.id ?? '')
-  const [client, setClient] = useState('')
+  const [client, setClient] = useState(initClient?.name ?? '')
   const sorted = [...units].sort((a, b) => a.unit_number.localeCompare(b.unit_number, undefined, { numeric: true }))
   useEffect(() => {
-    const h = (e: KeyboardEvent) => e.key === 'Escape' && !document.querySelector('[role=dialog][aria-modal=true] .calc-editor') && onClose()
+    const h = (e: KeyboardEvent) => e.key === 'Escape' && !document.querySelector('[role=dialog][aria-modal=true]') && onClose()
     window.addEventListener('keydown', h)
     const prev = document.title
     document.title = `${account.name} - ${project.name} - ${tx('הצעת מחיר')}`
     return () => { window.removeEventListener('keydown', h); document.title = prev; document.documentElement.classList.remove('quote-printing') }
   }, [onClose, account.name, project.name])
-  const print = () => {
+  const log = useMutation({
+    mutationFn: (c: ClientRef) => logQuote({ client: c, units: sorted, project, calc: model, stages: lookups.stages, userId: user.id }),
+    onSuccess: () => { setLogged(true); for (const k of ['opportunities', 'activities', 'contacts', 'summary']) void qc.invalidateQueries({ queryKey: [k] }) },
+  })
+  const print = async () => {
+    // הפקת ההצעה ללקוח שנבחר נרשמת בכרטיס שלו (פעם אחת)
+    if (card && !logged) { try { await log.mutateAsync(card) } catch { return } }
     document.documentElement.classList.add('quote-printing')
     const done = () => { document.documentElement.classList.remove('quote-printing'); window.removeEventListener('afterprint', done) }
     window.addEventListener('afterprint', done)
@@ -50,13 +64,29 @@ export default function QuoteView({ project, units, calc, onClose }: { project: 
           {sorted.map((u) => <button key={u.id} onClick={() => setActive(u.id)} className={`rounded-full border px-3 py-1 text-sm ${active === u.id ? 'border-brand bg-brand text-white' : 'border-line bg-white text-ink hover:border-brand'}`}>{tx('דירה {0}', u.unit_number)}</button>)}
         </div>
         <input className="field ms-auto !h-9 !w-48" placeholder={tx('עבור (שם המשקיע, לא חובה)')} value={client} onChange={(e) => setClient(e.target.value)} />
+        {card
+          ? <span className="flex items-center gap-1.5 rounded-full border border-brand/40 bg-brand-soft py-1 pe-1.5 ps-3 text-sm text-ink">
+              <UserRound size={14} className="text-brand" /><b className="font-semibold">{card.name}</b>
+              {logged ? <span className="flex items-center gap-0.5 text-xs text-[#4f8212]"><Check size={13} />{tx('נשמרה בכרטיס')}</span>
+                : <button type="button" disabled={log.isPending} onClick={() => log.mutate(card)} className="rounded-full bg-brand px-2 py-0.5 text-xs text-white hover:bg-ink-2">{log.isPending ? tx('שומר…') : tx('שמירה בכרטיס')}</button>}
+              {!logged && <button type="button" onClick={() => setCard(null)} className="rounded p-0.5 text-slate-500 hover:text-ink" aria-label={tx('הסרת הלקוח')}><X size={13} /></button>}
+            </span>
+          : <Btn onClick={() => setPicking(true)}><UserRound size={15} />{tx('שיוך לכרטיס לקוח')}</Btn>}
         <Btn onClick={() => setDraft(model)} className={custom ? '!border-[#f5d9a8] !bg-[#fff7e6] !text-[#9a5b00]' : ''}><SlidersHorizontal size={15} />{custom ? tx('חישוב מותאם ללקוח') : tx('פרמטרי חישוב')}</Btn>
-        <Btn variant="primary" onClick={print}><Printer size={15} />{sorted.length > 1 ? tx('הדפסה / PDF ({0} דירות)', sorted.length) : tx('הדפסה / PDF')}</Btn>
+        <Btn variant="primary" disabled={log.isPending} onClick={() => void print()}><Printer size={15} />{sorted.length > 1 ? tx('הדפסה / PDF ({0} דירות)', sorted.length) : tx('הדפסה / PDF')}</Btn>
         <button onClick={onClose} className="rounded-md p-2 text-slate-500 hover:bg-sand" aria-label={tx('סגירה')}><X size={18} /></button>
       </div>
       <div className="quote-scroll flex-1 overflow-y-auto py-6">
         {sorted.map((u) => <UnitQuote key={u.id} u={u} c={model} project={project} client={client} logo={account.logo_url} company={account.name} hidden={u.id !== active} />)}
       </div>
+      {log.error != null && <div className="mx-auto mt-2 w-full max-w-xl"><ErrorNote error={log.error} /></div>}
+      {picking && (
+        <Modal title={tx('שיוך לכרטיס לקוח')} onClose={() => setPicking(false)}>
+          <p className="mb-3 text-sm text-slate-600">{tx('ההצעה תירשם בכרטיס הלקוח: הזדמנות מכירה בשלב "הצעת מחיר" עם הדירות, והערה עם המחירים והתשואות. הדירות לא משוריינות.')}</p>
+          <ClientPicker autoFocus onPick={(c) => { setCard(c); if (!client) setClient(c.name); setPicking(false) }} />
+          <div className="h-56" />
+        </Modal>
+      )}
       {draft && (
         <Modal wide title={tx('פרמטרי חישוב להצעה הזו')} onClose={() => setDraft(null)}
           footer={<>{custom && <Btn className="me-auto" onClick={() => { setModel(calc); setCustom(false); setDraft(null) }}><RotateCcw size={14} />{tx('חזרה לפרמטרי החברה')}</Btn>}<Btn onClick={() => setDraft(null)}>{tx('ביטול')}</Btn><Btn variant="primary" onClick={() => { setModel(draft); setCustom(true); setDraft(null) }}>{tx('החלה בהצעה')}</Btn></>}>

@@ -320,7 +320,7 @@ export interface Api {
   /** יוצר מפתח חדש לממשק ומחזיר את קישור הקליטה המלא. המפתח מוצג פעם אחת בלבד. */
   createInterfaceKey(interfaceId: string): Promise<{ key: string; url: string }>
   auditLog(from: string, to: string): Promise<(AuditEntry & { contact_id: string | null })[]>
-  listOpportunities(q: { status?: Opportunity['status']; ownerIds?: string[]; contactId?: string }): Promise<Opportunity[]>
+  listOpportunities(q: { status?: Opportunity['status']; ownerIds?: string[]; contactId?: string; unitIds?: string[] }): Promise<Opportunity[]>
 
   /** עדכוני זמן אמת: נקרא כשיש שינוי בטבלה */
   subscribe(cb: (table: 'leads' | 'activities' | 'contacts' | 'messages', event: 'INSERT' | 'UPDATE') => void): () => void

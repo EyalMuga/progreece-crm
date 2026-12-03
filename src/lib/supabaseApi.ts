@@ -365,7 +365,9 @@ export function createSupabaseApi(url: string, anonKey: string): Api {
     },
     async listOpportunities(q) {
       let qb = sb.from('opportunities_view').select('*')
-      if (!q.contactId) qb = inWs(qb, 'contact_workspace_id')
+      // מי מחזיק יחידה במלאי: לכל סביבות העבודה, כי היחידה שייכת לפרויקט ולא לסביבה
+      if (!q.contactId && !q.unitIds) qb = inWs(qb, 'contact_workspace_id')
+      if (q.unitIds) qb = qb.in('unit_id', q.unitIds.length ? q.unitIds : ['00000000-0000-0000-0000-000000000000'])
       if (q.status) qb = qb.eq('status', q.status)
       if (q.ownerIds?.length) qb = qb.in('owner_id', q.ownerIds)
       if (q.contactId) qb = qb.eq('contact_id', q.contactId)
