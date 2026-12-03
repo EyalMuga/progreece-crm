@@ -1,7 +1,7 @@
 import { tx } from '../lib/i18n'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Check, ChevronDown, ChevronUp, FileText, Pencil, Plus, Presentation, Trash2, Upload, X } from 'lucide-react'
+import { Check, ChevronDown, ChevronUp, Pencil, Plus, Presentation, Trash2, Upload } from 'lucide-react'
 import { createPortal } from 'react-dom'
 import { api } from '../lib/api'
 import { useApp } from '../lib/store'
@@ -10,16 +10,16 @@ import { quote } from '../lib/quote'
 import { eur } from './charts'
 import { isPdfFile, pdfToImage } from '../lib/pdfImage'
 import { Btn, Empty, ErrorNote, Field, Modal, Spinner } from './ui'
+import { centroid, statusColor } from './planShared'
+import MeetingMode, { type MeetingOverrides } from './MeetingMode'
 
-const statusColor: Record<Unit['status'], [string, string]> = { available: ['#8cc63f', tx('פנויה')], reserved: ['#f5a623', tx('שמורה')], sold: ['#94a3b8', tx('נמכרה')] }
 const uid = () => (crypto.randomUUID ? crypto.randomUUID() : String(Math.random()).slice(2))
-const centroid = (pts: [number, number][]) => pts.reduce(([x, y], [a, b]) => [x + a / pts.length, y + b / pts.length], [0, 0])
 /** "1-4, 6" => [1,2,3,4,6] */
 const parseFloors = (s: string) => [...new Set(s.split(/[,\s]+/).flatMap((p) => { const m = p.match(/^(-?\d+)\s*-\s*(-?\d+)$/); if (m) { const a = +m[1], b = +m[2]; return Array.from({ length: Math.abs(b - a) + 1 }, (_, i) => Math.min(a, b) + i) } return /^-?\d+$/.test(p) ? [+p] : [] }))].sort((a, b) => a - b)
 
 /** בחירת דירה מתוך שרטוט הקומה. ניווט כמו בבניין: רשימת הקומות מהגבוהה לנמוכה בצד, חיצים וקיצורי מקלדת (↑ ↓).
  *  כל קומה מקבלת שרטוט משלה, או שקומה טיפוסית אחת משמשת כמה קומות. מנהל מסמן נקודה על כל דירה פעם אחת. */
-export default function FloorPlanView({ project, units, picked, onUnit, onToggle, onQuote }: { project: Project; units: Unit[]; picked: string[]; onUnit: (u: Unit) => void; onToggle: (id: string) => void; onQuote: () => void }) {
+export default function FloorPlanView({ project, units, picked, onUnit, onToggle, onQuote }: { project: Project; units: Unit[]; picked: string[]; onUnit: (u: Unit) => void; onToggle: (id: string) => void; onQuote: (ov: MeetingOverrides) => void }) {
   const { isManager } = useApp()
   const [meeting, setMeeting] = useState(false)
   const qc = useQueryClient()
@@ -92,80 +92,8 @@ export default function FloorPlanView({ project, units, picked, onUnit, onToggle
       {save.error != null && <div className="mt-2"><ErrorNote error={save.error} /></div>}
       {meeting && plan && createPortal(
         <MeetingMode project={project} buildings={buildings} building={b} setBuilding={(x) => { setBuilding(x); setFloor(null) }} floors={floors} floor={cur} setFloor={setFloor} plan={plan}
-          floorName={floorName} free={free} byId={byId} units={units} picked={picked} onToggle={onToggle} onQuote={() => { setMeeting(false); onQuote() }} onClose={() => setMeeting(false)} />, document.body)}
+          floorName={floorName} units={units} picked={picked} onToggle={onToggle} onQuote={(ov) => { setMeeting(false); onQuote(ov) }} onClose={() => setMeeting(false)} />, document.body)}
       {adding && <AddPlans projectId={project.id} building={b} taken={floors} onClose={() => setAdding(false)} onDone={(firstFloor) => { setAdding(false); if (firstFloor != null) setFloor(firstFloor); setEditing(true); void qc.invalidateQueries({ queryKey: ['floor_plans', project.id] }) }} />}
-    </div>
-  )
-}
-
-/** מצב פגישה: מסך מלא ונקי להצגה ללקוח. קומות גדולות בצד, נקודות גדולות, ולחיצה על דירה מציגה כרטיס עם הפרטים.
- *  אפשר להסתיר מחירים ולהבליט רק את הפנויות, ולבחור דירות להצעת מחיר תוך כדי הפגישה. */
-function MeetingMode({ project, buildings, building, setBuilding, floors, floor, setFloor, plan, floorName, free, byId, units, picked, onToggle, onQuote, onClose }: {
-  project: Project; buildings: string[]; building: string; setBuilding: (b: string) => void; floors: number[]; floor: number | null; setFloor: (f: number) => void; plan: FloorPlan
-  floorName: (f: number) => string; free: (f: number) => number; byId: Map<string, Unit>; units: Unit[]; picked: string[]; onToggle: (id: string) => void; onQuote: () => void; onClose: () => void
-}) {
-  const [card, setCard] = useState<Unit | null>(null)
-  const [prices, setPrices] = useState(true)
-  const [onlyFree, setOnlyFree] = useState(false)
-  useEffect(() => {
-    const h = (e: KeyboardEvent) => { if (e.key === 'Escape') { if (card) setCard(null); else onClose() } }
-    window.addEventListener('keydown', h)
-    return () => window.removeEventListener('keydown', h)
-  }, [card, onClose])
-  useEffect(() => { setCard(null) }, [floor, building])
-  const inB = units.filter((u) => !building || (u.building ?? '') === building)
-  const counts = (Object.keys(statusColor) as Unit['status'][]).map((k) => [k, inB.filter((u) => u.status === k).length] as const)
-  const q = card ? quote(card, project.calc) : null
-  return (
-    <div className="fixed inset-0 z-[60] flex flex-col bg-[#eef1f5]" role="dialog" aria-label={tx('מצב פגישה')}>
-      <header className="flex flex-wrap items-center gap-3 border-b border-line bg-white px-5 py-3">
-        <b className="text-lg text-ink">{project.name}</b>
-        {buildings.length > 1 && buildings.map((x) => <button key={x} onClick={() => setBuilding(x)} className={`rounded-full border px-3 py-1 text-sm ${building === x ? 'border-ink bg-rail text-white' : 'border-line bg-white text-ink'}`}>{x ? tx('בניין {0}', x) : tx('ללא בניין')}</button>)}
-        <div className="flex flex-wrap gap-3 text-sm text-slate-600">{counts.map(([k, n]) => <span key={k} className="flex items-center gap-1.5"><span className="h-3 w-3 rounded-full" style={{ background: statusColor[k][0] }} />{statusColor[k][1]} <b className="text-ink">{n}</b></span>)}</div>
-        <div className="ms-auto flex flex-wrap items-center gap-3 text-sm">
-          <label className="flex items-center gap-1.5"><input type="checkbox" checked={onlyFree} onChange={(e) => setOnlyFree(e.target.checked)} />{tx('להבליט רק פנויות')}</label>
-          <label className="flex items-center gap-1.5"><input type="checkbox" checked={prices} onChange={(e) => setPrices(e.target.checked)} />{tx('להציג מחירים')}</label>
-          {picked.length > 0 && <Btn variant="primary" onClick={onQuote}><FileText size={15} />{tx('הצעת מחיר ({0})', picked.length)}</Btn>}
-          <button onClick={onClose} className="rounded-md p-2 text-slate-500 hover:bg-sand" aria-label={tx('סגירה')}><X size={20} /></button>
-        </div>
-      </header>
-      <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-3 sm:p-4 lg:flex-row lg:gap-4 lg:overflow-hidden">
-        <nav aria-label={tx('קומות')} className="flex shrink-0 gap-2 overflow-x-auto lg:w-44 lg:flex-col lg:overflow-y-auto">
-          {floors.map((f) => { const n = free(f); return (
-            <button key={f} type="button" onClick={() => setFloor(f)} aria-current={f === floor}
-              className={`flex shrink-0 items-center justify-between gap-3 rounded-xl border px-4 py-3 text-start text-base transition ${f === floor ? 'border-rail bg-rail text-white shadow-lg' : 'border-line bg-white text-ink hover:border-brand'}`}>
-              <span className="font-bold">{floorName(f)}</span>
-              <span className={`rounded-full px-2 text-xs ${f === floor ? 'bg-white/15 text-white' : n ? 'bg-[#eff8e2] text-[#4f8212]' : 'bg-slate-100 text-slate-400'}`}>{n ? tx('{0} פנויות', n) : tx('אין פנויות')}</span>
-            </button>) })}
-        </nav>
-        <div className="flex min-w-0 shrink-0 items-center justify-center overflow-auto rounded-2xl bg-white p-3 shadow-sm lg:min-h-0 lg:flex-1 lg:shrink">
-          <LivePlan key={`${plan.id}-${floor}`} plan={plan} floor={floor} byId={byId} picked={picked} onUnit={setCard} calc={project.calc} big dimTaken={onlyFree} active={card?.id ?? null} />
-        </div>
-        {card && q && (
-          <aside className="w-full shrink-0 rounded-2xl bg-white p-5 shadow-sm lg:w-[340px] lg:overflow-y-auto">
-            <div className="flex items-start justify-between">
-              <div><div className="text-2xl font-bold text-ink">{tx('דירה {0}', card.unit_number)}</div><div className="text-sm text-slate-500">{floor != null ? floorName(floor) : ''}{card.unit_type ? ` · ${card.unit_type}` : ''}</div></div>
-              <span className="rounded-full px-3 py-1 text-sm font-semibold text-white" style={{ background: statusColor[card.status][0] }}>{statusColor[card.status][1]}</span>
-            </div>
-            <dl className="mt-4 grid grid-cols-2 gap-2 text-sm">
-              {([[tx('חדרים'), card.rooms], [tx('ברוטו'), card.sqm && tx('{0} מ"ר', card.sqm)], [tx('נטו'), card.net_sqm && tx('{0} מ"ר', card.net_sqm)], [tx('מרפסת'), card.balcony_sqm && tx('{0} מ"ר', card.balcony_sqm)]] as [string, unknown][]).filter(([, v]) => v).map(([k, v]) => (
-                <div key={k} className="rounded-lg bg-[#f6f8fb] px-3 py-2"><dt className="text-xs text-slate-500">{k}</dt><dd className="font-semibold text-ink">{String(v)}</dd></div>
-              ))}
-            </dl>
-            {prices && card.list_price ? <div className="mt-3 rounded-lg bg-[#eef4ff] px-3 py-2.5"><div className="text-xs text-slate-500">{tx('מחיר')}</div><div className="text-2xl font-bold text-[#1d4ed8]">{eur(card.list_price)}</div></div> : null}
-            {q.scenarios.length > 0 && (
-              <div className="mt-3 grid grid-cols-3 gap-1.5 text-center">
-                {[...q.scenarios].map((sc) => <div key={sc.key} className="rounded-lg border border-line px-1 py-2"><div className="text-[11px] text-slate-500">{sc.key === 'low' ? tx('שמרני') : sc.key === 'mid' ? tx('ריאלי') : tx('אופטימי')}</div><div className="text-base font-bold" style={{ color: sc.key === 'low' ? '#c2410c' : sc.key === 'mid' ? '#1d4ed8' : '#15803d' }}>{sc.netYield}%</div><div className="text-[10.5px] text-slate-400">{tx('תשואה נטו')}</div></div>)}
-              </div>
-            )}
-            {!q.scenarios.length && q.long && <div className="mt-3 text-sm text-slate-600">{tx('השכרה לטווח ארוך · תשואה נטו {0}%', q.long.netYield)}</div>}
-            {card.plan_url && !/\.pdf($|\?)/i.test(card.plan_url) && <a href={card.plan_url} target="_blank" rel="noreferrer"><img src={card.plan_url} alt={tx('תוכנית הדירה')} className="mt-3 max-h-56 w-full rounded-lg border border-line object-contain" /></a>}
-            {card.status === 'available'
-              ? <Btn variant={picked.includes(card.id) ? undefined : 'primary'} className="mt-4 w-full" onClick={() => onToggle(card.id)}>{picked.includes(card.id) ? tx('הוסרה מהצעת המחיר') : tx('הוספה להצעת מחיר')}</Btn>
-              : <p className="mt-4 text-center text-sm text-slate-400">{card.status === 'sold' ? tx('הדירה נמכרה') : tx('הדירה שמורה')}</p>}
-          </aside>
-        )}
-      </div>
     </div>
   )
 }

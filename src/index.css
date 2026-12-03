@@ -105,3 +105,7 @@ html[dir="ltr"] .pg-start { text-align: left !important; }
   html.quote-printing .q-page { width: auto; max-width: none; min-height: 0; margin: 0; padding: 0; box-shadow: none; border-radius: 0; break-after: page; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   html.quote-printing .quote-unit:last-child .q-page:last-child { break-after: auto; }
 }
+/* מצב פגישה: מעבר קומה */
+@keyframes plan-in { from { opacity: 0; transform: translateY(8px) scale(.99) } to { opacity: 1; transform: none } }
+.plan-in { animation: plan-in .28s cubic-bezier(.2,.8,.2,1); }
+@media (prefers-reduced-motion: reduce) { .plan-in { animation: none; } }

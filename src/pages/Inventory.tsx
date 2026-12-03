@@ -7,8 +7,9 @@ import { useApp } from '../lib/store'
 import type { ProjectCalc, Unit, UnitRent } from '../lib/types'
 import { Btn, Empty, ErrorNote, Field, Modal, Spinner } from '../components/ui'
 import { eur } from '../components/charts'
-import { calcDefaults, quote, scenarioKeys, withDefaults } from '../lib/quote'
+import { calcDefaults, cleanRent, quote, scenarioKeys, withDefaults } from '../lib/quote'
 import QuoteView from '../components/QuoteView'
+import type { MeetingOverrides } from '../components/MeetingMode'
 import { isPdfFile, pdfToImage } from '../lib/pdfImage'
 import FloorPlanView from '../components/FloorPlanView'
 
@@ -28,6 +29,8 @@ export default function Inventory() {
   const [picked, setPicked] = useState<string[]>([])
   const [picking, setPicking] = useState(false)
   const [quoteIds, setQuoteIds] = useState<string[] | null>(null)
+  // מחירים ותשואות שהותאמו במצב פגישה (בלי לשנות את המלאי) עוברים להצעת המחיר
+  const [quoteOv, setQuoteOv] = useState<MeetingOverrides>({})
   const q = useQuery({ queryKey: ['units', pid], queryFn: () => api.listRows<Unit>('units', { project_id: pid }), enabled: !!pid })
   const save = useMutation({
     mutationFn: () => {
@@ -73,7 +76,7 @@ export default function Inventory() {
         <span className="text-slate-500">{tx('סה"כ')} {units.length} {tx('יחידות · שווי מלאי פנוי')} {eur(units.filter((u) => u.status === 'available').reduce((s, u) => s + (u.list_price ?? 0), 0)) || '€0'}</span>
       </div>
       {q.error != null && <ErrorNote error={q.error} />}
-      {view === 'plan' && project && !q.isLoading ? <FloorPlanView project={project} units={units} picked={picked} onUnit={open} onToggle={toggle} onQuote={() => setQuoteIds(picked)} />
+      {view === 'plan' && project && !q.isLoading ? <FloorPlanView project={project} units={units} picked={picked} onUnit={open} onToggle={toggle} onQuote={(ov) => { setQuoteOv(ov); setQuoteIds(picked) }} />
         : q.isLoading ? <Spinner /> : units.length === 0 ? <div className="card"><Empty title={tx('אין יחידות ב-{0}', project?.name ?? tx('פרויקט'))} action={isManager ? <Btn size="sm" onClick={() => setEdit(blank(pid))}>{tx('הוספת יחידה')}</Btn> : undefined} /></div>
         : view === 'map' ? (
           <div className="grid gap-4 lg:grid-cols-2">
@@ -119,17 +122,12 @@ export default function Inventory() {
         )}
       {edit && <UnitEditor edit={edit} setEdit={setEdit} onSave={() => save.mutate()} saving={save.isPending} error={save.error} calc={project?.calc} />}
       {calcOpen && project && <CalcEditor projectId={project.id} projectName={project.name} calc={project.calc} onClose={() => setCalcOpen(false)} />}
-      {quoteIds && project && <QuoteView project={project} units={units.filter((u) => quoteIds.includes(u.id))} onClose={() => setQuoteIds(null)} />}
+      {quoteIds && project && <QuoteView project={project} units={units.filter((u) => quoteIds.includes(u.id)).map((u) => ({ ...u, ...quoteOv[u.id] }))} onClose={() => { setQuoteIds(null); setQuoteOv({}) }} />}
     </div>
   )
 }
 
 /** רק מה שמולא נשמר בצפי השכירות */
-function cleanRent(r?: UnitRent): UnitRent {
-  const num = (v: unknown) => (v === '' || v == null || Number.isNaN(Number(v)) ? undefined : Number(v))
-  const short = Object.fromEntries(scenarioKeys.map((k) => [k, { night: num(r?.short?.[k]?.night), occ: num(r?.short?.[k]?.occ) }]).filter(([, v]) => (v as { night?: number }).night || (v as { occ?: number }).occ))
-  return { mode: r?.mode ?? 'short', short, ...(num(r?.long?.monthly) ? { long: { monthly: num(r?.long?.monthly) } } : {}) }
-}
 
 /** עריכת דירה: פרטים, שטחים, מחיר, תוכנית הדירה וצפי שכירות, עם תצוגה מקדימה של התשואה */
 function UnitEditor({ edit, setEdit, onSave, saving, error, calc }: { edit: Partial<Unit>; setEdit: (u: Partial<Unit> | null) => void; onSave: () => void; saving: boolean; error: unknown; calc?: ProjectCalc }) {

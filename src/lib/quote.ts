@@ -1,7 +1,7 @@
 // חישוב הצעת מחיר לדירה, כמו קובץ ה-PDF של פרו גריס:
 // מחיר המחירון הוא המחיר הסופי (כולל הוצאות רכישה וריהוט), ושווי הנכס נטו נגזר ממנו.
 // עו"ד, נוטריון ותיווך הם אחוז משווי הנכס + מע"מ; מס רכישה בלי מע"מ; ריהוט לפי מ"ר ברוטו.
-import type { ProjectCalc, RentScenario, Unit } from './types'
+import type { ProjectCalc, RentScenario, Unit, UnitRent } from './types'
 
 export const calcDefaults: Required<ProjectCalc> = {
   tax_pct: 3.09, lawyer_pct: 1, notary_pct: 2, broker_pct: 2, vat_pct: 24,
@@ -54,4 +54,11 @@ export function quote(u: Pick<Unit, 'list_price' | 'sqm' | 'rent'>, calc?: Proje
   const m = Number(u.rent?.long?.monthly) || 0
   const long = m ? (() => { const yearly = m * 12, mgmt = yearly * c.mgmt_pct / 100, n = yearly - mgmt; return { monthly: m, yearly, mgmt, net: n, grossYield: total ? r2(yearly / total * 100) : 0, netYield: total ? r2(n / total * 100) : 0 } })() : null
   return { total, net, costs, costsPct: net ? r2(costs / net * 100) : 0, furnish, lines, scenarios, long }
+}
+
+/** ניקוי צפי השכירות לפני שמירה: מספרים בלבד, בלי תרחישים ריקים */
+export function cleanRent(r?: UnitRent): UnitRent {
+  const num = (v: unknown) => (v === '' || v == null || Number.isNaN(Number(v)) ? undefined : Number(v))
+  const short = Object.fromEntries(scenarioKeys.map((k) => [k, { night: num(r?.short?.[k]?.night), occ: num(r?.short?.[k]?.occ) }]).filter(([, v]) => (v as { night?: number }).night || (v as { occ?: number }).occ))
+  return { mode: r?.mode ?? 'short', short, ...(num(r?.long?.monthly) ? { long: { monthly: num(r?.long?.monthly) } } : {}) }
 }
