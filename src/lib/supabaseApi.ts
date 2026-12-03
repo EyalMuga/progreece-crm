@@ -330,6 +330,13 @@ export function createSupabaseApi(url: string, anonKey: string): Api {
       }
       return data as { answer: string }
     },
+    async uploadUnitPlan(accountId, file) {
+      const ext = (file.name.split('.').pop() || 'png').toLowerCase().replace(/[^a-z0-9]/g, '')
+      const path = `${accountId}/${crypto.randomUUID()}.${ext}`
+      const { error } = await sb.storage.from('unit-plans').upload(path, file, { contentType: file.type, upsert: false })
+      if (error) throw new Error(error.message)
+      return sb.storage.from('unit-plans').getPublicUrl(path).data.publicUrl
+    },
     async aiKeyStatus() { return check(await sb.rpc('ai_key_status')) as { configured: boolean; last4?: string | null; updated_at?: string } },
     async setAiKey(key) { return check(await sb.rpc('set_ai_key', { p_key: key ?? '' })) as { configured: boolean; last4?: string | null } },
     async aiSummary(contactId) {

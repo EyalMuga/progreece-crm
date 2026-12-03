@@ -30,6 +30,8 @@ export interface Project {
   lead_mode?: ProjectLeadMode; lead_rep_id?: string | null; team_ids?: string[]; separate_leads?: boolean
   /** סביבת עבודה (מקור לידים נפרד) ולא בניין במלאי. רק אלה מופיעות בבורר שבסרגל העליון */
   is_workspace?: boolean
+  calc?: ProjectCalc
+  description?: string | null
 }
 export interface SmsTemplate { id: string; name: string; body: string; sort_order: number; is_active: boolean }
 export interface CustomFieldDef {
@@ -159,6 +161,17 @@ export interface Unit {
   id: string; project_id: string; building: string | null; floor: number | null; unit_number: string; unit_type: string | null
   sqm: number | null; balcony_sqm: number | null; rooms: number | null; list_price: number | null; currency: string
   status: 'available' | 'reserved' | 'sold'; sku: string | null; plan_url?: string | null
+  /** sqm הוא השטח ברוטו; net_sqm הוא נטו */
+  net_sqm?: number | null
+  rent?: UnitRent
+}
+export interface RentScenario { night?: number | null; occ?: number | null }
+/** צפי שכירות לדירה: לטווח קצר (שלושה תרחישים: מחיר ללילה ואחוז תפוסה) או לטווח ארוך (שכר דירה חודשי) */
+export interface UnitRent { mode?: 'short' | 'long'; short?: { low?: RentScenario; mid?: RentScenario; high?: RentScenario }; long?: { monthly?: number | null } }
+/** נתוני החישוב של פרויקט, באחוזים (3.09 = 3.09%) */
+export interface ProjectCalc {
+  tax_pct?: number; lawyer_pct?: number; notary_pct?: number; broker_pct?: number; vat_pct?: number
+  furnish_per_sqm?: number; mgmt_pct?: number; extra_pct?: number; days?: number; price_includes_costs?: boolean
 }
 /** שורה בדוח זמני המרה: מתי נכנס, מתי נפגש לראשונה, מתי רכש, וכמה פגישות ופניות היו בדרך */
 export interface ConvRow {
@@ -287,6 +300,8 @@ export interface Api {
   aiSummary(contactId: string): Promise<{ summary: string; next_step: string; at: string }>
   /** שאלה חופשית לעוזר ה-AI על מתעניין אחד */
   aiAsk(contactId: string, question: string, history: { role: 'user' | 'assistant'; content: string }[]): Promise<{ answer: string }>
+  /** העלאת תוכנית דירה (תמונה או PDF). מחזיר קישור ציבורי */
+  uploadUnitPlan(accountId: string, file: File): Promise<string>
   aiKeyStatus(): Promise<{ configured: boolean; last4?: string | null; updated_at?: string }>
   /** אדמין: שמירה או מחיקה (null) של מפתח Anthropic. המפתח נשמר בשרת בלבד */
   setAiKey(key: string | null): Promise<{ configured: boolean; last4?: string | null }>

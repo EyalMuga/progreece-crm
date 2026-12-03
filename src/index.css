@@ -88,3 +88,20 @@ html[dir="ltr"] .pg-start { text-align: left !important; }
   #print-area, #print-area * { visibility: visible; }
   #print-area { position: fixed; inset: 0; padding: 32px; background: #fff; display: block !important; max-height: none !important; }
 }
+
+/* הצעת מחיר למשקיע: דפי A4 על המסך, וכל הדירות שנבחרו בהדפסה / שמירה כ-PDF */
+.q-page { width: 794px; max-width: calc(100vw - 24px); min-height: 1060px; margin: 0 auto 24px; padding: 48px 56px; background: #fff; border-radius: 6px; box-shadow: 0 6px 24px -10px rgb(15 23 42 / .25); color: #1f2937; }
+@media (max-width: 700px) { .q-page { padding: 24px 16px; min-height: 0; } }
+.quote-hidden { display: none; }
+@media print {
+  @page { size: A4; margin: 10mm; }
+  html.quote-printing, html.quote-printing body { background: #fff !important; }
+  html.quote-printing body * { visibility: visible; }
+  html.quote-printing #root { display: none !important; }
+  html.quote-printing .quote-root { position: static !important; background: #fff !important; display: block !important; }
+  html.quote-printing .quote-toolbar { display: none !important; }
+  html.quote-printing .quote-scroll { overflow: visible !important; padding: 0 !important; }
+  html.quote-printing .quote-hidden { display: block !important; }
+  html.quote-printing .q-page { width: auto; max-width: none; min-height: 0; margin: 0; padding: 0; box-shadow: none; border-radius: 0; break-after: page; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  html.quote-printing .quote-unit:last-child .q-page:last-child { break-after: auto; }
+}

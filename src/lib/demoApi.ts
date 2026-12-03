@@ -58,7 +58,9 @@ const units: Unit[] = []
 for (const p of projects) for (const b of ['A', 'B']) for (let f = 1; f <= 4; f++) for (let n = 1; n <= 3; n++) {
   const rooms = pick([1, 2, 2, 3]); const sqm = 28 + rooms * 14 + Math.floor(rnd() * 8)
   units.push({ id: uid(), project_id: p.id, building: b, floor: f, unit_number: `${b}${f}${n}`, unit_type: rooms === 1 ? 'סטודיו' : `${rooms} חדרים`,
-    sqm, balcony_sqm: pick([0, 4, 6, 9]), rooms, list_price: Math.round((sqm * (2300 + rnd() * 900)) / 500) * 500, currency: 'EUR', status: 'available', sku: `${p.name.slice(0, 3).toUpperCase()}-${b}${f}${n}` })
+    sqm, balcony_sqm: pick([0, 4, 6, 9]), rooms, list_price: Math.round((sqm * (2300 + rnd() * 900)) / 500) * 500, currency: 'EUR', status: 'available', sku: `${p.name.slice(0, 3).toUpperCase()}-${b}${f}${n}`,
+    net_sqm: Math.round(sqm * 0.86 * 10) / 10,
+    rent: (() => { const night = Math.round(30 + sqm * 0.7); return { mode: 'short' as const, short: { low: { night: night - 10, occ: 75 }, mid: { night, occ: 85 }, high: { night: night + 10, occ: 95 } } } })() })
 }
 const opportunities: Opportunity[] = []
 const interfaces: Interface[] = [
@@ -647,6 +649,7 @@ export const demoApi: Api = {
       : (c.ai_summary ?? `${c.full_name}: במצב הדגמה העוזר עונה מתוך נתוני הדוגמה. במערכת האמיתית הוא קורא את כל הכרטיס, הלידים, הפגישות והוואטסאפ.`)
     return { answer }
   },
+  async uploadUnitPlan(_accountId, file) { return URL.createObjectURL(file) },
   async aiKeyStatus() { return { configured: true, last4: 'demo' } },
   async setAiKey(key) { return { configured: !!key, last4: key ? key.slice(-4) : null } },
   async aiSummary(contactId) {
